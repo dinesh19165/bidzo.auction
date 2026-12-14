@@ -18,6 +18,36 @@ export interface BidRequest {
   amount: string;
 }
 
+export interface VendorAuctionBidActivityItem {
+  bidId: number;
+  bidderDisplayName: string;
+  customerId: number | null;
+  amount: number | string;
+  placedAt: string | null;
+  highestBidder: boolean;
+}
+
+export interface VendorAuctionBidActivity {
+  bids: VendorAuctionBidActivityItem[];
+  highestBid: number | string | null;
+  totalBids: number;
+}
+
+export async function getVendorAuctionBidActivity(
+  auctionId: number
+): Promise<VendorAuctionBidActivity> {
+  const response = await fetchJson<ApiResponse<VendorAuctionBidActivity>>(
+    `/api/vendor/auctions/${encodeURIComponent(String(auctionId))}/bids`,
+    { method: 'GET', cache: 'no-store' }
+  );
+
+  if (!response?.success || !response.data) {
+    throw new Error(response?.message || 'Failed to load live bid activity');
+  }
+
+  return response.data;
+}
+
 export async function getAuctionBids(
   auctionId: number
 ): Promise<BidResponse[]> {

@@ -15,6 +15,7 @@ import { SectionShell } from '../components/SectionShell';
 import { Badge, PrimaryButton, SecondaryButton } from '../components/common/Buttons';
 import { ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
 import VendorSidebar from '../components/layout/VendorSidebar';
+import { VendorLiveBidActivity } from '../components/live/VendorLiveBidActivity';
 import { getAuctionById, type AuctionResponse } from '../api/auctionApi';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -596,60 +597,63 @@ export function VendorLiveBroadcastPage() {
               )}
             </section>
 
-            <section className="space-y-4 rounded-[24px] border border-white/10 bg-slate-900/70 p-5 sm:p-6">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-200">
-                  <Radio className="h-5 w-5" />
-                </span>
-                <div>
-                  <h2 className="font-semibold text-white">Broadcast controls</h2>
-                  <p className="text-sm text-slate-400">Video controls do not change the auction.</p>
+            <div className="space-y-5">
+              <section className="space-y-4 rounded-[24px] border border-white/10 bg-slate-900/70 p-5 sm:p-6">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-200">
+                    <Radio className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h2 className="font-semibold text-white">Broadcast controls</h2>
+                    <p className="text-sm text-slate-400">Video controls do not change the auction.</p>
+                  </div>
                 </div>
-              </div>
 
-              {broadcastError ? (
-                <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-200">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{broadcastError}</span>
+                {broadcastError ? (
+                  <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{broadcastError}</span>
+                  </div>
+                ) : null}
+
+                <div className="space-y-3">
+                  <PrimaryButton
+                    type="button"
+                    onClick={() => void handleStart()}
+                    disabled={action !== null || statusLoading || Boolean(statusError) || !canManageVendorBroadcast(user?.type, ownershipError) || !canStartBroadcast(status)}
+                    icon={<Radio className="h-4 w-4" />}
+                  >
+                    {action === 'start' ? 'Starting broadcast...' : 'Go Live'}
+                  </PrimaryButton>
+                  {canReconnect ? (
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => void handleReconnect()}
+                      disabled={action !== null}
+                      icon={<RefreshCw className={`h-4 w-4 ${action === 'reconnect' ? 'animate-spin' : ''}`} />}
+                    >
+                      {action === 'reconnect' ? 'Reconnecting...' : 'Reconnect'}
+                    </SecondaryButton>
+                  ) : null}
+                  {canStop ? (
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => void handleStop()}
+                      disabled={action !== null}
+                      icon={<Square className="h-4 w-4" />}
+                      className="border-rose-400/25 text-rose-200 hover:bg-rose-500/10"
+                    >
+                      {action === 'stop' ? 'Stopping broadcast...' : 'Stop Broadcast'}
+                    </SecondaryButton>
+                  ) : null}
                 </div>
-              ) : null}
 
-              <div className="space-y-3">
-                <PrimaryButton
-                  type="button"
-                  onClick={() => void handleStart()}
-                  disabled={action !== null || statusLoading || Boolean(statusError) || !canManageVendorBroadcast(user?.type, ownershipError) || !canStartBroadcast(status)}
-                  icon={<Radio className="h-4 w-4" />}
-                >
-                  {action === 'start' ? 'Starting broadcast...' : 'Go Live'}
-                </PrimaryButton>
-                {canReconnect ? (
-                  <SecondaryButton
-                    type="button"
-                    onClick={() => void handleReconnect()}
-                    disabled={action !== null}
-                    icon={<RefreshCw className={`h-4 w-4 ${action === 'reconnect' ? 'animate-spin' : ''}`} />}
-                  >
-                    {action === 'reconnect' ? 'Reconnecting...' : 'Reconnect'}
-                  </SecondaryButton>
-                ) : null}
-                {canStop ? (
-                  <SecondaryButton
-                    type="button"
-                    onClick={() => void handleStop()}
-                    disabled={action !== null}
-                    icon={<Square className="h-4 w-4" />}
-                    className="border-rose-400/25 text-rose-200 hover:bg-rose-500/10"
-                  >
-                    {action === 'stop' ? 'Stopping broadcast...' : 'Stop Broadcast'}
-                  </SecondaryButton>
-                ) : null}
-              </div>
-
-              <p className="text-xs leading-5 text-slate-400">
-                Stopping the broadcast disconnects video and audio only. It does not end or cancel this auction.
-              </p>
-            </section>
+                <p className="text-xs leading-5 text-slate-400">
+                  Stopping the broadcast disconnects video and audio only. It does not end or cancel this auction.
+                </p>
+              </section>
+              <VendorLiveBidActivity auctionId={auction.id} />
+            </div>
           </div>
         </main>
       </div>
