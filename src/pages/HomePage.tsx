@@ -20,6 +20,7 @@ import { useCustomerLocation } from '../utils/customerLocation';
 import { OfferPrice } from '../components/common/OfferPrice';
 import { getActiveProductOffers } from '../services/productOfferService';
 import { buildHomeProductSections } from '../utils/homeProducts';
+import './HomePage.css';
 
 function imageUrl(value?: string | null): string {
   if (!value) return '/logo.png';
@@ -91,7 +92,7 @@ function TestimonialsCarousel({ testimonials }: { testimonials: HomeTestimonial[
   };
 
   return (
-    <section aria-labelledby="customer-testimonials-heading" className="homepage-theme-section mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <section aria-labelledby="customer-testimonials-heading" className="homepage-theme-section customer-home-testimonials mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-4 flex items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-600">Community</p>
@@ -637,7 +638,7 @@ function AuctionTile({ auction, status }: { auction: AuctionResponse; status: Ho
   const { formatCurrency } = useLocaleContext();
   const [remaining, setRemaining] = useState(() => countdown(auction.endAt));
   const title = text(auction.productName || auction.title, 'Auction');
-  const currentBid = auction.currentBid ?? auction.startingPrice;
+  const currentBid = auction.currentBid;
   useEffect(() => {
     const timer = window.setInterval(() => setRemaining(countdown(auction.endAt)), 1000);
     return () => window.clearInterval(timer);
@@ -667,7 +668,7 @@ function AuctionTile({ auction, status }: { auction: AuctionResponse; status: Ho
 function ProductSection({ title, products, categories, emptyTitle, emptyDescription }: { title: string; products: ProductResponse[]; categories: CategoryResponse[]; emptyTitle: string; emptyDescription: string }) {
   const visibleProducts = products;
   return (
-    <section className={`mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 ${title === 'Featured products' ? 'featured-products-section' : ''}`}>
+    <section className={`customer-home-products mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 ${title === 'Featured products' ? 'featured-products-section' : ''}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Bidzo marketplace</p><h2 className="mt-1 text-2xl font-semibold text-white">{title}</h2></div><Link to="/marketplace" className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition duration-200 hover:bg-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-300/80">Browse Marketplace</Link></div>
       {visibleProducts.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} /> : <div className="grid min-w-0 grid-cols-2 gap-2.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">{visibleProducts.map((product) => <ProductCard key={product.id} id={product.id} title={text(product.name, 'Product')} description={text(product.description, 'Product details unavailable')} image={imageUrl(product.imageUrl || product.image || product.images?.[0])} images={(product.images || []).map((value) => imageUrl(value))} price={numberText(product.price)} category={productCategory(product, categories)} condition={text(product.condition, '')} seller={sellerName(product)} rating={product.rating ?? undefined} reviews={product.reviewCount ?? product.reviews ?? undefined} verified={product.verified} createdAt={product.createdAt} badge="Direct Buy" actionLabel="View Product" actionLink={`/product/${product.id}`} wishlistItemType="PRODUCT" wishlistProductId={Number(product.id)} availableQuantity={product.availableQuantity} offerPrice={product.offerPrice ?? product.discountedPrice} originalPrice={product.originalPrice} discountType={product.discountType || undefined} discountValue={product.discountValue == null ? undefined : String(product.discountValue)} offerEndsAt={product.offerEndsAt} offerActive={product.offerActive} showSellerMeta compact={title === 'Recently added'} containImage />)}</div>}
     </section>
@@ -676,10 +677,13 @@ function ProductSection({ title, products, categories, emptyTitle, emptyDescript
 
 function dealCountdown(offerEndsAt: string, now: number): string {
   const totalSeconds = Math.max(0, Math.floor((new Date(offerEndsAt).getTime() - now) / 1000));
+  const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor(totalSeconds / 3600);
+  const remainingHours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  return `${String(hours).padStart(2, '0')} : ${String(minutes).padStart(2, '0')} : ${String(seconds).padStart(2, '0')}`;
+  const time = `${String(days > 0 ? remainingHours : hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  return days > 0 ? `${days}d ${time}` : time;
 }
 
 function DealCard({ deal }: { deal: HomeDealResponse }) {
@@ -702,6 +706,7 @@ function DealCard({ deal }: { deal: HomeDealResponse }) {
 function DealsOfTheDay({ reducedMotion }: { reducedMotion: boolean }) {
   const [deals, setDeals] = useState<HomeDealResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const railRef = useRef<HTMLDivElement>(null);
   const interactingRef = useRef(false);
@@ -712,8 +717,12 @@ function DealsOfTheDay({ reducedMotion }: { reducedMotion: boolean }) {
   const uniqueDeals = useMemo(() => deals.filter((deal, index, self) => index === self.findIndex((item) => item.id === deal.id)), [deals]);
 
   const loadDeals = async () => {
-    try { setDeals(await getHomeDeals(12)); } catch (reason) { console.error('[Bidzo marketplace] home deals failed to load', reason); setDeals([]); }
-    finally { setLoading(false); }
+    setLoading(true);
+    setError(null);
+    try { setDeals(await getHomeDeals(12)); } catch (reason) {
+      console.error('[Bidzo marketplace] home deals failed to load', reason);
+      setError(reason instanceof Error ? reason.message : 'Unable to load deals.');
+    } finally { setLoading(false); }
   };
   useEffect(() => { void loadDeals(); }, []);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
@@ -735,11 +744,12 @@ function DealsOfTheDay({ reducedMotion }: { reducedMotion: boolean }) {
     return () => { if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current); rail.removeEventListener('pointerdown', pause); rail.removeEventListener('touchstart', pause); window.removeEventListener('pointerup', resume); window.removeEventListener('pointercancel', resume); window.removeEventListener('touchend', resume); window.removeEventListener('touchcancel', resume); window.removeEventListener('resize', measure); };
   }, [uniqueDeals.length, reducedMotion]);
 
-  if (loading) return <section className="homepage-theme-section mx-auto max-w-7xl rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="homepage-theme-muted mb-3 h-7 w-48 animate-pulse rounded" /><div className="flex gap-3 overflow-hidden">{[1, 2, 3, 4, 5].map((item) => <div key={item} className="homepage-theme-muted h-60 w-[188px] shrink-0 animate-pulse rounded-xl" />)}</div></section>;
+  if (loading) return <section className="homepage-theme-section customer-home-deals mx-auto max-w-7xl rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="homepage-theme-muted mb-3 h-7 w-48 animate-pulse rounded" /><div className="flex gap-3 overflow-hidden">{[1, 2, 3, 4, 5].map((item) => <div key={item} className="homepage-theme-muted h-60 w-[188px] shrink-0 animate-pulse rounded-xl" />)}</div></section>;
+  if (error) return <section className="homepage-theme-section customer-home-deals mx-auto max-w-7xl rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="mb-4 flex items-center gap-2"><span className="text-[25px] leading-none" aria-hidden="true">🔥</span><h2 className="text-xl font-bold sm:text-2xl">Deals of the Day</h2></div><ErrorState title="Unable to load deals." description={error} /><button type="button" onClick={() => void loadDeals()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-blue-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-900">Retry</button></section>;
   const visibleDeals = uniqueDeals.filter((deal) => new Date(deal.offerEndsAt).getTime() > now);
-  if (!visibleDeals.length) return <section className="homepage-theme-section mx-auto w-full max-w-7xl rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="flex items-center gap-2"><span className="text-[25px] leading-none" aria-hidden="true">🔥</span><h2 className="text-xl font-bold sm:text-2xl">Deals of the Day</h2></div><p className="homepage-theme-subtle-text mt-4 rounded-xl border border-dashed px-4 py-6 text-center text-sm">No deals available right now</p></section>;
+  if (!visibleDeals.length) return <section className="homepage-theme-section customer-home-deals mx-auto w-full max-w-7xl rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="flex items-center gap-2"><span className="text-[25px] leading-none" aria-hidden="true">🔥</span><h2 className="text-xl font-bold sm:text-2xl">Deals of the Day</h2></div><p className="homepage-theme-subtle-text mt-4 rounded-xl border border-dashed px-4 py-6 text-center text-sm">No deals available right now</p></section>;
   const nearestEnd = visibleDeals.reduce((nearest, deal) => new Date(deal.offerEndsAt).getTime() < new Date(nearest.offerEndsAt).getTime() ? deal : nearest, visibleDeals[0]);
-  return <section className="homepage-theme-section mx-auto w-full max-w-7xl min-w-0 overflow-hidden rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="text-[25px] leading-none" aria-hidden="true">🔥</span><h2 className="text-xl font-bold tracking-[-0.02em] sm:text-2xl">Deals of the Day</h2></div><div className="flex items-center gap-3"><p className="homepage-theme-danger inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm"><Clock3 className="h-4 w-4" /> Ends in {dealCountdown(nearestEnd.offerEndsAt, now)}</p><Link to="/marketplace" className="homepage-theme-link hidden items-center gap-1 text-sm font-semibold transition hover:text-sky-600 sm:inline-flex">View All Deals <ChevronRight className="h-4 w-4" /></Link></div></div><div ref={railRef} className="scrollbar-hidden flex min-w-0 gap-3 overflow-x-auto overflow-y-hidden pb-1" style={{ scrollBehavior: 'auto' }}>{visibleDeals.map((deal) => <DealCard key={deal.id} deal={deal} />)}</div><Link to="/marketplace" className="homepage-theme-link mt-2 inline-flex items-center gap-1 text-xs font-semibold transition hover:text-sky-600 sm:hidden">View All Deals <ChevronRight className="h-3.5 w-3.5" /></Link></section>;
+  return <section className="homepage-theme-section customer-home-deals mx-auto w-full max-w-7xl min-w-0 overflow-hidden rounded-2xl px-4 py-5 sm:px-6 lg:px-8"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="text-[25px] leading-none" aria-hidden="true">🔥</span><h2 className="text-xl font-bold tracking-[-0.02em] sm:text-2xl">Deals of the Day</h2></div><div className="flex items-center gap-3"><p className="homepage-theme-danger inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm"><Clock3 className="h-4 w-4" /> Ends in {dealCountdown(nearestEnd.offerEndsAt, now)}</p><Link to="/marketplace" className="homepage-theme-link hidden items-center gap-1 text-sm font-semibold transition hover:text-sky-600 sm:inline-flex">View All Deals <ChevronRight className="h-4 w-4" /></Link></div></div><div ref={railRef} className="scrollbar-hidden flex min-w-0 gap-3 overflow-x-auto overflow-y-hidden pb-1" style={{ scrollBehavior: 'auto' }}>{visibleDeals.map((deal) => <DealCard key={deal.id} deal={deal} />)}</div><Link to="/marketplace" className="homepage-theme-link mt-2 inline-flex items-center gap-1 text-xs font-semibold transition hover:text-sky-600 sm:hidden">View All Deals <ChevronRight className="h-3.5 w-3.5" /></Link></section>;
 }
 
 export function HomePage() {
@@ -891,10 +901,10 @@ export function HomePage() {
   const categories = homeData.categories ?? [];
   const mainCategories = categories.filter((category) => category.parentId === undefined || category.parentId === null || category.parentId === '');
   const promotionProductIds = [...new Set([...featured, ...recent, ...popular].map((product) => String(product.id)))];
-  return <><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []}>
+  return <div className="customer-home"><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []}>
     <section className="relative overflow-visible rounded-[inherit] bg-[var(--app-bg)] text-white"><div className="home-hero-content mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="home-hero-copy flex max-w-4xl flex-col gap-5"><div className="inline-flex items-center gap-2 rounded-full bg-slate-900/70 px-4 py-2 text-sm text-slate-200 ring-1 ring-white/10"><Sparkles className="h-4 w-4 text-amber-300" /> Trusted auctions and verified sellers</div><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl"><span className="block bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 bg-clip-text text-transparent">Buy with confidence.</span> Bid on what matters.</h1><p className="max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">Search real marketplace inventory, discover live auctions, and connect with verified sellers.</p><div className="home-hero-actions flex flex-wrap gap-3"><Link to="/auctions" className="rounded-full bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Browse Live Auctions</Link><Link to="/marketplace" className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-orange-600">Browse Marketplace</Link></div>{stats ? <div className="home-hero-stats grid gap-4 sm:grid-cols-3">{[['Live auctions', stats.liveAuctions], ['Products', stats.totalProducts], ['Verified sellers', stats.totalVendors]].map(([label, value]) => value !== null && value !== undefined ? <div key={String(label)} className="rounded-[24px] border border-white/10 bg-slate-900/70 p-5"><p className="text-xs uppercase tracking-[0.18em] text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold text-white">{String(value)}</p></div> : null)}</div> : null}</div></div></section>
     </HomeBanner></div>
-    <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
+    <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section customer-home-categories mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
       <div className="mb-3 flex items-center justify-between lg:mb-2">
         <h2 id="shop-by-category-heading" className="text-lg font-bold sm:text-xl">Shop by Category</h2>
       </div>
@@ -927,12 +937,12 @@ export function HomePage() {
       )}
     </section>
     <DealsOfTheDay reducedMotion={reducedMotion} />
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6 flex items-end justify-between gap-4"><div><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Live now</p><h2 className="mt-2 text-2xl font-semibold text-white">Live auctions</h2></div><Link to="/auctions" className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition duration-200 hover:bg-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-300/80">Browse Auctions</Link></div>{liveAuctions.length === 0 ? <EmptyState title="No live auctions right now" description="Check back soon for new auctions." /> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{liveAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" />)}</div>}</section>
+    <section className="customer-home-auctions mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6 flex items-end justify-between gap-4"><div><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Live now</p><h2 className="mt-2 text-2xl font-semibold text-white">Live auctions</h2></div><Link to="/auctions" className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition duration-200 hover:bg-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-300/80">Browse Auctions</Link></div>{liveAuctions.length === 0 ? <EmptyState title="No live auctions right now" description="Check back soon for new auctions." /> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{liveAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" />)}</div>}</section>
     <ProductSection title="Featured products" products={featured} categories={categories} emptyTitle="No featured products yet" emptyDescription="Featured products will appear here when available." />
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6"><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Coming up</p><h2 className="mt-2 text-2xl font-semibold text-white">Scheduled auctions</h2></div>{scheduledAuctions.length === 0 ? <EmptyState title="No scheduled auctions" description="There are no upcoming auctions right now." /> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{scheduledAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="SCHEDULED" />)}</div>}</section>
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6"><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Act soon</p><h2 className="mt-2 text-2xl font-semibold text-white">Ending soon</h2></div>{endingSoon.length === 0 ? <EmptyState title="No auctions ending soon" description="There are no ending-soon auctions right now." /> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{endingSoon.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" />)}</div>}</section>
+    <section className="customer-home-upcoming mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6"><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Coming up</p><h2 className="mt-2 text-2xl font-semibold text-white">Scheduled auctions</h2></div>{scheduledAuctions.length === 0 ? <EmptyState title="No scheduled auctions" description="There are no upcoming auctions right now." /> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{scheduledAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="SCHEDULED" />)}</div>}</section>
+    <section className="customer-home-ending mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6"><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Act soon</p><h2 className="mt-2 text-2xl font-semibold text-white">Ending soon</h2></div>{endingSoon.length === 0 ? <EmptyState title="No auctions ending soon" description="There are no ending-soon auctions right now." /> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{endingSoon.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" />)}</div>}</section>
     <ProductSection title="Recently added" products={recent} categories={categories} emptyTitle="No recently added products" emptyDescription="New products will appear here when available." />
     <ProductSection title="Popular products" products={popular} categories={categories} emptyTitle="No popular products yet" emptyDescription="Popularity information will appear here when available." />
     {testimonials.length > 0 ? <TestimonialsCarousel testimonials={testimonials} /> : null}
-  </>;
+  </div>;
 }
