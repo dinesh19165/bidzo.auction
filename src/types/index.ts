@@ -214,7 +214,8 @@ export interface RazorpayVerifyRequestDto {
 }
 
 export interface AuctionRegistrationStatusResponse {
-  paid: boolean;
+  registered: boolean;
+  paid?: boolean;
   status?: string;
   amount?: number | null;
   paidAt?: string;

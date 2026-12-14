@@ -234,6 +234,7 @@ export function LoginPage() {
   const [notice, setNotice] = useState((location.state as { message?: string } | null)?.message ?? '');
   const expiryRole = typeof window !== 'undefined' ? sessionStorage.getItem('bidzo_expired_login_role') : null;
   const locationRole = (location.state as { role?: 'customer' | 'vendor' } | null)?.role;
+  const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
   const [selectedRole, setSelectedRole] = useState<'customer' | 'vendor'>(locationRole ?? (expiryRole === 'vendor' ? 'vendor' : 'customer'));
 
   useEffect(() => {
@@ -248,9 +249,9 @@ export function LoginPage() {
 
   useEffect(() => {
     if (user) {
-      navigate(getPortalHome(user), { replace: true });
+      navigate(returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : getPortalHome(user), { replace: true });
     }
-  }, [navigate, user]);
+  }, [navigate, returnTo, user]);
 
   const validate = (nextIdentifier = identifier, nextPassword = password) => {
     const nextErrors: { identifier?: string; password?: string } = {};
@@ -275,7 +276,7 @@ export function LoginPage() {
     setIsSubmitting(true);
     try {
       const user = await login(identifier, password, selectedRole);
-      const redirectTo = getPortalHome(user);
+      const redirectTo = returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : getPortalHome(user);
       navigate(redirectTo, { replace: true });
     } catch (error) {
       setErrors({ identifier: friendlyAuthError(error, 'Email/mobile number or password is incorrect.') });

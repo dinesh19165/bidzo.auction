@@ -188,7 +188,12 @@ export async function fetchAuthenticatedPdf(path: string, fallbackFilename: stri
   return { blob, filename: filenameFromContentDisposition(response.headers.get('Content-Disposition'), fallbackFilename) };
 }
 
-export async function fetchJson<T>(path: string, init: RequestInit = {}, useAuth = true): Promise<T> {
+export async function fetchJson<T>(
+  path: string,
+  init: RequestInit = {},
+  useAuth = true,
+  options: { redirectOnUnauthorized?: boolean } = {}
+): Promise<T> {
   if (useAuth && sessionExpirationHandled) {
     throw new ApiError(401, 'Unauthorized');
   }
@@ -199,7 +204,7 @@ export async function fetchJson<T>(path: string, init: RequestInit = {}, useAuth
 
   const token = useAuth ? getStoredAuthToken() : null;
   if (useAuth && token && isJwtExpired(token)) {
-    handleUnauthorized();
+    handleUnauthorized({ redirect: options.redirectOnUnauthorized !== false });
     throw new ApiError(401, 'Unauthorized');
   }
   applyAuthHeaders(headers, token);
@@ -211,7 +216,7 @@ export async function fetchJson<T>(path: string, init: RequestInit = {}, useAuth
 
   if (response.status === 401) {
     if (useAuth) {
-      handleUnauthorized();
+      handleUnauthorized({ redirect: options.redirectOnUnauthorized !== false });
     }
     throw new ApiError(response.status, 'Unauthorized');
   }

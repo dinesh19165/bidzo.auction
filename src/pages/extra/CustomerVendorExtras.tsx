@@ -44,6 +44,8 @@ import { isVendorKycPublishRestrictionError, VENDOR_KYC_PUBLISH_REQUIRED_MESSAGE
 import { getConversations, getMessages, sendMessage, type ConversationResponse, type MessageResponse } from '../../api/messageApi';
 import { NotificationList } from '../../components/notifications/NotificationList';
 import { useNotificationContext } from '../../context/NotificationContext';
+import { getLiveBroadcastStatus, type LiveBroadcastStatus } from '../../api/liveBroadcastApi';
+import { CustomerLiveAuctionPlayer } from '../../components/live/CustomerLiveAuctionPlayer';
 
 
 
@@ -71,6 +73,48 @@ function toMoney(value: number | string | null | undefined): string {
 
 function statusTone(status: string | null | undefined) {
   return status === 'COMPLETE' ? 'text-emerald-300' : 'text-amber-300';
+}
+
+function VendorAuctionBroadcastControl({ auctionId }: { auctionId: number }) {
+  const [status, setStatus] = useState<LiveBroadcastStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const result = await getLiveBroadcastStatus(auctionId);
+        if (active) {
+          setStatus(result.status);
+          setError(null);
+        }
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : 'Broadcast status unavailable.');
+      }
+    };
+
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [auctionId]);
+
+  return (
+    <div className="flex flex-col items-start gap-2 lg:items-end">
+      {error ? (
+        <p role="status" className="text-xs text-rose-300">{error}</p>
+      ) : (
+        <Badge className={status === 'LIVE' ? 'bg-rose-500/15 text-rose-200' : 'bg-slate-500/10 text-slate-300'}>
+          Broadcast: {status ? status.replace(/_/g, ' ').toLowerCase() : 'checking'}
+        </Badge>
+      )}
+      <Link to={`/vendor/auctions/${auctionId}/live-broadcast`} className="inline-flex min-h-10 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">
+        {status === 'LIVE' || status === 'RECONNECTING' || status === 'STARTING' ? 'Manage live broadcast' : 'Go Live'}
+      </Link>
+    </div>
+  );
 }
 
 type ScheduleUpdateFeedback = { type: 'success' | 'error'; message: string };
@@ -2562,7 +2606,7 @@ export function CustomerAuctionDetailPage() {
 
   const isAuctionEnded = auctionDetails.status === 'ENDED';
   const isUserWinner = winner && user && Number(user.id) === winner.winnerId;
-  const isRegistered = registrationStatus?.paid === true;
+  const isRegistered = registrationStatus?.registered === true || registrationStatus?.paid === true;
   const canBid = !isAuctionEnded && isRegistered && user;
 
   return (
@@ -2574,6 +2618,9 @@ export function CustomerAuctionDetailPage() {
 
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
+            <div className="mb-4">
+              <CustomerLiveAuctionPlayer key={Number(id)} auctionId={Number(id)} />
+            </div>
             <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-6 overflow-hidden">
               <div className="w-full h-96 bg-slate-950 rounded-lg mb-6 flex items-center justify-center">
                 <span className="text-slate-400">Auction Image</span>
@@ -4713,6 +4760,7 @@ export function VendorAuctionAnalyticsPage() {
                               <p className="text-white">{auction.remaining}</p>
                             </div>
                           </div>
+                          <VendorAuctionBroadcastControl auctionId={auction.id} />
                         </div>
                       </Card>
                     ))

@@ -25,6 +25,7 @@ import { CustomerRewardsPage } from './pages/CustomerRewardsPage';
 import { CustomerWalletPage } from './pages/CustomerWalletPage';
 import { AdminRewardsSettingsPage } from './pages/AdminRewardsSettingsPage';
 import { VendorDashboardPage } from './pages/VendorDashboardPage';
+import { VendorLiveBroadcastPage } from './pages/VendorLiveBroadcastPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { DeliveryPage } from './pages/DeliveryPage';
 import { DeliverySharePage } from './pages/DeliverySharePage';
@@ -164,7 +165,7 @@ function AppRouteGuard({ children }: { children: React.ReactNode }) {
 
   if (isCustomerRoute) {
     if (!user) {
-      return <Navigate to="/login" replace />;
+      return <Navigate to="/login" replace state={{ role: 'customer', returnTo: `${location.pathname}${location.search}` }} />;
     }
 
     if (user.type !== 'customer') {
@@ -378,6 +379,7 @@ function App() {
             <Route path="/vendor/create-auction-wizard" element={<VendorCreateAuctionWizardPage />} />
             <Route path="/vendor/edit-auction" element={<VendorEditAuctionPage />} />
             <Route path="/vendor/auction-analytics" element={<VendorAuctionAnalyticsPage />} />
+            <Route path="/vendor/auctions/:auctionId/live-broadcast" element={<VendorLiveBroadcastPage />} />
             <Route path="/vendor/offers" element={<VendorOffersPage />} />
             <Route path="/vendor/advertisements" element={<VendorAdvertisementPage />} />
             <Route path="/vendor/advertisements/create" element={<VendorAdvertisementCreatePage />} />

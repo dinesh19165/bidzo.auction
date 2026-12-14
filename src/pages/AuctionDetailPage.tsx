@@ -19,6 +19,7 @@ import { showToast } from '../components/ui/toast';
 import { getProductById } from '../api/productApi';
 import DeliveryAddressSelector from '../components/checkout/DeliveryAddressSelector';
 import { getAddresses, type AddressResponse } from '../api/addressApi';
+import { CustomerLiveAuctionPlayer } from '../components/live/CustomerLiveAuctionPlayer';
 
 function formatDateTime(value?: string) {
   if (!value) return 'N/A';
@@ -52,7 +53,7 @@ function formatCountdownLabel(startAt?: string, endAt?: string, status?: string)
 function isAuctionRegistrationSuccessful(response: AuctionRegistrationStatusResponse | null | undefined) {
   if (!response) return false;
 
-  if ((response as any).registered === true) return true;
+  if (response.registered === true) return true;
   if (response.paid === true) return true;
   if (response.status && /^(success|completed)$/i.test(String(response.status).trim())) return true;
   if (typeof response.status === 'string' && /(success|completed)/i.test(response.status)) return true;
@@ -578,6 +579,7 @@ export function AuctionDetailPage() {
         markAuctionAsRegistered(auctionId);
         setRegistered(true);
         setRegistrationStatus((prev) => ({
+          registered: true,
           paid: true,
           status: 'REGISTERED',
           amount: prev?.amount ?? null,
@@ -781,6 +783,9 @@ export function AuctionDetailPage() {
             {gallery.length > 1 ? <span className="absolute bottom-3 right-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-medium text-white">{selectedImage + 1} / {gallery.length}</span> : null}
           </div>
           {auction.videoUrl ? <video src={auction.videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-slate-950 object-contain lg:col-span-2" /> : null}
+          <div className="lg:col-span-2">
+            <CustomerLiveAuctionPlayer key={auctionId} auctionId={auctionId} />
+          </div>
         </section>
 
         <section aria-label="Auction information" className="min-w-0 self-start">
