@@ -19,6 +19,7 @@ import {
   MapPin,
   Phone,
   PackageCheck,
+  RefreshCw,
   Search,
   Shield,
   ShieldCheck,
@@ -78,14 +79,15 @@ const progressSteps = [
   { title: 'Go live', subtitle: 'Ready to use' },
 ];
 
-function ProgressIndicator({ activeStep }: { activeStep: number }) {
+function ProgressIndicator({ activeStep, compact = false }: { activeStep: number; compact?: boolean }) {
   const { theme } = useThemeContext();
+  const shortStepTitles = ['Create', 'Verify', 'Profile', 'Go live'];
 
   return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className={`mb-5 grid gap-2 ${compact ? 'grid-cols-4' : 'sm:grid-cols-2 xl:grid-cols-4'}`}>
       {progressSteps.map((step, index) => {
         const status = index < activeStep ? 'complete' : index === activeStep ? 'current' : 'upcoming';
-        const base = 'rounded-2xl border p-3 text-left transition';
+        const base = `min-w-0 rounded-xl border p-2 text-left transition sm:p-3 ${compact ? '' : 'rounded-2xl'}`;
         const classes =
           status === 'complete'
             ? theme === 'dark' ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100' : 'border-emerald-300 bg-emerald-50 text-emerald-800'
@@ -95,11 +97,12 @@ function ProgressIndicator({ activeStep }: { activeStep: number }) {
 
         return (
           <div key={step.title} className={`${base} ${classes}`}>
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              {status === 'complete' ? <CheckCircle2 className="h-4 w-4" /> : <div className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${status === 'current' ? theme === 'dark' ? 'bg-blue-500/20 text-blue-200' : 'bg-blue-100 text-blue-700' : theme === 'dark' ? 'bg-white/10 text-slate-400' : 'bg-slate-200 text-slate-500'}`}>{index + 1}</div>}
-              <span>{step.title}</span>
+            <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold sm:gap-2 sm:text-sm">
+              {status === 'complete' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${status === 'current' ? theme === 'dark' ? 'bg-blue-500/20 text-blue-200' : 'bg-blue-100 text-blue-700' : theme === 'dark' ? 'bg-white/10 text-slate-400' : 'bg-slate-200 text-slate-500'}`}>{index + 1}</div>}
+              <span className={`truncate ${compact ? 'sm:hidden' : 'hidden'}`}>{shortStepTitles[index]}</span>
+              <span className={`truncate ${compact ? 'hidden sm:inline' : ''}`}>{step.title}</span>
             </div>
-            <p className="mt-1 text-xs opacity-80">{step.subtitle}</p>
+            <p className={`mt-1 text-[10px] opacity-80 sm:text-xs ${compact ? 'hidden sm:block' : ''}`}>{step.subtitle}</p>
           </div>
         );
       })}
@@ -115,6 +118,7 @@ function FormField({
   type = 'text',
   icon: Icon,
   accent = 'blue',
+  required = false,
 }: {
   label: string;
   placeholder: string;
@@ -123,19 +127,20 @@ function FormField({
   type?: string;
   icon?: any;
   accent?: 'blue' | 'emerald';
+  required?: boolean;
 }) {
   const { theme } = useThemeContext();
   const isFilled = Boolean(value);
   const accentClasses = accent === 'emerald'
     ? theme === 'dark'
       ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100'
-      : 'border-emerald-400/30 bg-emerald-100 text-slate-950'
+      : 'border-blue-200 bg-blue-50 text-slate-900'
     : theme === 'dark'
       ? 'border-blue-400/30 bg-blue-500/10 text-blue-100'
-      : 'border-blue-400/30 bg-blue-100 text-slate-950';
+      : 'border-blue-200 bg-blue-50 text-slate-900';
   const normalClasses = theme === 'dark'
     ? 'border-white/10 bg-slate-950/60 text-white placeholder:text-slate-500'
-    : 'border-slate-300 bg-slate-100 text-slate-900 placeholder:text-slate-500';
+    : 'border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-500';
   const labelClasses = theme === 'dark'
     ? 'mb-2 flex items-center gap-2 text-sm font-medium text-slate-300'
     : 'mb-2 flex items-center gap-2 text-sm font-medium text-slate-900';
@@ -146,17 +151,71 @@ function FormField({
       <span className={labelClasses}>
         {Icon ? <Icon className={iconClasses} /> : <Shield className={iconClasses} />}
         {label}
+        {required ? <span aria-hidden="true" className="text-orange-600">*</span> : null}
       </span>
-      <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 transition ${isFilled ? accentClasses : normalClasses}`}>
+      <div className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 transition focus-within:ring-2 focus-within:ring-blue-500/15 ${isFilled ? accentClasses : normalClasses}`}>
         <input
+          value={value}
+          type={type}
+          required={required}
+          onChange={onChange}
+          placeholder={placeholder}
+          className="min-w-0 w-full bg-transparent text-sm outline-none"
+        />
+      </div>
+    </label>
+  );
+}
+
+function CustomerRegistrationField({
+  id,
+  label,
+  placeholder,
+  value,
+  onChange,
+  type = 'text',
+  icon: Icon,
+  prefix,
+  action,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  type?: string;
+  icon: any;
+  prefix?: string;
+  action?: React.ReactNode;
+}) {
+  const { theme } = useThemeContext();
+  const labelClasses = theme === 'dark'
+    ? 'mb-2 flex items-center gap-2 text-sm font-medium text-slate-300'
+    : 'mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900';
+  const iconClasses = theme === 'dark' ? 'h-4 w-4 text-slate-400' : 'h-4 w-4 text-slate-700';
+  const inputClasses = theme === 'dark'
+    ? 'border-white/10 bg-slate-950/60 text-white placeholder:text-slate-500'
+    : 'border-slate-200 bg-white text-slate-900 placeholder:text-slate-500';
+
+  return (
+    <div className="customer-registration-field min-w-0">
+      <label htmlFor={id} className={labelClasses}>
+        <Icon className={iconClasses} />
+        {label}
+      </label>
+      <div className={`customer-registration-input flex min-h-11 items-center rounded-xl border transition focus-within:ring-2 focus-within:ring-blue-500/15 ${inputClasses}`}>
+        {prefix ? <span className="shrink-0 border-r border-slate-200 px-3 text-sm font-medium text-slate-700">{prefix}</span> : null}
+        <input
+          id={id}
           value={value}
           type={type}
           onChange={onChange}
           placeholder={placeholder}
-          className="w-full bg-transparent text-sm outline-none"
+          className="min-w-0 w-full bg-transparent px-3 text-sm outline-none"
         />
+        {action}
       </div>
-    </label>
+    </div>
   );
 }
 
@@ -194,9 +253,9 @@ function BrandJourneyPanel({ heading = 'Your marketplace journey starts here.', 
   ];
 
   return (
-    <div className={`bidzo-journey-panel relative overflow-hidden rounded-xl border p-5 sm:p-7 ${theme === 'dark' ? 'border-cyan-400/20 bg-gradient-to-br from-blue-600/20 via-slate-950 to-cyan-500/10' : 'border-sky-200 bg-gradient-to-br from-sky-50 via-white to-cyan-50'}`}>
+    <div className={`bidzo-journey-panel relative overflow-hidden rounded-[24px] border p-5 shadow-[0_18px_44px_rgba(15,23,42,0.06)] sm:p-7 ${theme === 'dark' ? 'border-cyan-400/20 bg-gradient-to-br from-blue-600/20 via-slate-950 to-cyan-500/10' : 'border-sky-200 bg-gradient-to-br from-blue-50 via-white to-orange-50'}`}>
       <div className="bidzo-journey-grid absolute inset-0 opacity-40" aria-hidden="true" />
-      <div className={`bidzo-journey-watermark absolute -right-6 -top-10 select-none text-[190px] font-black leading-none ${theme === 'dark' ? 'text-white/[0.055]' : 'text-sky-900/[0.06]'}`} aria-hidden="true">B</div>
+      <div className={`bidzo-journey-watermark absolute -right-5 -top-7 select-none text-[160px] font-black leading-none ${theme === 'dark' ? 'text-white/[0.055]' : 'text-sky-900/[0.045]'}`} aria-hidden="true">B</div>
       <div className="relative z-10 flex h-full min-h-[420px] flex-col">
         <div className={`flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-cyan-200' : 'text-sky-700'}`}><Sparkles className="h-4 w-4" /> The Bidzo journey</div>
         <h3 className={`mt-4 max-w-md text-3xl font-semibold leading-tight ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>{heading}</h3>
@@ -219,6 +278,159 @@ function BrandJourneyPanel({ heading = 'Your marketplace journey starts here.', 
         </div>
       </div>
     </div>
+  );
+}
+
+function VendorRegistrationProgress() {
+  const steps = ['Create Account', 'Verify Identity', 'Complete Profile', 'Go Live'];
+  return (
+    <div className="vendor-registration-stepper" aria-label="Registration progress">
+      {steps.map((step, index) => (
+        <div className={`vendor-registration-step ${index === 0 ? 'is-active' : ''}`} key={step}>
+          <span>{index + 1}</span>
+          <p>{step}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function VendorJourneyPanel() {
+  const features = [
+    { label: 'List Products', description: 'Showcase your catalog.', icon: PackageCheck },
+    { label: 'Run Auctions', description: 'Create & manage auctions easily.', icon: Gavel },
+    { label: 'Grow Sales', description: 'Reach more buyers.', icon: Store },
+  ];
+
+  return (
+    <aside className="vendor-journey-panel">
+      <div className="vendor-journey-copy">
+        <p className="vendor-journey-eyebrow"><Store className="h-4 w-4" /> The Bidzo vendor journey</p>
+        <h2>Grow Your Business</h2>
+        <p>List products, run auctions and reach thousands of buyers on Bidzo.</p>
+      </div>
+      <svg className="vendor-journey-art" viewBox="0 0 520 300" role="img" aria-label="Online storefront with product packages and an auction gavel">
+        <ellipse cx="260" cy="254" rx="190" ry="18" fill="#c5e1ff" />
+        <path d="M25 218c57-40 96-20 142-30s91-22 146-5c53 17 111 14 182-20v137H25z" fill="#d9edff" />
+        <g>
+          <path d="M39 184h79v67H39z" fill="#f3b64c" />
+          <path d="M39 184l17-18h79l-17 18z" fill="#ffd47a" />
+          <path d="M118 184l17-18v67l-17 18z" fill="#dc9132" />
+          <path d="M65 184v67m-26-34h79" stroke="#fff1cd" strokeWidth="5" opacity=".8" />
+          <path d="M393 193h78v58h-78z" fill="#f3b64c" />
+          <path d="M393 193l16-17h78l-16 17z" fill="#ffd47a" />
+          <path d="M455 193l16-17v58l-16 17z" fill="#dc9132" />
+          <path d="M419 193v58m-26-29h62" stroke="#fff1cd" strokeWidth="5" opacity=".8" />
+        </g>
+        <g>
+          <rect x="123" y="91" width="275" height="156" rx="17" fill="#1468ec" />
+          <rect x="137" y="105" width="247" height="128" rx="8" fill="#fff" />
+          <path d="M125 117h270v25H125z" fill="#f97316" />
+          <path d="M143 117h30v25h-30zm60 0h30v25h-30zm60 0h30v25h-30zm60 0h30v25h-30z" fill="#fff" />
+          <path d="M137 142h247v91H137z" fill="#eef6ff" />
+          <path d="M169 167h183v56H169z" fill="#fff" stroke="#d7e5f6" strokeWidth="3" />
+          <path d="M211 182h98l-8 29h-82z" fill="none" stroke="#1769e8" strokeWidth="7" strokeLinejoin="round" />
+          <path d="M199 171l12 11 13 42m15-42 2 40m27-40-4 40m28-40-10 40" fill="none" stroke="#1769e8" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="231" cy="229" r="6" fill="#172554" />
+          <circle cx="302" cy="229" r="6" fill="#172554" />
+        </g>
+        <g transform="rotate(-35 390 179)">
+          <rect x="388" y="150" width="88" height="20" rx="10" fill="#f97316" />
+          <rect x="417" y="137" width="27" height="47" rx="12" fill="#fb923c" />
+          <rect x="422" y="179" width="17" height="60" rx="8" fill="#98451f" />
+          <path d="M424 150h13m-13 9h13" stroke="#ffddb7" strokeWidth="3" strokeLinecap="round" />
+        </g>
+        <path d="M95 90l10 15m-17-7 14-7m338 28 11-11m-5 23 14-5" stroke="#ffae00" strokeWidth="7" strokeLinecap="round" />
+      </svg>
+      <div className="vendor-journey-features">
+        {features.map(({ label, description, icon: Icon }) => (
+          <div className="vendor-journey-feature" key={label}>
+            <Icon aria-hidden="true" />
+            <strong>{label}</strong>
+            <span>{description}</span>
+          </div>
+        ))}
+      </div>
+      <div className="vendor-journey-wave" aria-hidden="true" />
+    </aside>
+  );
+}
+
+function CustomerJourneyPanel() {
+  const features = [
+    { label: 'Secure', description: 'Trusted & safe transactions.', icon: ShieldCheck },
+    { label: 'Live Auctions', description: 'Bid in real time and win.', icon: Gavel },
+    { label: 'Marketplace', description: 'Shop from verified sellers.', icon: ShoppingBag },
+  ];
+
+  return (
+    <aside className="customer-journey-panel">
+      <div className="customer-journey-copy">
+        <p className="customer-journey-eyebrow"><Sparkles className="h-4 w-4" /> The Bidzo journey</p>
+        <h2>Discover <span>•</span> Bid <span>•</span> Buy</h2>
+        <p>Explore a wide range of products, participate in live auctions and shop with confidence on Bidzo.</p>
+      </div>
+      <div className="customer-journey-art">
+        <svg viewBox="0 0 560 310" role="img" aria-label="Shopping cart, gifts and an auction gavel">
+          <defs>
+            <linearGradient id="customer-cart" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#2785ff" />
+              <stop offset="1" stopColor="#0754d9" />
+            </linearGradient>
+            <linearGradient id="customer-orange" x1="0" x2="1">
+              <stop offset="0" stopColor="#ff9a19" />
+              <stop offset="1" stopColor="#f15a24" />
+            </linearGradient>
+            <linearGradient id="customer-gold" x1="0" x2="0.9" y1="0" y2="1">
+              <stop offset="0" stopColor="#ffe17a" />
+              <stop offset="1" stopColor="#ffae00" />
+            </linearGradient>
+          </defs>
+          <path d="M0 238c80-38 119-8 184-26s103-26 176-4 129 10 200-23v125H0z" fill="#dbeeff" />
+          <ellipse cx="288" cy="266" rx="191" ry="19" fill="#b9d8ff" opacity=".8" />
+          <g>
+            <path d="M53 184h88v73H53z" fill="#f3b64c" />
+            <path d="M53 184l18-18h87l-18 18z" fill="#ffd47a" />
+            <path d="M141 184l17-18v73l-17 18z" fill="#dc9132" />
+            <path d="M79 184v73m-26-37h88" stroke="#fff1cd" strokeWidth="5" opacity=".8" />
+            <path d="M391 183h81v78h-81z" fill="#ffb400" />
+            <path d="M391 183l15-18h76l-15 18z" fill="#ffd34e" />
+            <path d="M457 183l15-18v78l-15 18z" fill="#ec8900" />
+            <path d="M414 183v78m-23-40h66" stroke="#fff0bd" strokeWidth="5" opacity=".85" />
+            <path d="M408 165c0-17 27-17 27 0v18h-27z" fill="none" stroke="#ef4e36" strokeWidth="7" />
+          </g>
+          <g>
+            <path d="M148 74l37 8 37 44" fill="none" stroke="#1b2b4d" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M184 126h208l-31 99H215z" fill="url(#customer-cart)" stroke="#fff" strokeWidth="8" strokeLinejoin="round" />
+            <path d="M218 143l16 68m34-68 5 68m35-68-5 68m35-68-15 68" stroke="#bfe4ff" strokeWidth="7" opacity=".9" />
+            <path d="M195 163h184m-171 31h156" stroke="#bfe4ff" strokeWidth="7" opacity=".9" />
+            <path d="M225 229l-13 22h143l12-22" fill="none" stroke="#1b2b4d" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="238" cy="257" r="13" fill="#1b2b4d" />
+            <circle cx="339" cy="257" r="13" fill="#1b2b4d" />
+            <circle cx="238" cy="257" r="5" fill="#b8d7f4" />
+            <circle cx="339" cy="257" r="5" fill="#b8d7f4" />
+          </g>
+          <g transform="rotate(-34 362 79)">
+            <rect x="335" y="46" width="130" height="28" rx="14" fill="url(#customer-orange)" />
+            <rect x="384" y="27" width="34" height="68" rx="14" fill="url(#customer-orange)" />
+            <rect x="393" y="89" width="17" height="92" rx="8" fill="#9a4a21" />
+            <path d="M394 50h14m-14 15h14" stroke="#ffd49b" strokeWidth="4" strokeLinecap="round" />
+          </g>
+          <path d="M247 74l9 15m-15-9 16-2m192 13 12-10m-9 19 15-2m-301 13 11 8m-19 0 13-12" stroke="#ff9b00" strokeWidth="7" strokeLinecap="round" />
+          <path d="M99 143l12-7m322-36 11 4" stroke="#328aff" strokeWidth="7" strokeLinecap="round" />
+        </svg>
+      </div>
+      <div className="customer-journey-features">
+        {features.map(({ label, description, icon: Icon }) => (
+          <div className="customer-journey-feature" key={label}>
+            <Icon aria-hidden="true" />
+            <strong>{label}</strong>
+            <span>{description}</span>
+          </div>
+        ))}
+      </div>
+      <div className="customer-journey-wave" aria-hidden="true" />
+    </aside>
   );
 }
 
@@ -463,12 +675,15 @@ export function CustomerRegisterPage() {
   const { registerCustomer } = useAuth();
   const { theme } = useThemeContext();
   const [form, setForm] = useState({ name: '', email: '', phone: '', referralCode: '', password: '', confirmPassword: '' });
-  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string; referralCode?: string; password?: string; confirmPassword?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string; referralCode?: string; password?: string; confirmPassword?: string; termsAccepted?: string }>({});
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const validate = () => {
-    const nextErrors: { name?: string; email?: string; phone?: string; referralCode?: string; password?: string; confirmPassword?: string } = {};
+    const nextErrors: { name?: string; email?: string; phone?: string; referralCode?: string; password?: string; confirmPassword?: string; termsAccepted?: string } = {};
     if (!form.name.trim()) nextErrors.name = 'Full name is required.';
     if (!form.email.trim()) nextErrors.email = 'Email is required.';
     if (!form.phone.trim()) nextErrors.phone = 'Phone number is required.';
@@ -478,6 +693,7 @@ export function CustomerRegisterPage() {
     if (form.password && form.confirmPassword && form.password !== form.confirmPassword) {
       nextErrors.confirmPassword = 'Passwords do not match.';
     }
+    if (!termsAccepted) nextErrors.termsAccepted = 'Accept the Terms and Conditions to continue.';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -510,61 +726,96 @@ export function CustomerRegisterPage() {
   };
 
   return (
-    <SectionShell title="Create your customer account" subtitle="Join Bidzo to discover products, bid in auctions and shop securely.">
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-        <form onSubmit={submit} noValidate className={`rounded-[24px] border p-4 sm:p-8 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-300 bg-white shadow-sm'}`}>
-          <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-blue-300">
-            <Sparkles className="h-4 w-4" /> Step 1 of 4
-          </div>
-          <ProgressIndicator activeStep={0} />
-          <div className="mt-4 space-y-4">
-            <FormError message={submitError} />
-            <FormField label="Full name" placeholder="As shown on your ID" value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} icon={BadgeCheck} />
-            <FieldError message={errors.name} />
-            <FormField label="Email address" placeholder="name@company.com" value={form.email} onChange={(e) => setForm((s) => ({ ...s, email: e.target.value }))} icon={Mail} />
-            <FieldError message={errors.email} />
-            <FormField label="Phone number" placeholder="10-digit mobile number" value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} icon={Phone} />
-            <FieldError message={errors.phone} />
-            <div>
-              <FormField label="Referral Code" placeholder="Enter referral code" value={form.referralCode} onChange={(e) => setForm((s) => ({ ...s, referralCode: e.target.value }))} icon={Gift} />
-              <p className="mt-1 text-xs text-slate-400">Have a referral code? Enter it to earn your welcome reward.</p>
+    <SectionShell title="Create your customer account" subtitle="Join Bidzo to discover products, bid in auctions and shop securely." compact headingClassName="customer-registration-shell-heading">
+      <div className="registration-stage customer-registration-stage">
+        <div className="registration-layout customer-registration-layout">
+          <form onSubmit={submit} noValidate className={`registration-form-card customer-registration-card min-w-0 rounded-[24px] border p-4 shadow-[0_18px_48px_rgba(15,23,42,0.07)] sm:p-6 lg:p-7 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+            <div className="customer-registration-card-heading">
+              <div>
+                <p>CREATE YOUR CUSTOMER ACCOUNT</p>
+                <h1>Join Bidzo to discover products, bid in auctions and shop securely.</h1>
+              </div>
+              <p>Already have an account? <Link to="/login">Sign In</Link></p>
             </div>
-            <FieldError message={errors.referralCode} />
-            <FormField label="Password" placeholder="Create a strong password" value={form.password} onChange={(e) => setForm((s) => ({ ...s, password: e.target.value }))} icon={Lock} type="password" />
-            <FieldError message={errors.password} />
-            <FormField label="Confirm password" placeholder="Re-enter your password" value={form.confirmPassword} onChange={(e) => setForm((s) => ({ ...s, confirmPassword: e.target.value }))} icon={Lock} type="password" />
-            <FieldError message={errors.confirmPassword} />
-          </div>
-          <div className={`mt-5 flex items-start gap-2 rounded-2xl border p-3 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
-            <CircleAlert className="mt-0.5 h-4 w-4 text-amber-300" />
-            We’ll verify your email and phone before activation so your account is ready for secure bidding.
-          </div>
-          <button type="submit" disabled={isSubmitting} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-            {isSubmitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Sending OTP…</> : <><span>Continue to OTP</span><ArrowRight className="h-4 w-4" /></>}
-          </button>
-        </form>
-        <BrandJourneyPanel heading="Start your Bidzo journey." description="Explore products. Discover opportunities. Bid with confidence. Buy with ease." theme={theme} />
-        <div className="hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.2),_transparent_40%)]" />
-          <div className="absolute right-3 top-3 text-[110px] font-black leading-none text-white/10 sm:text-[160px]">BIDZO</div>
-          <div className="relative">
-            <div className="flex items-center gap-2 text-cyan-200">
-              <Sparkles className="h-4 w-4" />
-              <p className="text-sm font-semibold uppercase tracking-[0.24em]">Discover. Bid. Win.</p>
+            <div className="customer-registration-mobile-step-label flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
+              <Sparkles className="h-4 w-4" /> Step 1 of 4
             </div>
-            <p className={`mt-2 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Find products you love and compete in real-time auctions.</p>
-
-            <div className="mt-5 rounded-[28px] border border-white/10 bg-slate-950/70 p-5 shadow-[0_20px_45px_rgba(2,6,23,0.35)]">
-              <p className="text-sm font-semibold text-white">Your customer workspace</p>
-              <p className="mt-2 text-sm leading-6 text-slate-400">Browse real inventory, save products, place bids and follow your orders from one account.</p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                {['Browse products', 'Bid in auctions', 'Track orders'].map((item) => <div key={item} className="rounded-2xl border border-white/10 bg-slate-900/70 px-3 py-3 text-center text-xs text-slate-300">{item}</div>)}
+            <div className="customer-registration-compact-progress">
+              <ProgressIndicator activeStep={0} compact />
+            </div>
+            <div className="customer-registration-desktop-stepper" aria-label="Registration progress">
+              {['Create Account', 'Verify Identity', 'Complete Profile', 'Go Live'].map((step, index) => (
+                <div className={`customer-registration-step ${index === 0 ? 'is-active' : ''}`} key={step}>
+                  <span>{index + 1}</span>
+                  <p>{step}</p>
+                </div>
+              ))}
+            </div>
+            <div className="customer-registration-form-heading">
+              <h2>Create Your Customer Account</h2>
+              <p>It only takes a few minutes to get started.</p>
+            </div>
+            <div className="registration-fields customer-registration-fields">
+              <div className="sm:col-span-2"><FormError message={submitError} /></div>
+              <div>
+                <CustomerRegistrationField id="customer-name" label="Full Name" placeholder="Enter your full name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} icon={UserRound} />
+                <FieldError message={errors.name} />
+              </div>
+              <div>
+                <CustomerRegistrationField id="customer-email" label="Email Address" placeholder="Enter your email address" value={form.email} onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} icon={Mail} />
+                <FieldError message={errors.email} />
+              </div>
+              <div>
+                <CustomerRegistrationField id="customer-phone" label="Mobile Number" placeholder="Enter mobile number" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} icon={Phone} prefix="+91" />
+                <FieldError message={errors.phone} />
+              </div>
+              <div>
+                <CustomerRegistrationField id="customer-referral" label="Referral Code (Optional)" placeholder="Enter referral code" value={form.referralCode} onChange={(event) => setForm((current) => ({ ...current, referralCode: event.target.value }))} icon={Gift} />
+                <p className="mt-1 text-xs text-slate-500">Have a referral code? Enter it to earn your welcome reward.</p>
+                <FieldError message={errors.referralCode} />
+              </div>
+              <div>
+                <CustomerRegistrationField
+                  id="customer-password"
+                  label="Password"
+                  placeholder="Create a strong password"
+                  value={form.password}
+                  onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+                  icon={Lock}
+                  type={showPassword ? 'text' : 'password'}
+                  action={<button type="button" className="customer-password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff /> : <Eye />}</button>}
+                />
+                <FieldError message={errors.password} />
+              </div>
+              <div>
+                <CustomerRegistrationField
+                  id="customer-confirm-password"
+                  label="Confirm Password"
+                  placeholder="Re-enter your password"
+                  value={form.confirmPassword}
+                  onChange={(event) => setForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+                  icon={Lock}
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  action={<button type="button" className="customer-password-toggle" aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} onClick={() => setShowConfirmPassword((visible) => !visible)}>{showConfirmPassword ? <EyeOff /> : <Eye />}</button>}
+                />
+                <FieldError message={errors.confirmPassword} />
               </div>
             </div>
-
-            <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-sm text-slate-300">
-              <div className="flex items-center gap-2 text-white"><Clock3 className="h-4 w-4 text-cyan-300" /> Verification usually completes within minutes.</div>
+            <label className={`customer-registration-terms mt-4 flex cursor-pointer items-start gap-2 text-sm ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+              <input type="checkbox" checked={termsAccepted} onChange={(event) => { setTermsAccepted(event.target.checked); if (event.target.checked) setErrors((current) => ({ ...current, termsAccepted: undefined })); }} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700" style={{ width: 16, height: 16, minWidth: 16, minHeight: 16, maxWidth: 16, maxHeight: 16, flex: '0 0 16px' }} />
+              <span>I agree to Bidzo’s <Link to="/terms" className="font-semibold text-blue-700 underline underline-offset-2">Terms and Conditions</Link> and <Link to="/privacy" className="font-semibold text-blue-700 underline underline-offset-2">Privacy Policy</Link>.</span>
+            </label>
+            <FieldError message={errors.termsAccepted} />
+            <div className={`customer-registration-security-note mt-3 flex items-start gap-2 rounded-xl border p-3 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-blue-100 bg-blue-50 text-slate-700'}`}>
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+              We’ll verify your email and phone before activation so your account is ready for secure bidding.
             </div>
+            <button type="submit" disabled={isSubmitting} className="customer-registration-submit mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-sm font-bold text-white shadow-[0_10px_24px_rgba(249,115,22,0.2)] transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
+              {isSubmitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Sending OTP…</> : <><span>Continue to Verify Identity</span><ArrowRight className="h-4 w-4" /></>}
+            </button>
+          </form>
+          <div className="registration-promo customer-registration-promo">
+            <CustomerJourneyPanel />
           </div>
         </div>
       </div>
@@ -577,12 +828,15 @@ export function VendorRegisterPage() {
   const { registerVendor } = useAuth();
   const { theme } = useThemeContext();
   const [form, setForm] = useState({ businessName: '', ownerName: '', email: '', phone: '', gst: '', password: '', confirmPassword: '' });
-  const [errors, setErrors] = useState<{ businessName?: string; ownerName?: string; email?: string; phone?: string; password?: string; confirmPassword?: string }>({});
+  const [errors, setErrors] = useState<{ businessName?: string; ownerName?: string; email?: string; phone?: string; password?: string; confirmPassword?: string; termsAccepted?: string }>({});
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showVendorPassword, setShowVendorPassword] = useState(false);
+  const [showVendorConfirmPassword, setShowVendorConfirmPassword] = useState(false);
 
   const validate = () => {
-    const nextErrors: { businessName?: string; ownerName?: string; email?: string; phone?: string; password?: string; confirmPassword?: string } = {};
+    const nextErrors: { businessName?: string; ownerName?: string; email?: string; phone?: string; password?: string; confirmPassword?: string; termsAccepted?: string } = {};
     if (!form.businessName.trim()) nextErrors.businessName = 'Business name is required.';
     if (!form.ownerName.trim()) nextErrors.ownerName = 'Owner name is required.';
     if (!form.email.trim()) nextErrors.email = 'Email is required.';
@@ -593,6 +847,7 @@ export function VendorRegisterPage() {
     if (form.password && form.confirmPassword && form.password !== form.confirmPassword) {
       nextErrors.confirmPassword = 'Passwords do not match.';
     }
+    if (!termsAccepted) nextErrors.termsAccepted = 'Accept the Terms and Conditions to continue.';
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -640,71 +895,216 @@ export function VendorRegisterPage() {
   };
 
   return (
-    <SectionShell title="Create your vendor account" subtitle="Start selling products and managing auctions on Bidzo.">
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-        <form onSubmit={submit} noValidate className={`rounded-[24px] border p-4 sm:p-8 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-300 bg-white shadow-sm'}`}>
-          <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-emerald-300">
-            <Briefcase className="h-4 w-4" /> Step 1 of 4
-          </div>
-          <ProgressIndicator activeStep={0} />
-          <div className="mt-4 space-y-4">
-            <FormError message={submitError} />
-            <FormField label="Business name" placeholder="Your registered business" value={form.businessName} onChange={(e) => setForm((s) => ({ ...s, businessName: e.target.value }))} icon={Building2} accent="emerald" />
-            <FieldError message={errors.businessName} />
-            <FormField label="Owner name" placeholder="Legal representative" value={form.ownerName} onChange={(e) => setForm((s) => ({ ...s, ownerName: e.target.value }))} icon={BadgeCheck} accent="emerald" />
-            <FieldError message={errors.ownerName} />
-            <FormField label="Email address" placeholder="team@yourbrand.com" value={form.email} onChange={(e) => setForm((s) => ({ ...s, email: e.target.value }))} icon={Mail} accent="emerald" />
-            <FieldError message={errors.email} />
-            <FormField label="Phone number" placeholder="Business contact number" value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} icon={Phone} accent="emerald" />
-            <FieldError message={errors.phone} />
-            <FormField label="Password" placeholder="Create a strong password" value={form.password} onChange={(e) => setForm((s) => ({ ...s, password: e.target.value }))} icon={Lock} type="password" accent="emerald" />
-            <FieldError message={errors.password} />
-            <FormField label="Confirm password" placeholder="Re-enter your password" value={form.confirmPassword} onChange={(e) => setForm((s) => ({ ...s, confirmPassword: e.target.value }))} icon={Lock} type="password" accent="emerald" />
-            <FieldError message={errors.confirmPassword} />
-            <FormField label="GST / tax ID (optional)" placeholder="Optional for faster onboarding" value={form.gst} onChange={(e) => setForm((s) => ({ ...s, gst: e.target.value }))} icon={FileCheck2} accent="emerald" />
-          </div>
-          <div className={`mt-5 flex items-start gap-2 rounded-2xl border p-3 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
-            <CircleAlert className="mt-0.5 h-4 w-4 text-amber-300" />
-            <span><strong>Next step: Complete KYC verification.</strong> Your account must be verified before you can start selling.</span>
-          </div>
-          <button type="submit" disabled={isSubmitting} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-            {isSubmitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Sending OTP…</> : <><span>Continue to verification</span><ArrowRight className="h-4 w-4" /></>}
-          </button>
-        </form>
-        <BrandJourneyPanel heading="Build your business with Bidzo." description="Explore products. Discover opportunities. Bid with confidence. Buy with ease." theme={theme} />
-        <div className="hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.2),_transparent_40%)]" />
-          <div className="absolute right-3 top-3 text-[110px] font-black leading-none text-white/10 sm:text-[160px]">B</div>
-          <div className="relative">
-            <div className="flex items-center gap-2 text-emerald-200">
-              <Briefcase className="h-4 w-4" />
-              <p className="text-sm font-semibold uppercase tracking-[0.24em]">Grow your business with Bidzo</p>
-            </div>
-            <p className={`mt-2 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Powerful tools to sell, auction and grow your business.</p>
-
-            <div className="mt-5 rounded-[28px] border border-white/10 bg-slate-950/70 p-5 shadow-[0_20px_45px_rgba(2,6,23,0.35)]">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-400 shadow-lg shadow-emerald-500/20">
-                  <Briefcase className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-lg font-semibold text-white">Vendor workspace</p>
-                  <p className="text-sm text-slate-400">Tools for products, auctions and payouts</p>
-                </div>
+    <SectionShell title="Create your vendor account" subtitle="Start selling products and managing auctions on Bidzo." compact headingClassName="vendor-registration-shell-heading">
+      <div className="registration-stage vendor-registration-stage">
+        <div className="registration-layout vendor-registration-layout">
+          <form onSubmit={submit} noValidate className={`registration-form-card vendor-registration-card min-w-0 rounded-[24px] border p-4 shadow-[0_18px_48px_rgba(15,23,42,0.07)] sm:p-6 lg:p-7 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+            <div className="vendor-registration-card-heading">
+              <div>
+                <p>CREATE YOUR VENDOR ACCOUNT</p>
+                <h1>Start selling products and managing auctions on Bidzo.</h1>
               </div>
-
-              <div className="mt-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
-                Complete vendor verification after registration to unlock selling tools.
+              <p>Already have an account? <Link to="/login">Sign In</Link></p>
+            </div>
+            <div className="vendor-registration-mobile-step-label flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
+              <Briefcase className="h-4 w-4" /> Step 1 of 4
+            </div>
+            <div className="vendor-registration-compact-progress">
+              <ProgressIndicator activeStep={0} compact />
+            </div>
+            <VendorRegistrationProgress />
+            <div className="registration-fields vendor-registration-fields">
+              <div className="sm:col-span-2">
+                <FormError message={submitError} />
+              </div>
+              <div>
+                <FormField label="Business name" required placeholder="Your registered business" value={form.businessName} onChange={(e) => setForm((s) => ({ ...s, businessName: e.target.value }))} icon={Building2} />
+                <FieldError message={errors.businessName} />
+              </div>
+              <div>
+                <FormField label="Owner name" required placeholder="Legal representative" value={form.ownerName} onChange={(e) => setForm((s) => ({ ...s, ownerName: e.target.value }))} icon={BadgeCheck} />
+                <FieldError message={errors.ownerName} />
+              </div>
+              <div>
+                <FormField label="Email address" required placeholder="team@yourbrand.com" value={form.email} onChange={(e) => setForm((s) => ({ ...s, email: e.target.value }))} icon={Mail} />
+                <FieldError message={errors.email} />
+              </div>
+              <div>
+                <FormField label="Phone number" required placeholder="Business contact number" value={form.phone} onChange={(e) => setForm((s) => ({ ...s, phone: e.target.value }))} icon={Phone} />
+                <FieldError message={errors.phone} />
+              </div>
+              <div>
+                <div className="vendor-registration-password-field">
+                  <FormField label="Password" required placeholder="Create a strong password" value={form.password} onChange={(e) => setForm((s) => ({ ...s, password: e.target.value }))} icon={Lock} type={showVendorPassword ? 'text' : 'password'} />
+                  <button type="button" className="vendor-password-toggle" aria-label={showVendorPassword ? 'Hide password' : 'Show password'} onClick={() => setShowVendorPassword((visible) => !visible)}>{showVendorPassword ? <EyeOff /> : <Eye />}</button>
+                </div>
+                <FieldError message={errors.password} />
+              </div>
+              <div>
+                <div className="vendor-registration-password-field">
+                  <FormField label="Confirm password" required placeholder="Re-enter your password" value={form.confirmPassword} onChange={(e) => setForm((s) => ({ ...s, confirmPassword: e.target.value }))} icon={Lock} type={showVendorConfirmPassword ? 'text' : 'password'} />
+                  <button type="button" className="vendor-password-toggle" aria-label={showVendorConfirmPassword ? 'Hide confirm password' : 'Show confirm password'} onClick={() => setShowVendorConfirmPassword((visible) => !visible)}>{showVendorConfirmPassword ? <EyeOff /> : <Eye />}</button>
+                </div>
+                <FieldError message={errors.confirmPassword} />
+              </div>
+              <div className="sm:col-span-2 vendor-registration-gst-field">
+                <FormField label="GST / tax ID (optional)" placeholder="Optional for faster onboarding" value={form.gst} onChange={(e) => setForm((s) => ({ ...s, gst: e.target.value }))} icon={FileCheck2} />
               </div>
             </div>
-
-            <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-sm text-slate-300">
-              <div className="flex items-center gap-2 text-white"><Sparkles className="h-4 w-4 text-emerald-300" /> Your storefront becomes more trustworthy as verification completes.</div>
+            <label className={`vendor-registration-terms mt-4 flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+              <input type="checkbox" checked={termsAccepted} onChange={(event) => { setTermsAccepted(event.target.checked); if (event.target.checked) setErrors((current) => ({ ...current, termsAccepted: undefined })); }} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700" style={{ width: 16, height: 16, minWidth: 16, minHeight: 16, maxWidth: 16, maxHeight: 16, flex: '0 0 16px' }} />
+              <span>I agree to Bidzo’s <Link to="/terms" className="font-semibold text-blue-700 underline underline-offset-2">Terms and Conditions</Link>.</span>
+            </label>
+            <FieldError message={errors.termsAccepted} />
+            <div className={`vendor-registration-kyc-note mt-3 flex items-start gap-2 rounded-xl border p-3 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-blue-100 bg-blue-50 text-slate-700'}`}>
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
+              <span><strong>Next step: Complete KYC verification.</strong> Your account must be verified before you can start selling.</span>
             </div>
+            <button type="submit" disabled={isSubmitting} className="vendor-registration-submit mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-sm font-bold text-white shadow-[0_10px_24px_rgba(249,115,22,0.2)] transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
+              {isSubmitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Sending OTP…</> : <><span>Continue to Verification</span><ArrowRight className="h-4 w-4" /></>}
+            </button>
+          </form>
+          <div className="registration-promo vendor-registration-promo">
+            <VendorJourneyPanel />
           </div>
         </div>
       </div>
     </SectionShell>
+  );
+}
+
+function CustomerOtpProgress() {
+  const steps = ['Create Account', 'Verify Identity', 'Complete Profile', 'Go Live'];
+  return (
+    <div className="customer-otp-progress" aria-label="Registration progress">
+      {steps.map((step, index) => (
+        <div className={`customer-otp-progress-step ${index === 0 ? 'is-complete' : index === 1 ? 'is-active' : ''}`} key={step}>
+          <span>{index === 0 ? <CheckCircle2 aria-hidden="true" /> : index + 1}</span>
+          <p>{step}</p>
+          {index === 1 ? <small>OTP &amp; KYC</small> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CustomerOtpIllustration() {
+  return (
+    <svg className="customer-otp-illustration" viewBox="0 0 180 110" role="img" aria-label="Email verification code illustration">
+      <circle cx="87" cy="58" r="48" fill="#e1f2ff" />
+      <circle cx="45" cy="65" r="20" fill="#eaf6ff" />
+      <circle cx="132" cy="68" r="23" fill="#eaf6ff" />
+      <rect x="44" y="40" width="92" height="55" rx="9" fill="#ffb21b" />
+      <path d="M46 47l44 32 44-32v39a8 8 0 0 1-8 8H54a8 8 0 0 1-8-8z" fill="#ff8a00" />
+      <rect x="61" y="22" width="58" height="44" rx="6" fill="#fff" stroke="#d7e5fa" strokeWidth="2" />
+      <path d="M71 38h38M71 48h26" stroke="#18284c" strokeWidth="5" strokeLinecap="round" strokeDasharray="1 9" />
+      <path d="M136 22l6-9m4 18 10-4m-18 2 3-10" stroke="#ffb000" strokeWidth="4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CustomerOtpJourneyPanel() {
+  const features = [
+    { label: 'Secure', description: 'Your data is always protected.', icon: ShieldCheck },
+    { label: 'Fast', description: 'Quick & easy verification.', icon: Clock3 },
+    { label: 'Trusted', description: 'A safe and reliable bidding platform.', icon: Lock },
+  ];
+
+  return (
+    <aside className="customer-otp-journey">
+      <div className="customer-otp-journey-copy">
+        <p className="customer-otp-journey-eyebrow"><Sparkles className="h-4 w-4" /> The Bidzo journey</p>
+        <h2>Secure &amp; Verified</h2>
+        <p>Verify your email to keep your account safe and continue your Bidzo journey.</p>
+      </div>
+      <svg className="customer-otp-journey-art" viewBox="0 0 500 290" role="img" aria-label="Laptop displaying a verified email">
+        <ellipse cx="250" cy="247" rx="184" ry="20" fill="#c5e1ff" />
+        <path d="M45 218c55-43 92-17 140-29 54-14 112-7 169 4 41 8 78-3 101-26v123H45z" fill="#d9edff" />
+        <rect x="111" y="78" width="280" height="155" rx="18" fill="#1468ec" />
+        <rect x="124" y="91" width="254" height="128" rx="10" fill="#eaf5ff" />
+        <path d="M91 236h321l-31 20H121z" fill="#b9d8fa" />
+        <path d="M122 235h258l-20 11H143z" fill="#fff" />
+        <rect x="176" y="112" width="159" height="99" rx="10" fill="#fff" />
+        <path d="M184 126l71 53 71-53v70a8 8 0 0 1-8 8H192a8 8 0 0 1-8-8z" fill="#ff9c00" />
+        <rect x="205" y="96" width="99" height="76" rx="9" fill="#f8fbff" stroke="#d5e5fb" strokeWidth="3" />
+        <path d="M223 119h64m-64 16h52" stroke="#1b2b4d" strokeWidth="8" strokeLinecap="round" strokeDasharray="1 14" />
+        <circle cx="317" cy="187" r="31" fill="#20c978" />
+        <path d="M302 187l10 10 20-22" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M89 89l-13-15m25 8-7-20m280 49 15-15m-4 28 20-5" stroke="#ffb000" strokeWidth="7" strokeLinecap="round" />
+      </svg>
+      <div className="customer-otp-journey-features">
+        {features.map(({ label, description, icon: Icon }) => (
+          <div className="customer-otp-journey-feature" key={label}>
+            <Icon aria-hidden="true" />
+            <strong>{label}</strong>
+            <span>{description}</span>
+          </div>
+        ))}
+      </div>
+      <div className="customer-otp-journey-wave" aria-hidden="true" />
+    </aside>
+  );
+}
+
+function VendorOtpProgress() {
+  const steps = ['Create Account', 'Verify Identity', 'Complete Profile', 'Go Live'];
+
+  return (
+    <div className="vendor-otp-progress">
+      {steps.map((step, index) => (
+        <div className={`vendor-otp-progress-step ${index === 0 ? 'is-complete' : index === 1 ? 'is-active' : ''}`} key={step}>
+          <span>{index === 0 ? <CheckCircle2 aria-hidden="true" /> : index + 1}</span>
+          <p>{step}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function VendorOtpJourneyPanel() {
+  const features = [
+    { label: 'Secure Verification', description: 'Your vendor account stays protected.', icon: ShieldCheck },
+    { label: 'Quick & Easy', description: 'Verify and continue setup.', icon: Clock3 },
+    { label: 'Protected Account', description: 'A safer way to sell on Bidzo.', icon: Lock },
+  ];
+
+  return (
+    <aside className="vendor-otp-journey">
+      <div className="vendor-otp-journey-copy">
+        <p className="vendor-otp-journey-eyebrow"><Sparkles aria-hidden="true" /> THE BIDZO VENDOR JOURNEY</p>
+        <h2>Secure Your Account</h2>
+        <p>Verify your identity to keep your vendor account safe and continue setup.</p>
+      </div>
+      <svg className="vendor-otp-journey-art" viewBox="0 0 500 300" role="img" aria-label="Secure vendor storefront with packages">
+        <ellipse cx="250" cy="266" rx="190" ry="17" fill="#c5e1ff" />
+        <path d="M56 246c56-30 106-11 149-27 53-19 117-8 165 0 47 8 79-2 104-20v67H56z" fill="#d9edff" />
+        <rect x="83" y="95" width="247" height="151" rx="13" fill="#fff" stroke="#bfd8fa" strokeWidth="4" />
+        <path d="M71 100h271l-26-45H96z" fill="#1769e8" />
+        <path d="M71 100h271v25H71z" fill="#ff9c00" />
+        <path d="M96 55l-15 45m61-45-8 45m67-45v45m62-45 8 45m57-45 15 45" stroke="#fff" strokeWidth="5" />
+        <rect x="105" y="139" width="85" height="88" rx="7" fill="#eaf4ff" />
+        <rect x="206" y="139" width="100" height="61" rx="7" fill="#f3f8ff" />
+        <path d="M219 155h72m-72 15h54" stroke="#9bb8df" strokeWidth="6" strokeLinecap="round" />
+        <rect x="197" y="208" width="63" height="38" rx="4" fill="#ffb21b" />
+        <path d="M228 208v38m-31-22h63" stroke="#fff" strokeWidth="3" />
+        <rect x="344" y="181" width="69" height="65" rx="8" fill="#ffb21b" />
+        <path d="M378 181v65m-34-39h69" stroke="#fff" strokeWidth="4" />
+        <path d="M375 139c0-22 18-40 40-40s40 18 40 40v28l-40 23-40-23z" fill="#1769e8" />
+        <path d="M394 141l15 15 28-31" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="92" cy="44" r="7" fill="#ffb21b" />
+        <path d="M418 57l7-15m9 27 16-2m-30 2 2-16" stroke="#ffb21b" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+      <div className="vendor-otp-journey-features">
+        {features.map(({ label, description, icon: Icon }) => (
+          <div className="vendor-otp-journey-feature" key={label}>
+            <Icon aria-hidden="true" />
+            <strong>{label}</strong>
+            <span>{description}</span>
+          </div>
+        ))}
+      </div>
+      <div className="vendor-otp-journey-wave" aria-hidden="true" />
+    </aside>
   );
 }
 
@@ -717,6 +1117,8 @@ export function OTPPage() {
   const email = state.email || '';
   const phone = state.phone || state.registrationData?.phone || '';
   const flow = state.flow || 'registration';
+  const isVendorRegistrationFlow = flow === 'registration' && (state.role || pendingRole) === 'vendor';
+  const isCustomerRegistrationFlow = flow === 'registration' && !isVendorRegistrationFlow;
   const [otp, setOtp] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(flow === 'reset' ? 180 : 600);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -798,7 +1200,7 @@ export function OTPPage() {
         const resetToken = await verifyResetOtp({ email, otp });
         navigate('/reset-password', { replace: true, state: { email, otp, resetToken: resetToken ?? getStoredResetToken() } });
       } else {
-        setMessage('Creating your account...');
+        setMessage(isVendorRegistrationFlow ? 'Verifying your vendor account...' : 'Creating your account...');
         await verifyRegistrationOtp({
           email: otpChannel === 'EMAIL' ? email : undefined,
           phoneNumber: otpChannel === 'SMS' ? phone : undefined,
@@ -861,40 +1263,108 @@ export function OTPPage() {
   const seconds = (secondsLeft % 60).toString().padStart(2, '0');
   const updateOtpDigit = (index: number, value: string) => {
     const digits = value.replace(/\D/g, '');
-    if (!digits) return;
+    if (!digits) {
+      if (isCustomerRegistrationFlow || isVendorRegistrationFlow) {
+        const next = otp.padEnd(6, ' ').split('');
+        next[index] = ' ';
+        setOtp(next.join('').slice(0, 6));
+        setError('');
+      }
+      return;
+    }
     const next = otp.padEnd(6, ' ').split('');
     digits.slice(0, 6 - index).split('').forEach((digit, offset) => { next[index + offset] = digit; });
-    const nextOtp = next.join('').replace(/\s/g, '').slice(0, 6);
+    const nextOtp = isCustomerRegistrationFlow || isVendorRegistrationFlow ? next.join('').slice(0, 6) : next.join('').replace(/\s/g, '').slice(0, 6);
     setOtp(nextOtp);
     setError('');
     otpRefs.current[Math.min(index + digits.length, 5)]?.focus();
   };
 
   return (
-    <SectionShell title="Verify your account" subtitle={channelLoaded ? `OTP sent to your ${deliveryLabel}` : 'OTP sent to your email'}>
-      <div className={`mx-auto w-full max-w-2xl rounded-[24px] border p-4 text-center sm:p-8 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white shadow-sm'}`}>
-        <div className="flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-blue-300">
-          <ShieldCheck className="h-4 w-4" /> Secure confirmation
-        </div>
-        <ProgressIndicator activeStep={1} />
-        <p className={`mt-2 ${theme === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>{message || `A verification OTP has been sent to ${deliveryValue}.`}</p>
-        {resendNotice ? <p className="mt-2 text-sm font-medium text-emerald-300">{resendNotice}</p> : null}
-        {error ? <p className="mt-3 text-sm text-red-400">{error}</p> : null}
-        <div className="mx-auto mt-5 flex max-w-xs justify-center gap-2" onPaste={(event) => { event.preventDefault(); const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); setOtp(pasted); setError(''); otpRefs.current[Math.min(pasted.length, 5)]?.focus(); }}>
-          {Array.from({ length: 6 }).map((_, index) => <input key={index} ref={(element) => { otpRefs.current[index] = element; }} aria-label={`OTP digit ${index + 1}`} inputMode="numeric" maxLength={1} autoComplete={index === 0 ? 'one-time-code' : 'off'} value={otp[index] || ''} onChange={(event) => updateOtpDigit(index, event.target.value)} onKeyDown={(event) => { if (event.key === 'Backspace' && !otp[index] && index > 0) otpRefs.current[index - 1]?.focus(); }} className="h-12 w-10 rounded-xl border border-blue-400/20 bg-slate-950/60 text-center text-xl font-semibold text-white outline-none transition focus:border-cyan-300 focus:ring-2 focus:ring-cyan-400/20 sm:h-14 sm:w-12" />)}
-        </div>
-        <p className={`mt-3 text-sm ${secondsLeft ? 'text-slate-400' : 'text-red-400'}`}>{secondsLeft ? `OTP expires in ${minutes}:${seconds}` : 'This OTP has expired.'}</p>
-        {flow === 'reset' && resendCooldown > 0 ? <p className="mt-2 text-sm text-slate-400">Resend available in {resendCooldown}s</p> : null}
-        <div className={`mt-6 rounded-2xl border p-4 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
-          A one-time code keeps your account protected while we verify your identity.
-        </div>
-        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-          <button onClick={submit} disabled={isSubmitting || isResending || secondsLeft === 0} className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-            {isSubmitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> {flow === 'reset' ? 'Verifying…' : 'Creating account…'}</> : flow === 'reset' ? 'Verify OTP' : 'Verify account'}
-          </button>
-          <button onClick={resend} disabled={isSubmitting || isResending || (flow === 'reset' && resendCooldown > 0)} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-            {isResending ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Sending OTP…</> : flow === 'reset' && resendCooldown > 0 ? `Resend OTP (${resendCooldown}s)` : 'Resend OTP'}
-          </button>
+    <SectionShell title="Verify your account" subtitle={channelLoaded ? `OTP sent to your ${deliveryLabel}` : 'OTP sent to your email'} compact headingClassName={isCustomerRegistrationFlow ? 'customer-otp-shell-heading' : isVendorRegistrationFlow ? 'vendor-otp-shell-heading' : ''}>
+      <div className={isCustomerRegistrationFlow ? 'customer-otp-stage' : isVendorRegistrationFlow ? 'vendor-otp-stage' : ''}>
+        <div className={isCustomerRegistrationFlow ? 'customer-otp-layout' : isVendorRegistrationFlow ? 'vendor-otp-layout' : ''}>
+          <div className={`rounded-[24px] border p-4 text-center shadow-[0_18px_48px_rgba(15,23,42,0.07)] sm:p-8 ${isCustomerRegistrationFlow ? 'customer-otp-card' : isVendorRegistrationFlow ? 'vendor-otp-card' : 'mx-auto w-full max-w-2xl'} ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+            {isCustomerRegistrationFlow ? (
+              <div className="customer-otp-card-heading">
+                <div>
+                  <p>CREATE YOUR CUSTOMER ACCOUNT</p>
+                  <h1>OTP sent to your {deliveryLabel}</h1>
+                  <p className="customer-otp-contact-line">We’ve sent a 6-digit verification code to <strong>{deliveryValue}</strong>.</p>
+                </div>
+                <p>Already have an account? <Link to="/login">Sign In</Link></p>
+              </div>
+            ) : isVendorRegistrationFlow ? (
+              <div className="vendor-otp-card-heading">
+                <div>
+                  <p>THE BIDZO VENDOR JOURNEY</p>
+                  <h1>Verify your {deliveryLabel} with OTP</h1>
+                  <p className="vendor-otp-contact-line">OTP sent to <strong>{deliveryValue}</strong></p>
+                </div>
+                <p>Already have an account? <Link to="/login">Sign In</Link></p>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-[0.2em] text-blue-700">
+                <ShieldCheck className="h-4 w-4" /> Secure confirmation
+              </div>
+            )}
+            {isCustomerRegistrationFlow ? (
+              <>
+                <div className="customer-otp-desktop-progress"><CustomerOtpProgress /></div>
+                <div className="customer-otp-compact-progress"><ProgressIndicator activeStep={1} compact /></div>
+              </>
+            ) : isVendorRegistrationFlow ? (
+              <>
+                <div className="vendor-otp-desktop-progress"><VendorOtpProgress /></div>
+                <div className="vendor-otp-compact-progress"><ProgressIndicator activeStep={1} compact /></div>
+              </>
+            ) : <ProgressIndicator activeStep={1} compact />}
+            {isCustomerRegistrationFlow ? (
+              <div className="customer-otp-main-heading">
+                <CustomerOtpIllustration />
+                <h2>Enter Verification OTP</h2>
+                <p>{message || `A verification OTP has been sent to ${deliveryValue}.`}</p>
+              </div>
+            ) : isVendorRegistrationFlow ? (
+              <div className="vendor-otp-main-heading">
+                <svg className="vendor-otp-mail-art" viewBox="0 0 160 105" role="img" aria-label="Email verification code">
+                  <circle cx="78" cy="55" r="44" fill="#e6f2ff" />
+                  <rect x="35" y="36" width="88" height="57" rx="9" fill="#1769e8" />
+                  <path d="M39 43l40 30 40-30v41a7 7 0 0 1-7 7H46a7 7 0 0 1-7-7z" fill="#ff9c00" />
+                  <rect x="54" y="17" width="53" height="45" rx="6" fill="#fff" stroke="#cfe0f8" strokeWidth="2" />
+                  <path d="M64 32h33m-33 10h25" stroke="#8ba6ce" strokeWidth="4" strokeLinecap="round" />
+                  <circle cx="120" cy="27" r="15" fill="#16b978" />
+                  <path d="M113 27l5 5 9-11" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <h2>OTP sent to your {deliveryLabel}</h2>
+                <p>{message || `A verification OTP has been sent to ${deliveryValue}.`}</p>
+              </div>
+            ) : (
+              <p className={`mt-2 ${theme === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>{message || `A verification OTP has been sent to ${deliveryValue}.`}</p>
+            )}
+            {resendNotice ? <p className={`mt-2 text-sm font-medium ${theme === 'dark' ? 'text-emerald-300' : 'text-emerald-700'}`} role="status">{resendNotice}</p> : null}
+            {error ? <p className={`mt-3 text-sm ${theme === 'dark' ? 'text-red-400' : 'text-red-700'}`} role="alert">{error}</p> : null}
+            <div className={isCustomerRegistrationFlow ? 'customer-otp-inputs' : isVendorRegistrationFlow ? 'vendor-otp-inputs' : 'mx-auto mt-5 flex max-w-xs justify-center gap-2'} onPaste={(event) => { event.preventDefault(); const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6); setOtp(pasted); setError(''); otpRefs.current[Math.min(pasted.length, 5)]?.focus(); }}>
+              {Array.from({ length: 6 }).map((_, index) => <input key={index} ref={(element) => { otpRefs.current[index] = element; }} aria-label={`OTP digit ${index + 1}`} inputMode="numeric" maxLength={1} autoComplete={index === 0 ? 'one-time-code' : 'off'} value={otp[index] && otp[index] !== ' ' ? otp[index] : ''} onChange={(event) => updateOtpDigit(index, event.target.value)} onKeyDown={(event) => { if (event.key === 'Backspace') { if (isCustomerRegistrationFlow || isVendorRegistrationFlow) { event.preventDefault(); if (otp[index] && otp[index] !== ' ') updateOtpDigit(index, ''); else if (index > 0) otpRefs.current[index - 1]?.focus(); } else if (!otp[index] && index > 0) otpRefs.current[index - 1]?.focus(); } }} className={`${isCustomerRegistrationFlow ? 'customer-otp-digit' : isVendorRegistrationFlow ? 'vendor-otp-digit' : `h-12 w-10 rounded-xl border text-center text-xl font-semibold outline-none transition focus:ring-2 sm:h-14 sm:w-12 ${theme === 'dark' ? 'border-blue-400/20 bg-slate-950/60 text-white focus:border-cyan-300 focus:ring-cyan-400/20' : 'border-slate-300 bg-slate-50 text-slate-950 focus:border-blue-500 focus:ring-blue-500/15'}`}`} />)}
+            </div>
+            <p className={`mt-3 text-sm ${secondsLeft ? theme === 'dark' ? 'text-slate-400' : 'text-slate-600' : theme === 'dark' ? 'text-red-400' : 'text-red-700'} ${isCustomerRegistrationFlow ? 'customer-otp-expiry' : isVendorRegistrationFlow ? 'vendor-otp-expiry' : ''}`}>
+              {isCustomerRegistrationFlow ? <span className="customer-otp-expiry-content"><Clock3 aria-hidden="true" />{secondsLeft ? `OTP expires in ${minutes}:${seconds}` : 'This OTP has expired.'}</span> : isVendorRegistrationFlow ? <span className="vendor-otp-expiry-content"><Clock3 aria-hidden="true" />{secondsLeft ? `OTP expires in ${minutes}:${seconds}` : 'This OTP has expired.'}</span> : secondsLeft ? `OTP expires in ${minutes}:${seconds}` : 'This OTP has expired.'}
+            </p>
+            {flow === 'reset' && resendCooldown > 0 ? <p className={`mt-2 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Resend available in {resendCooldown}s</p> : null}
+            <div className={`mt-6 rounded-2xl border p-4 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-blue-100 bg-blue-50 text-slate-700'} ${isCustomerRegistrationFlow ? 'customer-otp-security-note' : isVendorRegistrationFlow ? 'vendor-otp-security-note' : ''}`}>
+              {isCustomerRegistrationFlow || isVendorRegistrationFlow ? <><ShieldCheck aria-hidden="true" /><span>A one-time code keeps your account protected while we verify your identity.</span></> : 'A one-time code keeps your account protected while we verify your identity.'}
+            </div>
+            <div className={`mt-6 flex flex-col justify-center gap-3 sm:flex-row ${isCustomerRegistrationFlow ? 'customer-otp-actions' : isVendorRegistrationFlow ? 'vendor-otp-actions' : ''}`}>
+              <button onClick={submit} disabled={isSubmitting || isResending || secondsLeft === 0 || ((isCustomerRegistrationFlow || isVendorRegistrationFlow) && !/^\d{6}$/.test(otp))} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-2 text-sm font-bold text-white transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+                {isSubmitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> {flow === 'reset' || isCustomerRegistrationFlow || isVendorRegistrationFlow ? 'Verifying…' : 'Creating account…'}</> : flow === 'reset' ? 'Verify OTP' : isCustomerRegistrationFlow ? <>Verify Account <ArrowRight className="h-4 w-4" /></> : isVendorRegistrationFlow ? 'Verify Account' : 'Verify account'}
+              </button>
+              <button onClick={resend} disabled={isSubmitting || isResending || (flow === 'reset' && resendCooldown > 0)} className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${theme === 'dark' ? 'border-white/10 text-slate-200 hover:bg-white/5' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
+                {isResending ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Sending OTP…</> : flow === 'reset' && resendCooldown > 0 ? `Resend OTP (${resendCooldown}s)` : <>{isCustomerRegistrationFlow || isVendorRegistrationFlow ? <RefreshCw className="h-4 w-4" /> : null}Resend OTP</>}
+              </button>
+            </div>
+          </div>
+          {isCustomerRegistrationFlow ? <CustomerOtpJourneyPanel /> : null}
+          {isVendorRegistrationFlow ? <VendorOtpJourneyPanel /> : null}
         </div>
       </div>
     </SectionShell>
@@ -1044,6 +1514,7 @@ export function KYCPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const { theme } = useThemeContext();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [locationForm, setLocationForm] = useState({ businessAddress: '', city: '', state: '', pincode: '', latitude: null as number | null, longitude: null as number | null });
   const [locationDetected, setLocationDetected] = useState(false);
@@ -1392,13 +1863,22 @@ export function KYCPage() {
     note: string;
   }) => {
     const isActive = draggingField === field;
-    const accentClass = accent === 'emerald'
-      ? 'border-emerald-400/20 bg-emerald-500/10'
-      : 'border-blue-400/20 bg-blue-500/10';
+    const accentClass = theme === 'dark'
+      ? 'border-blue-400/20 bg-blue-500/10'
+      : 'border-blue-100 bg-blue-50/60';
     const isUploading = uploadingField === field;
     const existingStatus = String(existingDocument?.status ?? '').toUpperCase();
     const statusLabel = existingDocument ? existingStatus === 'APPROVED' || existingStatus === 'VERIFIED' ? 'Approved' : existingStatus === 'REJECTED' ? 'Rejected' : existingStatus === 'CHANGES_REQUESTED' ? 'Requires changes' : existingStatus === 'IN_REVIEW' ? 'In review' : 'Pending' : 'Not uploaded';
-    const statusClass = statusLabel === 'Approved' ? 'text-emerald-300' : statusLabel === 'Rejected' || statusLabel === 'Requires changes' ? 'text-red-300' : statusLabel === 'Pending' || statusLabel === 'In review' ? 'text-amber-300' : 'text-slate-300';
+    const statusClass = statusLabel === 'Approved'
+      ? theme === 'dark' ? 'text-emerald-300' : 'text-emerald-700'
+      : statusLabel === 'Rejected' || statusLabel === 'Requires changes'
+        ? theme === 'dark' ? 'text-red-300' : 'text-red-700'
+        : statusLabel === 'Pending' || statusLabel === 'In review'
+          ? theme === 'dark' ? 'text-amber-300' : 'text-amber-700'
+          : theme === 'dark' ? 'text-slate-300' : 'text-slate-600';
+    const uploadCardClass = isActive
+      ? theme === 'dark' ? 'border-blue-300/50 bg-blue-500/15' : 'border-blue-400 bg-blue-50'
+      : theme === 'dark' ? 'border-white/10 bg-white/5' : 'border-slate-200 bg-white';
 
     return (
       <div
@@ -1410,22 +1890,22 @@ export function KYCPage() {
         }}
         onDragLeave={() => setDraggingField(null)}
         onDrop={(event) => handleDrop(event, field)}
-        className={`rounded-[20px] border p-4 transition ${isActive ? 'border-white/40 bg-white/10' : 'border-white/10 bg-white/5'} ${accentClass}`}
+        className={`rounded-2xl border p-4 shadow-sm transition ${uploadCardClass} ${accentClass}`}
       >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-white">{title}</p>
-            <p className="mt-1 text-xs text-slate-400">{description}</p>
+            <p className={`text-sm font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>{title}</p>
+            <p className={`mt-1 text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>{description}</p>
           </div>
           <span className={`text-xs font-medium ${statusClass}`}>{statusLabel}</span>
         </div>
-        <div className="mt-3 rounded-2xl border border-white/10 bg-slate-950/40 px-3 py-2 text-xs text-slate-400">
-          {file ? <span className="text-emerald-200">Selected: {file.name} • {formatFileSize(file.size)}</span> : existingDocument?.fileName ? <span>Stored: {existingDocument.fileName}</span> : note}
+        <div className={`mt-3 rounded-xl border px-3 py-2 text-xs ${theme === 'dark' ? 'border-white/10 bg-slate-950/40 text-slate-400' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
+          {file ? <span className={theme === 'dark' ? 'text-emerald-200' : 'text-emerald-700'}>Selected: {file.name} • {formatFileSize(file.size)}</span> : existingDocument?.fileName ? <span>Stored: {existingDocument.fileName}</span> : note}
         </div>
-        {existingDocument?.documentUrl || existingDocument?.url ? <a href={existingDocument.documentUrl ?? existingDocument.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-blue-300 underline">Preview existing document</a> : null}
-        {['REJECTED', 'CHANGES_REQUESTED'].includes(existingStatus) ? <p className="mt-2 text-xs text-red-300">{existingDocument?.reason ?? existingDocument?.remarks ?? 'Please re-upload this document.'}</p> : null}
-        {documentErrors[field] ? <p className="mt-2 text-xs text-red-400">{documentErrors[field]}</p> : null}
-        <label className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/10 bg-slate-950/50 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:text-white ${isUploading ? 'cursor-not-allowed opacity-60' : ''}`}>
+        {existingDocument?.documentUrl || existingDocument?.url ? <a href={existingDocument.documentUrl ?? existingDocument.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-medium text-blue-700 underline">Preview existing document</a> : null}
+        {['REJECTED', 'CHANGES_REQUESTED'].includes(existingStatus) ? <p className="mt-2 text-xs text-red-700">{existingDocument?.reason ?? existingDocument?.remarks ?? 'Please re-upload this document.'}</p> : null}
+        {documentErrors[field] ? <p className="mt-2 text-xs text-red-700">{documentErrors[field]}</p> : null}
+        <label className={`mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${theme === 'dark' ? 'border-white/10 bg-slate-950/50 text-slate-200 hover:border-white/20 hover:text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'} ${isUploading ? 'cursor-not-allowed opacity-60' : ''}`}>
           {isUploading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           {isUploading ? 'Uploading…' : 'Choose file'}
           <input type="file" accept={accept} className="sr-only" disabled={isUploading} onChange={(event) => handleInputChange(event, field)} />
@@ -1437,39 +1917,39 @@ export function KYCPage() {
   const hasAllRequiredDocuments = Boolean((aadhaarFile || existingDocuments.aadhaar) && (panFile || existingDocuments.pan));
 
   return (
-    <SectionShell title="Vendor verification" subtitle="Complete identity verification">
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-4 sm:p-8">
-          <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-emerald-300">
+    <SectionShell title="Vendor verification" subtitle="Complete identity verification" compact>
+      <div className="registration-layout">
+        <div className={`vendor-kyc-card min-w-0 rounded-[24px] border p-4 shadow-[0_18px_48px_rgba(15,23,42,0.07)] sm:p-6 lg:p-7 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-blue-700">
             <FileCheck2 className="h-4 w-4" /> Verified identity
           </div>
-          <ProgressIndicator activeStep={2} />
-          <p className="text-sm text-slate-300">Upload the identity documents required to complete seller verification.</p>
-          <section className="mt-5 rounded-[20px] border border-blue-400/20 bg-blue-500/10 p-4 sm:p-5" aria-labelledby="business-location-heading">
+          <ProgressIndicator activeStep={2} compact />
+          <p className={`text-sm ${theme === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>Upload the identity documents required to complete seller verification.</p>
+          <section className={`mt-5 rounded-2xl border p-4 sm:p-5 ${theme === 'dark' ? 'border-blue-400/20 bg-blue-500/10' : 'border-blue-100 bg-blue-50/70'}`} aria-labelledby="business-location-heading">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-blue-200"><MapPin className="h-5 w-5" /></span>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${theme === 'dark' ? 'bg-blue-500/20 text-blue-200' : 'bg-white text-blue-700'}`}><MapPin className="h-5 w-5" /></span>
               <div>
-                <h3 id="business-location-heading" className="text-lg font-semibold text-white">Business Location</h3>
-                <p className="mt-1 text-sm leading-5 text-slate-300">Add your business/store location. This location will be used to show your products to nearby customers.</p>
+                <h3 id="business-location-heading" className={`text-lg font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>Business Location</h3>
+                <p className={`mt-1 text-sm leading-5 ${theme === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>Add your business/store location. This location will be used to show your products to nearby customers.</p>
               </div>
             </div>
-            {profileLoading ? <p className="mt-4 text-sm text-slate-400">Loading saved business location...</p> : null}
+            {profileLoading ? <p className={`mt-4 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Loading saved business location...</p> : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               <label className="block md:col-span-2">
-                <span className="mb-2 block text-sm font-medium text-slate-200">Business Address</span>
-                <textarea value={locationForm.businessAddress} onChange={(event) => setLocationForm((current) => ({ ...current, businessAddress: event.target.value }))} placeholder="Enter complete business/store address" rows={3} className="w-full resize-y rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50" />
+                <span className={`mb-2 block text-sm font-medium ${theme === 'dark' ? 'text-slate-200' : 'text-slate-800'}`}>Business Address</span>
+                <textarea value={locationForm.businessAddress} onChange={(event) => setLocationForm((current) => ({ ...current, businessAddress: event.target.value }))} placeholder="Enter complete business/store address" rows={3} className={`w-full resize-y rounded-xl border px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-500 focus:border-blue-500 ${theme === 'dark' ? 'border-white/10 bg-slate-950/60 text-white' : 'border-slate-200 bg-white text-slate-900'}`} />
               </label>
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-200">City</span>
-                <input value={locationForm.city} onChange={(event) => setLocationForm((current) => ({ ...current, city: event.target.value }))} placeholder="Enter city" className="w-full rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50" />
+                <span className={`mb-2 block text-sm font-medium ${theme === 'dark' ? 'text-slate-200' : 'text-slate-800'}`}>City</span>
+                <input value={locationForm.city} onChange={(event) => setLocationForm((current) => ({ ...current, city: event.target.value }))} placeholder="Enter city" className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-500 focus:border-blue-500 ${theme === 'dark' ? 'border-white/10 bg-slate-950/60 text-white' : 'border-slate-200 bg-white text-slate-900'}`} />
               </label>
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-200">State</span>
-                <input value={locationForm.state} onChange={(event) => setLocationForm((current) => ({ ...current, state: event.target.value }))} placeholder="Select or enter state" className="w-full rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50" />
+                <span className={`mb-2 block text-sm font-medium ${theme === 'dark' ? 'text-slate-200' : 'text-slate-800'}`}>State</span>
+                <input value={locationForm.state} onChange={(event) => setLocationForm((current) => ({ ...current, state: event.target.value }))} placeholder="Select or enter state" className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-500 focus:border-blue-500 ${theme === 'dark' ? 'border-white/10 bg-slate-950/60 text-white' : 'border-slate-200 bg-white text-slate-900'}`} />
               </label>
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-200">Pincode</span>
-                <input value={locationForm.pincode} onChange={(event) => setLocationForm((current) => ({ ...current, pincode: event.target.value }))} placeholder="Enter pincode" inputMode="numeric" className="w-full rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50" />
+                <span className={`mb-2 block text-sm font-medium ${theme === 'dark' ? 'text-slate-200' : 'text-slate-800'}`}>Pincode</span>
+                <input value={locationForm.pincode} onChange={(event) => setLocationForm((current) => ({ ...current, pincode: event.target.value }))} placeholder="Enter pincode" inputMode="numeric" className={`w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-500 focus:border-blue-500 ${theme === 'dark' ? 'border-white/10 bg-slate-950/60 text-white' : 'border-slate-200 bg-white text-slate-900'}`} />
               </label>
               <div className="flex items-end">
                 <button type="button" onClick={detectBusinessLocation} disabled={locationLoading} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-blue-300/30 bg-blue-600/20 px-4 py-3 text-sm font-semibold text-blue-100 transition hover:bg-blue-600/30 disabled:cursor-not-allowed disabled:opacity-60">
@@ -1484,46 +1964,46 @@ export function KYCPage() {
                 <button type="button" onClick={() => { setLocationDetected(false); setLocationForm((current) => ({ ...current, latitude: null, longitude: null })); }} className="shrink-0 text-xs font-semibold text-emerald-200 underline hover:text-white">Change location</button>
               </div>
             </div> : null}
-            {locationError ? <p role="alert" className="mt-3 text-sm leading-5 text-amber-200">{locationError}</p> : null}
-            <p className="mt-3 text-xs leading-5 text-slate-400">Latitude and longitude are captured automatically when available. You can continue with manual location details if permission is denied.</p>
+            {locationError ? <p role="alert" className={`mt-3 text-sm leading-5 ${theme === 'dark' ? 'text-amber-200' : 'text-amber-800'}`}>{locationError}</p> : null}
+            <p className={`mt-3 text-xs leading-5 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Latitude and longitude are captured automatically when available. You can continue with manual location details if permission is denied.</p>
           </section>
-          <div className="mt-4 rounded-[24px] border border-dashed border-blue-400/20 bg-blue-500/10 p-6 text-center text-sm text-slate-300 sm:p-8">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-950/50">
-              <Upload className="h-5 w-5 text-blue-200" />
+          <div className={`mt-4 rounded-2xl border border-dashed p-5 text-center text-sm sm:p-6 ${theme === 'dark' ? 'border-blue-400/20 bg-blue-500/10 text-slate-300' : 'border-blue-200 bg-blue-50/70 text-slate-600'}`}>
+            <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${theme === 'dark' ? 'bg-slate-950/50' : 'bg-white'}`}>
+              <Upload className={`h-5 w-5 ${theme === 'dark' ? 'text-blue-200' : 'text-blue-700'}`} />
             </div>
-            <p className="mt-3 font-semibold text-white">Upload your KYC documents for secure vendor verification</p>
-            <p className="mt-1 text-slate-300">JPG, JPEG, PNG up to 10MB</p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs text-slate-400">
-              <span className="rounded-full border border-white/10 bg-slate-950/40 px-3 py-1">Aadhaar</span>
-              <span className="rounded-full border border-white/10 bg-slate-950/40 px-3 py-1">PAN</span>
-              <span className="rounded-full border border-white/10 bg-slate-950/40 px-3 py-1">Selfie / Live Photo</span>
+            <p className={`mt-3 font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}>Upload your KYC documents for secure vendor verification</p>
+            <p className={theme === 'dark' ? 'mt-1 text-slate-300' : 'mt-1 text-slate-600'}>JPG, JPEG, PNG up to 10MB</p>
+            <div className={`mt-4 flex flex-wrap justify-center gap-2 text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
+              <span className={`rounded-full border px-3 py-1 ${theme === 'dark' ? 'border-white/10 bg-slate-950/40' : 'border-slate-200 bg-white'}`}>Aadhaar</span>
+              <span className={`rounded-full border px-3 py-1 ${theme === 'dark' ? 'border-white/10 bg-slate-950/40' : 'border-slate-200 bg-white'}`}>PAN</span>
+              <span className={`rounded-full border px-3 py-1 ${theme === 'dark' ? 'border-white/10 bg-slate-950/40' : 'border-slate-200 bg-white'}`}>Selfie / Live Photo</span>
             </div>
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {documentsLoading ? <div className="md:col-span-2 rounded-[20px] border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Loading existing KYC documents...</div> : null}
-            {documentsError ? <div className="md:col-span-2 rounded-[20px] border border-red-400/20 bg-red-500/10 p-4 text-sm text-red-300">Unable to load existing KYC documents. You can retry by refreshing the page.</div> : null}
+            {documentsLoading ? <div className={`md:col-span-2 rounded-2xl border p-4 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>Loading existing KYC documents...</div> : null}
+            {documentsError ? <div className={`md:col-span-2 rounded-2xl border p-4 text-sm ${theme === 'dark' ? 'border-red-400/20 bg-red-500/10 text-red-300' : 'border-red-200 bg-red-50 text-red-700'}`}>Unable to load existing KYC documents. You can retry by refreshing the page.</div> : null}
             {renderUploadCard({ title: 'Aadhaar / ID proof', description: 'Required for identity verification', field: 'aadhaar', file: aadhaarFile, existingDocument: existingDocuments.aadhaar, accent: 'blue', accept: 'image/*,.pdf', note: 'Drag and drop or browse to upload' })}
-            {renderUploadCard({ title: 'PAN card', description: 'Required for tax and compliance review', field: 'pan', file: panFile, existingDocument: existingDocuments.pan, accent: 'emerald', accept: 'image/*,.pdf', note: 'Drag and drop or browse to upload' })}
+            {renderUploadCard({ title: 'PAN card', description: 'Required for tax and compliance review', field: 'pan', file: panFile, existingDocument: existingDocuments.pan, accent: 'blue', accept: 'image/*,.pdf', note: 'Drag and drop or browse to upload' })}
             {renderUploadCard({ title: 'Selfie / Live Photo', description: 'Use the existing selfie verification requirement', field: 'selfie', file: selfieFile, existingDocument: existingDocuments.selfie, accent: 'blue', accept: 'image/*', note: 'Upload a clear face photo for identity verification' })}
           </div>
-          <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-slate-300">
-            <div className="flex items-center gap-2 text-white"><CircleAlert className="h-4 w-4 text-amber-300" /> Required documents and their approval status are checked by the backend.</div>
+          <div className={`mt-4 rounded-xl border p-3 text-sm ${theme === 'dark' ? 'border-white/10 bg-white/5 text-slate-300' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+            <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}><CircleAlert className="h-4 w-4 shrink-0 text-amber-500" /> Required documents and their approval status are checked by the backend.</div>
           </div>
-          {kycError ? <div role="alert" className="mt-3 rounded-2xl border border-amber-400/25 bg-amber-500/10 p-3 text-sm text-amber-200">{kycError}</div> : null}
-          <button onClick={submitKyc} disabled={!hasAllRequiredDocuments || isSubmitting} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
+          {kycError ? <div role="alert" className={`mt-3 rounded-xl border p-3 text-sm ${theme === 'dark' ? 'border-amber-400/25 bg-amber-500/10 text-amber-200' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>{kycError}</div> : null}
+          <button onClick={submitKyc} disabled={!hasAllRequiredDocuments || isSubmitting} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-2 text-sm font-bold text-white transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
             {isSubmitting ? 'Submitting verification…' : 'Submit KYC'} <ArrowRight className="h-4 w-4" />
           </button>
-          {!hasAllRequiredDocuments ? <p className="mt-3 text-sm text-red-400">Aadhaar and PAN are required for vendor approval. Upload both to continue.</p> : null}
+          {!hasAllRequiredDocuments ? <p className={`mt-3 text-sm ${theme === 'dark' ? 'text-red-400' : 'text-red-700'}`}>Aadhaar and PAN are required for vendor approval. Upload both to continue.</p> : null}
         </div>
-        <div className="rounded-[24px] border border-white/10 bg-gradient-to-br from-blue-600/15 to-amber-500/10 p-4 sm:p-8">
-          <h3 className="text-xl font-semibold text-white">Verification checklist</h3>
-          <ul className="mt-4 space-y-3 text-sm text-slate-300">
+        <div className={`rounded-[24px] border p-4 sm:p-6 ${theme === 'dark' ? 'border-white/10 bg-gradient-to-br from-blue-600/15 to-amber-500/10' : 'border-blue-100 bg-gradient-to-br from-blue-50 via-white to-orange-50 shadow-sm'}`}>
+          <h3 className={`text-xl font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>Verification checklist</h3>
+          <ul className={`mt-4 space-y-3 text-sm ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
             <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-300" />Aadhaar card upload</li>
             <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-300" />PAN card upload</li>
             <li className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-300" />Selfie / Live Photo upload</li>
           </ul>
-          <div className="mt-6 rounded-2xl border border-white/10 bg-slate-950/40 p-4 text-sm text-slate-300">
-            <div className="flex items-center gap-2 text-white"><LoaderCircle className="h-4 w-4 text-blue-300" /> Reviews are usually completed within the same business day.</div>
+          <div className={`mt-6 rounded-xl border p-4 text-sm ${theme === 'dark' ? 'border-white/10 bg-slate-950/40 text-slate-300' : 'border-slate-200 bg-white text-slate-700'}`}>
+            <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white' : 'text-slate-900'}`}><LoaderCircle className="h-4 w-4 shrink-0 text-blue-600" /> Reviews are usually completed within the same business day.</div>
           </div>
         </div>
       </div>
