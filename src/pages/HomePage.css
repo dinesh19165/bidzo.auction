@@ -301,8 +301,21 @@
   border-radius: 9999px;
   background: #fff;
   padding: 0;
-  color: #334155;
+  color: #334155 !important;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.customer-home-products article.product-card-shell [class*="absolute inset-x-3 top-3"] > div > button:first-child svg {
+  color: #334155 !important;
+  stroke: #334155;
+  fill: #fff;
+}
+
+.customer-home-products article.product-card-shell [class*="absolute inset-x-3 top-3"] > div > button:first-child svg.text-rose-500,
+.customer-home-products article.product-card-shell [class*="absolute inset-x-3 top-3"] > div > button:first-child svg.fill-current {
+  color: #e11d48 !important;
+  stroke: #e11d48;
+  fill: #e11d48;
 }
 
 .customer-home-products .product-card-body [data-offer-price],
