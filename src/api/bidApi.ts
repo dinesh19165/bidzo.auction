@@ -8,6 +8,7 @@ export interface BidResponse {
   status: string;
   auctionId: number;
   userId: number;
+  bidderDisplayName?: string | null;
   createdAt?: string;
   createdBy?: string;
   updatedAt?: string;
@@ -20,7 +21,7 @@ export interface BidRequest {
 
 export interface VendorAuctionBidActivityItem {
   bidId: number;
-  bidderDisplayName: string;
+  bidderDisplayName?: string | null;
   customerId: number | null;
   amount: number | string;
   placedAt: string | null;

@@ -16,6 +16,7 @@ import { Badge, PrimaryButton, SecondaryButton } from '../components/common/Butt
 import { ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
 import VendorSidebar from '../components/layout/VendorSidebar';
 import { VendorLiveBidActivity } from '../components/live/VendorLiveBidActivity';
+import { LiveBroadcastStatusIndicator } from '../components/live/LiveBroadcastStatusIndicator';
 import { getAuctionById, type AuctionResponse } from '../api/auctionApi';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -35,17 +36,6 @@ import {
 } from '../components/live/vendorLiveBroadcastState';
 
 type BroadcastAction = 'start' | 'reconnect' | 'stop';
-
-const statusStyles: Record<LiveBroadcastStatus, string> = {
-  NOT_STARTED: 'border-slate-400/20 bg-slate-500/10 text-slate-300',
-  STARTING: 'border-blue-400/25 bg-blue-500/10 text-blue-200',
-  LIVE: 'border-rose-400/25 bg-rose-500/10 text-rose-200',
-  RECONNECTING: 'border-amber-400/25 bg-amber-500/10 text-amber-200',
-  STOPPING: 'border-amber-400/25 bg-amber-500/10 text-amber-200',
-  STOP_FAILED: 'border-rose-400/25 bg-rose-500/10 text-rose-200',
-  STOPPED: 'border-slate-400/20 bg-slate-500/10 text-slate-300',
-  FAILED: 'border-rose-400/25 bg-rose-500/10 text-rose-200',
-};
 
 function connectionLabel(state: ConnectionState): string {
   if (state === ConnectionState.Connected) return 'Connected';
@@ -253,7 +243,7 @@ export function VendorLiveBroadcastPage() {
         setAuction(result);
         await refreshStatus();
         if (active) {
-          interval = window.setInterval(() => void refreshStatus(), 15000);
+          interval = window.setInterval(() => void refreshStatus(), 5000);
         }
       } catch (reason) {
         if (active) {
@@ -522,11 +512,7 @@ export function VendorLiveBroadcastPage() {
                 <h1 className="mt-2 break-words text-2xl font-semibold text-white">{auction.title}</h1>
               </div>
               <div className="flex flex-wrap gap-2">
-                {status ? (
-                  <Badge className={statusStyles[status]}>Backend: {status.replace(/_/g, ' ')}</Badge>
-                ) : (
-                  <Badge>Broadcast status checking</Badge>
-                )}
+                <LiveBroadcastStatusIndicator status={status} isLoading={statusLoading} />
                 <Badge className={connectionStyle}>Connection: {connectionText}</Badge>
               </div>
             </div>

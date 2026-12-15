@@ -16,6 +16,7 @@ import {
   type LiveBroadcastStatus,
   type LiveKitTokenData,
 } from '../../api/liveBroadcastApi';
+import { LiveBroadcastStatusIndicator } from './LiveBroadcastStatusIndicator';
 import {
   isViewerTokenEligible,
   viewerTokenErrorMessage,
@@ -138,6 +139,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
 
   useEffect(() => {
     let active = true;
+    const canRequestViewerToken = authReady && user?.type === 'customer';
     let statusRequest: Promise<Awaited<ReturnType<typeof getLiveBroadcastStatus>>> | null = null;
     let statusPollInFlight = false;
     let tokenRequest: Promise<void> | null = null;
@@ -155,13 +157,6 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
     setTokenError(null);
     setConnectionState(ConnectionState.Disconnected);
     setConnectionError(null);
-
-    if (!authReady || !user || user.type !== 'customer') {
-      setStatusLoading(false);
-      return () => {
-        active = false;
-      };
-    }
 
     const requestViewerToken = (forceFresh = false): Promise<void> => {
       if (!active) return Promise.resolve();
@@ -223,7 +218,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
       setBroadcastStatus(result.status);
       setStatusError(null);
 
-      if (isViewerTokenEligible(result.status)) {
+      if (isViewerTokenEligible(result.status) && canRequestViewerToken) {
         if (forceFreshToken) tokenRequested = false;
         if (forceFreshToken || !tokenRequested) {
           await requestViewerToken(forceFreshToken);
@@ -255,7 +250,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
 
     const retry = createViewerRetryCoordinator<Awaited<ReturnType<typeof getLiveBroadcastStatus>>>(
       fetchBroadcastStatus,
-      (result) => isViewerTokenEligible(result.status),
+      (result) => canRequestViewerToken && isViewerTokenEligible(result.status),
       () => requestViewerToken(true),
       (result) => {
         hasStatus = true;
@@ -299,12 +294,12 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
   }, [auctionId, authReady, user?.id, user?.type]);
 
   if (!authReady) {
-    return <PlayerPanel message="Checking your sign-in status…" />;
+    return <PlayerPanel message="Checking your sign-in status…" status={broadcastStatus} statusLoading={statusLoading} />;
   }
 
   if (!user) {
     return (
-      <PlayerPanel message="Sign in with a customer account to watch the live auction.">
+      <PlayerPanel message="Sign in with a customer account to watch the live auction." status={broadcastStatus} statusLoading={statusLoading}>
         <Link
           to="/login"
           state={{ role: 'customer', returnTo }}
@@ -317,7 +312,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
   }
 
   if (user.type !== 'customer') {
-    return <PlayerPanel message="Live auction viewing is available to customer accounts." />;
+    return <PlayerPanel message="Live auction viewing is available to customer accounts." status={broadcastStatus} statusLoading={statusLoading} />;
   }
 
   const message = statusLoading && !broadcastStatus
@@ -342,9 +337,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Live auction</h2>
-        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-slate-200" aria-live="polite">
-          {broadcastStatus ? statusMessage(broadcastStatus) : statusLoading ? 'Checking status' : 'Unavailable'}
-        </span>
+        <LiveBroadcastStatusIndicator status={broadcastStatus} isLoading={statusLoading} />
       </div>
 
       {broadcastStatus && isViewerTokenEligible(broadcastStatus) && credentials && credentialsAuctionId === auctionId ? (
@@ -426,9 +419,13 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
 
 function PlayerPanel({
   message,
+  status,
+  statusLoading,
   children,
 }: {
   message: string;
+  status: LiveBroadcastStatus | null;
+  statusLoading: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -436,7 +433,10 @@ function PlayerPanel({
       aria-label="Customer live auction video"
       className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-white shadow-sm"
     >
-      <h2 className="text-base font-semibold">Live auction</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Live auction</h2>
+        <LiveBroadcastStatusIndicator status={status} isLoading={statusLoading} />
+      </div>
       <p className="mt-2 text-sm text-slate-300" role="status">{message}</p>
       {children}
     </section>

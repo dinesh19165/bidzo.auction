@@ -30,6 +30,14 @@ function formatDateTime(value?: string) {
   }
 }
 
+function formatBidDateTime(value?: string) {
+  if (!value) return 'Time unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Time unavailable'
+    : date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function formatCountdownLabel(startAt?: string, endAt?: string, status?: string) {
   if (!startAt || !endAt) return 'Unavailable';
   const now = Date.now();
@@ -921,7 +929,13 @@ export function AuctionDetailPage() {
               {bids.length === 0 ? (
                 <p className="text-sm text-[var(--text-muted)]">No bids placed yet.</p>
               ) : (
-                <BidHistory bids={bids.map((bid) => ({ bidder: String(bid.userId), amount: formatCurrency(getAmountValue(bid.amount)) }))} />
+                <BidHistory bids={bids.map((bid) => ({
+                  id: bid.id,
+                  bidder: bid.bidderDisplayName?.trim() || 'Verified Bidder',
+                  amount: formatCurrency(getAmountValue(bid.amount)),
+                  placedAt: bid.placedAt,
+                  timeLabel: formatBidDateTime(bid.placedAt),
+                }))} />
               )}
             </div>
           </section>

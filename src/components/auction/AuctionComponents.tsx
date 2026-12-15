@@ -5,19 +5,29 @@ export function CountdownTimer({ value }: { value: string }) {
   return <div className="rounded-xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-slate-100 shadow-sm shadow-blue-500/10">{value}</div>;
 }
 
-export function BidHistory({ bids }: { bids: Array<{ bidder: string; amount: string }> }) {
+export function BidHistory({ bids }: { bids: Array<{ id: number; bidder: string; amount: string; placedAt: string; timeLabel: string }> }) {
   return (
-    <div className="divide-y divide-[var(--border-color)]">
+    <ol aria-label="Auction bid history" className="space-y-2">
       {bids.map((bid, index) => (
-        <div key={`${bid.bidder}-${bid.amount}`} className={`flex items-center justify-between gap-3 py-3 text-sm ${index === 0 ? 'text-blue-700' : 'text-[var(--text-secondary)]'}`}>
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-xs font-semibold text-[var(--text-secondary)]">{bid.bidder.charAt(0)}</span>
-            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{bid.bidder}</span>
+        <li key={bid.id} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-sm ${
+          index === 0
+            ? 'border-amber-400/40 bg-amber-50/70 text-[var(--text-primary)]'
+            : 'border-[var(--border-color)] bg-[var(--surface)] text-[var(--text-secondary)]'
+        }`}>
+          <div className="flex min-w-0 items-start gap-2">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-xs font-semibold text-[var(--text-secondary)]">{bid.bidder.charAt(0)}</span>
+            <div className="min-w-0">
+              <span className="block break-words font-medium [overflow-wrap:anywhere]">{bid.bidder}</span>
+              <time className="mt-1 block text-xs text-[var(--text-muted)]" dateTime={bid.placedAt}>{bid.timeLabel}</time>
+            </div>
           </div>
-          <span className="shrink-0 font-semibold text-[var(--text-primary)]">{bid.amount}</span>
-        </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {index === 0 ? <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">Latest bid</span> : null}
+            <span className="font-semibold text-[var(--text-primary)]">{bid.amount}</span>
+          </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 

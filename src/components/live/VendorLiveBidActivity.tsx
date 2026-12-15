@@ -36,6 +36,21 @@ function formatBidTimestamp(value: string | null): string {
   return `${formattedDate}, ${timePart.replace(/(?:Z|[+-]\d{2}:\d{2})$/i, '')}`;
 }
 
+function findLatestBidId(bids: VendorAuctionBidActivity['bids']): number | null {
+  let latestBidId: number | null = null;
+  let latestTimestamp = Number.NEGATIVE_INFINITY;
+
+  for (const bid of bids) {
+    const timestamp = bid.placedAt ? Date.parse(bid.placedAt) : Number.NaN;
+    if (Number.isFinite(timestamp) && timestamp > latestTimestamp) {
+      latestBidId = bid.bidId;
+      latestTimestamp = timestamp;
+    }
+  }
+
+  return latestBidId ?? bids[0]?.bidId ?? null;
+}
+
 export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
   const [activity, setActivity] = useState<VendorAuctionBidActivity | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,6 +95,7 @@ export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
   }, [auctionId, retryCount]);
 
   const hasConnection = activity !== null && error === null;
+  const latestBidId = activity ? findLatestBidId(activity.bids) : null;
 
   return (
     <section
@@ -160,17 +176,16 @@ export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
             {activity.bids.map((bid) => (
               <li
                 key={bid.bidId}
-                className={`rounded-xl border p-3 ${bid.highestBidder
-                  ? 'border-amber-300/35 bg-amber-400/[0.08]'
-                  : 'border-white/10 bg-white/[0.03]'}`}
+                className={`rounded-xl border p-3 ${bid.bidId === latestBidId
+                  ? 'border-blue-300/40 bg-blue-400/[0.08]'
+                  : bid.highestBidder
+                    ? 'border-amber-300/35 bg-amber-400/[0.08]'
+                    : 'border-white/10 bg-white/[0.03]'}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-white">
-                      {bid.bidderDisplayName || `Customer #${bid.customerId ?? '—'}`}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Customer ID: {bid.customerId ?? 'Unavailable'}
+                      {bid.bidderDisplayName?.trim() || 'Verified Bidder'}
                     </p>
                   </div>
                   <p className={`shrink-0 text-sm font-semibold ${bid.highestBidder ? 'text-amber-200' : 'text-white'}`}>
@@ -182,6 +197,9 @@ export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
                     <Clock3 className="h-3.5 w-3.5" />
                     {formatBidTimestamp(bid.placedAt)}
                   </span>
+                  {bid.bidId === latestBidId ? (
+                    <span className="text-xs font-medium text-blue-200">Latest bid</span>
+                  ) : null}
                   {bid.highestBidder ? (
                     <span className="inline-flex items-center gap-1 text-amber-200">
                       <Trophy className="h-3.5 w-3.5" />
