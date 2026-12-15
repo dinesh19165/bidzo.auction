@@ -323,6 +323,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isLiveAuctionsPage = location.pathname.startsWith('/auctions');
   const isDirectBuyPage = location.pathname.startsWith('/marketplace');
   const isHomePage = location.pathname === '/';
+  const isLoginPage = location.pathname === '/login';
   const cartItemCount = cart.items.reduce((total, item) => total + Math.max(0, Number(item.quantity) || 0), 0);
   const isCustomerUser = Boolean(user && (user.type === 'customer' || user.role === 'CUSTOMER'));
   const isAdminLikeUser = Boolean(user && (user.type === 'admin' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'FRANCHISE_ADMIN'));
@@ -791,7 +792,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       </header>
 
-      <InstallAppBanner />
+      <div className={isLoginPage ? 'md:hidden' : undefined}>
+        <InstallAppBanner />
+      </div>
 
       <Modal open={visualSearchOpen} title="Visual product search" onClose={closeVisualSearch}>
         <div className="space-y-4">
@@ -860,7 +863,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <main className="overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
 
-      <div className={isHomePage ? undefined : 'hidden md:block'}>
+      <div className={isLoginPage ? 'hidden' : isHomePage ? undefined : 'hidden md:block'}>
         <Footer />
       </div>
       {showMarketplaceControls ? (

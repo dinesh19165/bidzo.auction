@@ -1500,3 +1500,12 @@ html.theme-light .featured-products-section article.group:hover {
 .home-auction-card:hover {
   box-shadow: 0 20px 42px rgba(23, 105, 255, 0.16);
 }
+
+@media (min-width: 768px) {
+  .login-page {
+    width: 100%;
+    max-width: 32rem;
+    min-height: calc(100dvh - 74px);
+    padding: 0.75rem 1rem;
+  }
+}

@@ -25,12 +25,15 @@ import {
   Smartphone,
   ShoppingBag,
   Sparkles,
+  Store,
   Upload,
+  UserRound,
   Wallet,
   Eye,
   EyeOff,
 } from 'lucide-react';
 import { SectionShell } from '../components/SectionShell';
+import Logo from '../components/Logo';
 import { markAuctionAsRegistered, markRegistrationPaid, readAuctionFlowState, writeAuctionFlowState } from '../utils/auctionFlowState';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useThemeContext } from '../context/ThemeContext';
@@ -245,8 +248,6 @@ export function LoginPage() {
     if (expiryRole) sessionStorage.removeItem('bidzo_expired_login_role');
   }, [expiryRole]);
 
-  const roleHeading = selectedRole === 'vendor' ? 'Vendor Login' : 'Customer Login';
-
   useEffect(() => {
     if (user) {
       navigate(returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : getPortalHome(user), { replace: true });
@@ -302,138 +303,129 @@ export function LoginPage() {
   };
 
   return (
-    <section className={`mx-auto w-full max-w-[1320px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8 ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>
-      <div className={`mx-auto flex w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border shadow-[0_24px_70px_rgba(15,23,42,0.12)] transition duration-300 lg:grid lg:grid-cols-[1.08fr_0.92fr] ${theme === 'dark' ? 'border-white/10 bg-slate-950 shadow-[0_24px_70px_rgba(2,6,23,0.55)]' : 'border-slate-200 bg-white'}`}>
-        <div className={`flex items-center justify-between px-4 py-2.5 sm:px-6 transition duration-300 ${theme === 'dark' ? 'border-b border-white/10' : 'border-b border-slate-200 bg-slate-50'}`}>
-          <div className="flex items-center gap-3">
-            <div className={`flex h-10 w-10 items-center justify-center rounded-2xl shadow-lg ${theme === 'dark' ? 'bg-gradient-to-br from-blue-500 to-cyan-400 shadow-cyan-500/20' : 'bg-blue-100 shadow-slate-200'}`}>
-              <Sparkles className={`h-5 w-5 ${theme === 'dark' ? 'text-white' : 'text-blue-700'}`} />
-            </div>
-            <div>
-              <p className={`text-sm font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>Bidzo</p>
-              <p className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Marketplace access</p>
-            </div>
+    <section className={`login-page mx-auto w-full max-w-[608px] px-4 py-4 sm:px-6 sm:py-8 md:flex md:min-h-[calc(100dvh-4rem)] md:max-w-[512px] md:flex-col md:justify-center md:px-4 md:py-3 lg:px-4 ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>
+      <div className={`overflow-hidden rounded-[28px] border shadow-[0_20px_60px_rgba(15,23,42,0.10)] ${theme === 'dark' ? 'border-white/10 bg-slate-950' : 'border-slate-200 bg-white'}`}>
+        <div className={`relative overflow-hidden px-5 pb-5 pt-4 sm:px-8 sm:pb-7 sm:pt-6 md:px-6 md:pb-4 md:pt-3 ${theme === 'dark' ? 'bg-gradient-to-br from-slate-900 via-slate-950 to-blue-950' : 'bg-gradient-to-br from-blue-50 via-white to-orange-50'}`}>
+          <div aria-hidden="true" className="pointer-events-none absolute -right-7 -top-10 h-40 w-40 rounded-full bg-blue-500/10 blur-2xl sm:h-52 sm:w-52" />
+          <div className="relative flex min-h-12 items-center justify-between gap-4">
+            <Link to="/" aria-label="Bidzo home" className="inline-flex items-center">
+              <Logo className="h-auto w-[138px] object-contain object-left sm:w-[170px] md:w-[140px]" />
+            </Link>
+            <Link to="/help" className={`text-sm font-medium transition ${theme === 'dark' ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-blue-700'}`}>Need help?</Link>
           </div>
-          <div className={`flex items-center gap-3 text-sm ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
-            <Link to="/" className={`transition ${theme === 'dark' ? 'hover:text-white' : 'hover:text-slate-900'}`}>Home</Link>
-            <Link to="/about" className={`transition ${theme === 'dark' ? 'hover:text-white' : 'hover:text-slate-900'}`}>How it works</Link>
-            <Link to="/help" className={`transition ${theme === 'dark' ? 'hover:text-white' : 'hover:text-slate-900'}`}>Help</Link>
+          <div className="relative mt-5 flex min-h-[120px] items-center justify-between gap-3 sm:mt-7 sm:min-h-[150px] md:mt-2 md:min-h-0">
+            <div className="max-w-[65%] md:max-w-none">
+              <div className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] sm:text-xs ${theme === 'dark' ? 'text-cyan-300' : 'text-blue-600'}`}>
+                <Sparkles className="h-3.5 w-3.5" /> Bidzo online auctions
+              </div>
+              <h1 className={`mt-2 text-[1.7rem] font-extrabold leading-[1.08] tracking-tight sm:text-4xl md:text-2xl ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>Welcome Back to Bidzo</h1>
+              <p className={`mt-2 text-sm leading-5 sm:text-base md:mt-1 md:text-sm ${theme === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>Sign in to continue your auction journey</p>
+            </div>
+            <div aria-hidden="true" className="relative mr-1 flex h-28 w-28 shrink-0 items-center justify-center sm:mr-3 sm:h-36 sm:w-36 md:hidden">
+              <span className="absolute inset-0 rounded-full bg-blue-200/50" />
+              <span className="absolute right-0 top-0 h-16 w-16 rounded-full bg-orange-200/70 sm:h-20 sm:w-20" />
+              <span className={`relative flex h-20 w-20 rotate-[-8deg] items-center justify-center rounded-[24px] shadow-lg sm:h-24 sm:w-24 ${theme === 'dark' ? 'bg-gradient-to-br from-blue-600 to-cyan-500 text-white' : 'bg-gradient-to-br from-orange-400 to-orange-600 text-white'}`}>
+                <Gavel className="h-10 w-10 sm:h-12 sm:w-12" strokeWidth={1.8} />
+              </span>
+              <span className={`absolute -bottom-1 -left-2 flex h-10 w-10 items-center justify-center rounded-xl border shadow-md sm:h-12 sm:w-12 ${theme === 'dark' ? 'border-white/10 bg-slate-900 text-cyan-300' : 'border-white bg-white text-blue-700'}`}><ShoppingBag className="h-5 w-5 sm:h-6 sm:w-6" /></span>
+            </div>
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-4 p-0 sm:gap-6 sm:p-6 lg:col-span-2 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8 lg:p-8">
-          <div className={`min-w-0 rounded-xl border p-4 transition duration-300 sm:p-7 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
-            <div className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${theme === 'dark' ? 'border border-emerald-400/20 bg-emerald-500/10 text-emerald-200' : 'border border-emerald-200 bg-emerald-50 text-emerald-900'}`}>
-              <ShieldCheck className="h-4 w-4" />
-              Secure marketplace access
-            </div>
-
-            <h3 className={`mt-4 text-2xl font-semibold sm:text-3xl ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>
-              Welcome back to Bidzo
-            </h3>
-            <p className={`mt-2 text-sm sm:text-base ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>
-              Sign in to continue to your account
-            </p>
-
-            <div className="mt-4 space-y-2.5">
-              <div className={`rounded-xl border p-4 ${theme === 'dark' ? 'border-cyan-400/20 bg-cyan-500/10' : 'border-cyan-200 bg-cyan-50'}`}>
-                <p className={`font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>{roleHeading}</p>
-              </div>
-              {notice ? <p className="text-sm text-emerald-300">{notice}</p> : null}
-              <label className="block">
-                <span className={`mb-1.5 flex items-center gap-2 text-sm font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-slate-900'}`}>
-                  <Mail className={`h-4 w-4 ${theme === 'dark' ? 'text-cyan-300' : 'text-cyan-700'}`} />
-                  Email or phone number
-                </span>
-                <div className={`flex min-h-11 min-w-0 items-center gap-3 rounded-xl border px-4 py-2.5 transition duration-200 ${touched.identifier && errors.identifier ? (theme === 'dark' ? 'border-amber-400/60 bg-amber-500/10' : 'border-amber-400 bg-amber-50') : (theme === 'dark' ? 'border-white/10 bg-slate-900/80 hover:border-cyan-400/30 focus-within:border-blue-400 focus-within:bg-slate-900 focus-within:ring-2 focus-within:ring-blue-400/15' : 'border-slate-300 bg-white hover:border-slate-400 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/15')}`}>
-                  <Mail className={`h-5 w-5 shrink-0 ${theme === 'dark' ? 'text-cyan-300' : 'text-blue-600'}`} />
-                  <input
-                    value={identifier}
-                    onChange={(e) => handleIdentifierChange(e.target.value)}
-                    onBlur={() => setTouched((prev) => ({ ...prev, identifier: true }))}
-                    className={`min-w-0 w-full bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-white placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`}
-                    placeholder="Email address or 10-digit phone"
-                  />
-                </div>
-                {touched.identifier && errors.identifier ? <FieldError message={errors.identifier} /> : <p className={`mt-0.5 text-sm ${theme === 'dark' ? 'text-slate-500' : 'text-slate-600'}`}>Use your registered Bidzo account details.</p>}
-              </label>
-
-              <label className="block">
-                <span className={`mb-1.5 flex items-center gap-2 text-sm font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-slate-900'}`}>
-                  <Lock className={`h-4 w-4 ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`} />
-                  Password
-                </span>
-                <div className={`flex min-h-11 min-w-0 items-center gap-3 rounded-xl border px-4 py-2.5 transition duration-200 ${touched.password && errors.password ? (theme === 'dark' ? 'border-amber-400/60 bg-amber-500/10' : 'border-amber-400 bg-amber-50') : (theme === 'dark' ? 'border-white/10 bg-slate-900/80 hover:border-cyan-400/30 focus-within:border-blue-400 focus-within:bg-slate-900 focus-within:ring-2 focus-within:ring-blue-400/15' : 'border-slate-300 bg-white hover:border-slate-400 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/15')}`}>
-                  <Lock className={`h-5 w-5 shrink-0 ${theme === 'dark' ? 'text-slate-300' : 'text-slate-500'}`} />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => handlePasswordChange(e.target.value)}
-                    onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
-                    className={`min-w-0 w-full bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-white placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`}
-                    placeholder="Enter your password"
-                  />
-                  <button type="button" onClick={() => setShowPassword((prev) => !prev)} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition focus:outline-none focus:ring-2 focus:ring-blue-400/50 ${theme === 'dark' ? 'text-slate-400 hover:bg-white/10 hover:text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`} aria-label={showPassword ? 'Hide password' : 'Show password'}>
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                {touched.password && errors.password ? <FieldError message={errors.password} /> : <p className={`mt-0.5 text-sm ${theme === 'dark' ? 'text-slate-500' : 'text-slate-600'}`}>Use the password from your latest Bidzo account setup.</p>}
-              </label>
-
-              <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-700'}`}>
-                <label className={`flex min-h-11 min-w-fit items-center gap-2 text-sm transition ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className={`h-[18px] w-[18px] min-h-0 min-w-0 shrink-0 rounded border ${theme === 'dark' ? 'border-white/20 bg-slate-950 accent-slate-400' : 'border-slate-400 bg-white accent-slate-600'}`}
-                    style={{ width: '18px', height: '18px', minWidth: '18px', minHeight: '18px', flex: '0 0 18px' }}
-                  />
-                  <span className="whitespace-nowrap">Remember me</span>
-                </label>
-                <Link to="/forgot-password" className={`whitespace-nowrap transition ${theme === 'dark' ? 'hover:text-white' : 'text-slate-900 hover:text-slate-700'}`}>Forgot password?</Link>
-              </div>
-
-              <p className={`text-center text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}>Don't have an account? <Link to={selectedRole === 'vendor' ? '/register/vendor' : '/register/customer'} className={`font-semibold transition ${theme === 'dark' ? 'text-cyan-300 hover:text-cyan-200' : 'text-cyan-600 hover:text-cyan-700'}`}>Create an account</Link></p>
-
-              <button
-                onClick={handleLogin}
-                disabled={isSubmitting}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_35px_rgba(59,130,246,0.25)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_rgba(59,130,246,0.35)] disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {isSubmitting ? 'Signing in…' : 'Sign in'} <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+        <div className="px-5 pb-6 pt-5 sm:px-8 sm:pb-8 sm:pt-6 md:px-6 md:pb-4 md:pt-4">
+          <div className={`grid grid-cols-2 rounded-full border p-1 ${theme === 'dark' ? 'border-white/10 bg-slate-900' : 'border-slate-200 bg-slate-50'}`} role="group" aria-label="Choose account type">
+            <button type="button" aria-pressed={selectedRole === 'customer'} onClick={() => setSelectedRole('customer')} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:text-sm md:min-h-10 ${selectedRole === 'customer' ? 'bg-blue-700 text-white shadow-md shadow-blue-900/20' : theme === 'dark' ? 'text-slate-300 hover:bg-white/5' : 'text-slate-700 hover:bg-white'}`}>
+              <UserRound className="h-5 w-5 md:h-4 md:w-4" /> Customer Login
+            </button>
+            <button type="button" aria-pressed={selectedRole === 'vendor'} onClick={() => setSelectedRole('vendor')} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:text-sm md:min-h-10 ${selectedRole === 'vendor' ? 'bg-blue-700 text-white shadow-md shadow-blue-900/20' : theme === 'dark' ? 'text-slate-300 hover:bg-white/5' : 'text-slate-700 hover:bg-white'}`}>
+              <Store className="h-5 w-5 md:h-4 md:w-4" /> Seller / Host Login
+            </button>
           </div>
 
-          <BrandJourneyPanel theme={theme} />
-          <div className="hidden">
-            <div className={`absolute inset-0 transition duration-300 ${theme === 'dark' ? 'bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.2),_transparent_40%)]' : 'bg-[radial-gradient(circle_at_top,_rgba(56,189,248,0.12),_transparent_40%)]'}`} />
-            <div className={`absolute right-4 top-4 text-[120px] font-black leading-none transition duration-300 ${theme === 'dark' ? 'text-white/10' : 'text-slate-900/10'} sm:text-[180px]`}>B</div>
-            <div className="relative">
-              <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-cyan-200' : 'text-cyan-700'}`}>
-                <ShoppingBag className="h-4 w-4" />
-                <p className="text-xs font-semibold uppercase tracking-[0.2em]">Bidzo marketplace</p>
-              </div>
-              <h3 className={`mt-4 text-3xl font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>Explore. Bid. Buy.</h3>
-              <p className={`mt-2 text-sm leading-6 ${theme === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>Everything you need in one marketplace.</p>
+          <form className="mt-5 space-y-4 sm:mt-6 sm:space-y-5 md:mt-4 md:space-y-3" onSubmit={(event) => { event.preventDefault(); void handleLogin(); }}>
+            {notice ? <p role="status" className={`rounded-xl border px-3 py-2.5 text-sm ${theme === 'dark' ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice}</p> : null}
+            <label className="block">
+              <span className={`mb-2 flex items-center gap-2 text-sm font-semibold md:mb-1 ${theme === 'dark' ? 'text-slate-200' : 'text-slate-900'}`}>
+                <Mail className={`h-5 w-5 ${theme === 'dark' ? 'text-cyan-300' : 'text-slate-700'}`} /> Email or Phone Number
+              </span>
+              <span className={`flex min-h-[52px] items-center gap-3 rounded-2xl border px-4 transition focus-within:ring-2 md:min-h-11 md:rounded-xl ${touched.identifier && errors.identifier ? (theme === 'dark' ? 'border-amber-400/60 bg-amber-500/10' : 'border-amber-400 bg-amber-50') : theme === 'dark' ? 'border-white/10 bg-slate-900 focus-within:border-blue-400 focus-within:ring-blue-400/15' : 'border-slate-300 bg-slate-50 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-blue-500/15'}`}>
+                <input
+                  type="text"
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(event) => handleIdentifierChange(event.target.value)}
+                  onBlur={() => setTouched((previous) => ({ ...previous, identifier: true }))}
+                  className={`min-w-0 w-full bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-white placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`}
+                  placeholder="Enter your email or mobile number"
+                />
+              </span>
+              {touched.identifier && errors.identifier ? <FieldError message={errors.identifier} /> : null}
+            </label>
 
-              <div className="mt-5 grid gap-3">
-                  {[
-                    { title: 'Secure & Protected', copy: 'Live bidding and secure transactions', icon: ShieldCheck },
-                    { title: 'Real-time Auctions', copy: 'Participate in exciting live auctions', icon: Sparkles },
-                    { title: 'Trusted Marketplace', copy: 'Discover products from sellers', icon: ShoppingBag },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <div key={item.title} className={`flex items-start gap-3 rounded-xl border px-3 py-3 text-sm transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70 text-slate-300' : 'border-slate-200 bg-white text-slate-900'}`}>
-                        <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${theme === 'dark' ? 'text-cyan-300' : 'text-cyan-700'}`} />
-                        <span><span className="block font-semibold">{item.title}</span><span className={`mt-0.5 block text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>{item.copy}</span></span>
-                      </div>
-                    );
-                  })}
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3 md:mb-1">
+                <label htmlFor="login-password" className={`flex items-center gap-2 text-sm font-semibold ${theme === 'dark' ? 'text-slate-200' : 'text-slate-900'}`}>
+                  <Lock className={`h-5 w-5 ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`} /> Password
+                </label>
               </div>
+              <div className={`flex min-h-[52px] items-center gap-3 rounded-2xl border px-4 transition focus-within:ring-2 md:min-h-11 md:rounded-xl ${touched.password && errors.password ? (theme === 'dark' ? 'border-amber-400/60 bg-amber-500/10' : 'border-amber-400 bg-amber-50') : theme === 'dark' ? 'border-white/10 bg-slate-900 focus-within:border-blue-400 focus-within:ring-blue-400/15' : 'border-slate-300 bg-slate-50 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-blue-500/15'}`}>
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => handlePasswordChange(event.target.value)}
+                  onBlur={() => setTouched((previous) => ({ ...previous, password: true }))}
+                  className={`min-w-0 w-full bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-white placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`}
+                  placeholder="Enter your password"
+                />
+                <button type="button" onClick={() => setShowPassword((previous) => !previous)} className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-600 hover:bg-slate-200'}`} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+              {touched.password && errors.password ? <FieldError message={errors.password} /> : null}
             </div>
+
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <label className={`flex min-h-8 shrink-0 items-center gap-2 whitespace-nowrap text-sm ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(event) => setRememberMe(event.target.checked)}
+                  className="h-[18px] w-[18px] shrink-0 accent-blue-600"
+                  style={{ width: 18, height: 18, minWidth: 18, minHeight: 18, maxWidth: 18, maxHeight: 18, flex: '0 0 18px' }}
+                />
+                Remember me
+              </label>
+              <Link to="/forgot-password" className="shrink-0 whitespace-nowrap text-xs font-semibold text-blue-600 underline-offset-2 hover:underline sm:text-sm">Forgot Password?</Link>
+            </div>
+
+            <button type="submit" disabled={isSubmitting} className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-3 text-base font-bold text-white shadow-[0_10px_24px_rgba(249,115,22,0.24)] transition hover:from-orange-600 hover:to-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 md:min-h-12 md:rounded-xl">
+              {isSubmitting ? 'Signing in…' : 'Sign In'} <ArrowRight className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3 py-1">
+              <span className={`h-px flex-1 ${theme === 'dark' ? 'bg-white/15' : 'bg-slate-300'}`} />
+              <span className={`text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Don’t have an account?</span>
+              <span className={`h-px flex-1 ${theme === 'dark' ? 'bg-white/15' : 'bg-slate-300'}`} />
+            </div>
+
+            <Link to={selectedRole === 'vendor' ? '/register/vendor' : '/register/customer'} className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 px-4 text-sm font-bold transition focus:outline-none focus:ring-2 focus:ring-blue-400 md:min-h-11 ${theme === 'dark' ? 'border-blue-400 text-blue-300 hover:bg-blue-500/10' : 'border-blue-600 text-blue-800 hover:bg-blue-50'}`}>
+              <UserRound className="h-5 w-5" /> Create an Account
+            </Link>
+          </form>
+
+          <div className={`mt-6 grid grid-cols-3 divide-x md:hidden ${theme === 'dark' ? 'divide-white/10' : 'divide-slate-200'}`}>
+            {[
+              { label: 'Secure Access', icon: ShieldCheck },
+              { label: 'Live Auctions', icon: Gavel },
+              { label: 'Best Deals', icon: Sparkles },
+            ].map(({ label, icon: Icon }) => (
+              <div key={label} className={`flex flex-col items-center gap-1.5 px-2 text-center text-xs font-medium ${theme === 'dark' ? 'text-slate-300' : 'text-slate-700'}`}>
+                <Icon className={`h-6 w-6 ${label === 'Secure Access' ? 'text-blue-600' : 'text-orange-500'}`} />
+                <span>{label}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
