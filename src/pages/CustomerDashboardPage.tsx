@@ -1,11 +1,26 @@
 import { Link } from 'react-router-dom';
-import { BellRing, Heart, MessageCircleMore, PackageCheck, ReceiptText, Wallet2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  BellRing,
+  CheckCircle2,
+  FileText,
+  Gavel,
+  Heart,
+  MessageCircleMore,
+  PackageCheck,
+  ReceiptText,
+  ShoppingBag,
+  Sparkles,
+  Wallet2,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SectionShell } from '../components/SectionShell';
-import { StatisticCard } from '../components/cards/MarketplaceCards';
 import { getCustomerDashboard, type CustomerDashboardResponse } from '../api/customerApi';
 import { getConversations, type ConversationResponse } from '../api/messageApi';
 import { getRewardsSummary, type RewardsRecord } from '../api/rewardsApi';
+import { useAuth } from '../context/AuthContext';
 import { useNotificationContext } from '../context/NotificationContext';
 import { NotificationList } from '../components/notifications/NotificationList';
 
@@ -15,6 +30,35 @@ function formatTimestamp(value?: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+function formatCurrency(value: number | string | null | undefined) {
+  if (typeof value === 'number') return `₹${value.toLocaleString('en-IN')}`;
+  if (typeof value === 'string') {
+    const numericValue = Number(value);
+    return value.trim() && Number.isFinite(numericValue) ? `₹${numericValue.toLocaleString('en-IN')}` : value || '—';
+  }
+  return '—';
+}
+
+function DashboardEmptyState({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
+  return (
+    <div className="customer-dashboard-empty">
+      <span><Icon aria-hidden="true" /></span>
+      <strong>{title}</strong>
+      <p>{description}</p>
+    </div>
+  );
+}
+
+function DashboardSectionTitle({ eyebrow, title, description }: { eyebrow: string; title: string; description?: string }) {
+  return (
+    <div className="customer-dashboard-section-title">
+      <p>{eyebrow}</p>
+      <h2>{title}</h2>
+      {description ? <span>{description}</span> : null}
+    </div>
+  );
+}
+
 export function CustomerDashboardPage() {
   const [dashboardData, setDashboardData] = useState<CustomerDashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -22,7 +66,8 @@ export function CustomerDashboardPage() {
   const [conversations, setConversations] = useState<ConversationResponse[]>([]);
   const [activityError, setActivityError] = useState<string | null>(null);
   const [rewardsSummary, setRewardsSummary] = useState<RewardsRecord | null>(null);
-  const { items: notifications, unreadCount, error: notificationError } = useNotificationContext();
+  const { user } = useAuth();
+  const { unreadCount } = useNotificationContext();
 
   useEffect(() => {
     const loadDashboard = async () => {
@@ -32,19 +77,20 @@ export function CustomerDashboardPage() {
         const [dashboardResult, conversationsResult] = await Promise.allSettled([getCustomerDashboard(), getConversations()]);
         if (dashboardResult.status === 'rejected') throw dashboardResult.reason;
         setDashboardData(dashboardResult.value);
-        const activityFailures: string[] = [];
-        if (conversationsResult.status === 'fulfilled') setConversations(Array.isArray(conversationsResult.value) ? conversationsResult.value : []);
-        else activityFailures.push('messages');
-        setActivityError(activityFailures.length > 0 ? `Unable to load ${activityFailures.join(' and ')} right now.` : null);
-      } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : 'Failed to load dashboard';
-        setError(errorMsg);
+        if (conversationsResult.status === 'fulfilled') {
+          setConversations(Array.isArray(conversationsResult.value) ? conversationsResult.value : []);
+          setActivityError(null);
+        } else {
+          setActivityError('Unable to load messages right now.');
+        }
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Failed to load dashboard');
       } finally {
         setIsLoading(false);
       }
     };
 
-    loadDashboard();
+    void loadDashboard();
   }, []);
 
   useEffect(() => {
@@ -58,31 +104,28 @@ export function CustomerDashboardPage() {
   const walletBalance = dashboardData?.walletBalance ?? 0;
   const recentTransactions = Array.isArray(dashboardData?.recentTransactions) ? dashboardData.recentTransactions : [];
   const recentOrders = Array.isArray(dashboardData?.recentOrders) ? dashboardData.recentOrders : [];
-  const profileCompletionPercentage = dashboardData?.profileCompletionPercentage ?? 0;
   const unreadMessageCount = dashboardData?.unreadMessageCount ?? 0;
   const pendingInvoicesCount = dashboardData?.pendingInvoicesCount ?? 0;
-
-  const displayName = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || profile.email || 'Customer' : 'Customer';
-  const rewardValue = (keys: string[]) => keys.map((key) => rewardsSummary?.[key]).find((item) => item !== undefined && item !== null && item !== '');
-  const rewardMoney = (keys: string[]) => {
-    const value = Number(rewardValue(keys));
-    return Number.isFinite(value) ? `₹${value.toLocaleString('en-IN')}` : null;
-  };
-
-  const stats = [
-    { label: 'Active Bids', value: activeBidsCount.toString() },
-    { label: 'Won Auctions', value: wonAuctionsCount.toString() },
-    { label: 'Wishlist', value: wishlistCount.toString() },
-    { label: 'Wallet Balance', value: `₹${walletBalance.toLocaleString()}` },
-  ];
+  const parsedCompletion = Number(dashboardData?.profileCompletionPercentage ?? 0);
+  const profileCompletionPercentage = Number.isFinite(parsedCompletion) ? Math.min(100, Math.max(0, parsedCompletion)) : 0;
+  const profileName = profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') : '';
+  const displayName = profileName || profile?.email || user?.name || user?.email || 'Customer';
+  const rewardValue = (keys: string[]) => keys.map((key) => rewardsSummary?.[key]).find((value) => value !== undefined && value !== null && value !== '');
+  const loyaltyPoints = rewardValue(['loyaltyPoints', 'availablePoints', 'points']);
+  const loyaltyPointsLabel = loyaltyPoints === undefined
+    ? '—'
+    : Number.isFinite(Number(loyaltyPoints))
+      ? Number(loyaltyPoints).toLocaleString('en-IN')
+      : String(loyaltyPoints);
+  const unreadConversations = conversations.filter((conversation) => conversation.unreadCount > 0);
 
   if (isLoading) {
     return (
-      <SectionShell title="Customer dashboard" subtitle="Your buying hub for orders, bids and wallet activity">
-        <div className="flex items-center justify-center py-12">
-          <div className="text-center">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-slate-600 border-t-blue-500"></div>
-            <p className="mt-4 text-slate-400">Loading your dashboard...</p>
+      <SectionShell title="Customer dashboard" subtitle="Notifications & Updates" headingClassName="customer-dashboard-shell-heading">
+        <div className="customer-dashboard-page">
+          <div className="customer-dashboard-loading" role="status">
+            <span />
+            <p>Loading your dashboard…</p>
           </div>
         </div>
       </SectionShell>
@@ -91,226 +134,267 @@ export function CustomerDashboardPage() {
 
   if (error) {
     return (
-      <SectionShell title="Customer dashboard" subtitle="Your buying hub for orders, bids and wallet activity">
-        <div className="rounded-[24px] border border-rose-400/20 bg-rose-500/10 p-6">
-          <p className="text-sm font-medium text-rose-200">Dashboard Error</p>
-          <p className="mt-2 text-slate-300">{error}</p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
-          >
-            Retry
-          </button>
+      <SectionShell title="Customer dashboard" subtitle="Notifications & Updates" headingClassName="customer-dashboard-shell-heading">
+        <div className="customer-dashboard-page">
+          <div className="customer-dashboard-error" role="alert">
+            <p>We couldn’t load your dashboard.</p>
+            <span>{error}</span>
+            <button type="button" onClick={() => window.location.reload()}>Retry</button>
+          </div>
         </div>
       </SectionShell>
     );
   }
 
+  const stats: Array<{ label: string; value: string; icon: LucideIcon; route: string; tone: string }> = [
+    { label: 'Active Bids', value: String(activeBidsCount), icon: Gavel, route: '/customer/bids', tone: 'blue' },
+    { label: 'Won Auctions', value: String(wonAuctionsCount), icon: CheckCircle2, route: '/customer/auctions/won', tone: 'green' },
+    { label: 'Wishlist', value: String(wishlistCount), icon: Heart, route: '/customer/wishlist', tone: 'rose' },
+    { label: 'Wallet Balance', value: formatCurrency(walletBalance), icon: Wallet2, route: '/customer/wallet', tone: 'blue' },
+  ];
+
   return (
-    <SectionShell title="Customer dashboard" subtitle={`Welcome back, ${displayName}`}>
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => {
-          const routes: Record<string, string> = {
-            'Active Bids': '/customer/bids',
-            'Won Auctions': '/customer/auctions/won',
-            'Wishlist': '/customer/wishlist',
-            'Wallet Balance': '/customer/wallet',
-          };
-
-          return (
-            <Link key={item.label} to={routes[item.label] || '#'} className="transition hover:border-blue-400/40 hover:shadow-lg hover:shadow-blue-500/10">
-              <StatisticCard label={item.label} value={item.value} />
-            </Link>
-          );
-        })}
-      </div>
-
-      {(rewardMoney(['walletBalance', 'wallet_balance', 'balance']) || rewardValue(['loyaltyPoints', 'availablePoints', 'points']) !== undefined || rewardMoney(['referralEarnings', 'referral_earnings']) || rewardValue(['referralCode', 'referral_code']) !== undefined) ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {rewardMoney(['walletBalance', 'wallet_balance', 'balance']) ? <Link to="/customer/wallet" className="rounded-xl border border-white/10 bg-slate-900/70 p-3 transition hover:border-blue-400/40"><p className="text-xs text-slate-400">Wallet</p><p className="mt-1 font-semibold text-white">{rewardMoney(['walletBalance', 'wallet_balance', 'balance'])}</p></Link> : null}
-          {rewardValue(['loyaltyPoints', 'availablePoints', 'points']) !== undefined ? <Link to="/customer/rewards#loyalty" className="rounded-xl border border-white/10 bg-slate-900/70 p-3 transition hover:border-blue-400/40"><p className="text-xs text-slate-400">Loyalty points</p><p className="mt-1 font-semibold text-white">{String(rewardValue(['loyaltyPoints', 'availablePoints', 'points']))}</p></Link> : null}
-          {rewardMoney(['referralEarnings', 'referral_earnings']) ? <Link to="/customer/rewards" className="rounded-xl border border-white/10 bg-slate-900/70 p-3 transition hover:border-blue-400/40"><p className="text-xs text-slate-400">Referral earnings</p><p className="mt-1 font-semibold text-white">{rewardMoney(['referralEarnings', 'referral_earnings'])}</p></Link> : null}
-        </div>
-      ) : null}
-
-      <div className="mt-6 grid gap-6 grid-cols-1 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-4 sm:p-6">
-          <p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Profile completion</p>
-          <h3 className="mt-2 text-xl font-semibold text-white">{profileCompletionPercentage}% complete</h3>
-          <div className="mt-4 w-full rounded-full bg-white/5">
-            <div className="h-3 rounded-full bg-emerald-400" style={{ width: `${profileCompletionPercentage}%` }} />
+    <SectionShell title="Customer dashboard" subtitle="Notifications & Updates" headingClassName="customer-dashboard-shell-heading">
+      <div className="customer-dashboard-page">
+        <section className="customer-dashboard-intro">
+          <div>
+            <p>Stay updated with your auctions, messages and invoices.</p>
+            <span>Your BIDZO activity, all in one place.</span>
           </div>
-          <p className="mt-3 text-sm text-slate-300">Complete your profile to get verified badges, faster checkout, and personalized recommendations.</p>
-          <div className="mt-4">
-            <Link to="/customer/profile" className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white">Complete profile</Link>
-          </div>
-        </div>
+          <div className="customer-dashboard-intro-icon" aria-hidden="true"><BellRing /></div>
+        </section>
 
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Recent transactions</p>
-            <Link to="/customer/transactions" className="text-sm text-slate-300 hover:text-white">All</Link>
-          </div>
-          <div className="mt-4 space-y-3 text-sm text-slate-300">
-            {recentTransactions.length > 0 ? (
-              recentTransactions.slice(0, 4).map((tx, index) => (
-                <div key={String(tx.id ?? index)} className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                  <div>
-                    <p className="font-medium text-white">{tx.type || 'Transaction'}</p>
-                    <p className="text-slate-400">{tx.id ? `#${tx.id}` : 'Transaction'}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-white">{typeof tx.amount === 'number' ? `₹${tx.amount.toLocaleString()}` : (tx.amount ?? '—')}</p>
-                    <p className="text-slate-400">{tx.status || 'Pending'}</p>
-                  </div>
+        <section className="customer-dashboard-notifications" aria-label="Notifications and updates">
+          <article className="customer-dashboard-card customer-dashboard-notification-card">
+            <header className="customer-dashboard-card-heading">
+              <span className="customer-dashboard-icon blue"><BellRing aria-hidden="true" /></span>
+              <h2>Notifications</h2>
+              <span className="customer-dashboard-count">{unreadCount}</span>
+              <Link to="/customer/notifications" aria-label="View all notifications" className="customer-dashboard-heading-link"><ArrowRight aria-hidden="true" /></Link>
+            </header>
+            <div className="customer-dashboard-notification-content">
+              <NotificationList compact limit={3} variant="dashboard" />
+            </div>
+          </article>
+
+          <article className="customer-dashboard-card">
+            <header className="customer-dashboard-card-heading">
+              <span className="customer-dashboard-icon blue"><MessageCircleMore aria-hidden="true" /></span>
+              <h2>Unread messages</h2>
+              <Link to="/customer/messages" aria-label="Open messages" className="customer-dashboard-heading-link"><ArrowRight aria-hidden="true" /></Link>
+            </header>
+            <div className="customer-dashboard-count-strip">
+              <MessageCircleMore aria-hidden="true" />
+              <span>{unreadMessageCount} unread {unreadMessageCount === 1 ? 'message' : 'messages'}</span>
+            </div>
+            {activityError ? (
+              <p className="customer-dashboard-inline-error">{activityError}</p>
+            ) : unreadMessageCount > 0 ? (
+              unreadConversations.length > 0 ? (
+                <div className="customer-dashboard-unread-list">
+                  {unreadConversations.slice(0, 2).map((conversation) => (
+                    <Link to="/customer/messages" key={conversation.id} className="customer-dashboard-unread-item">
+                      <span className="customer-dashboard-icon small blue"><MessageCircleMore aria-hidden="true" /></span>
+                      <span className="customer-dashboard-unread-copy">
+                        <strong>{conversation.participantName}</strong>
+                        <span>{conversation.lastMessage || 'Open your conversation'}</span>
+                      </span>
+                      <b>{conversation.unreadCount}</b>
+                    </Link>
+                  ))}
                 </div>
-              ))
+              ) : (
+                <DashboardEmptyState icon={MessageCircleMore} title="Unread messages" description="Open your inbox to read your latest messages." />
+              )
             ) : (
-              <p className="text-slate-400">No recent transactions</p>
+              <DashboardEmptyState icon={MessageCircleMore} title="No unread messages" description="Your conversations will appear here." />
             )}
-          </div>
-        </div>
-      </div>
+          </article>
 
-      <div className="mt-6 grid gap-6 grid-cols-1 xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="space-y-6">
-          <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Orders</p>
-                <h3 className="mt-2 text-xl font-semibold text-white">Recent purchases</h3>
-              </div>
-              <Link to="/customer/invoices" className="text-sm text-slate-300 hover:text-white">Invoices</Link>
+          <article className="customer-dashboard-card">
+            <header className="customer-dashboard-card-heading">
+              <span className="customer-dashboard-icon blue"><ReceiptText aria-hidden="true" /></span>
+              <h2>Pending invoices</h2>
+              <Link to="/customer/invoices" aria-label="Open invoices" className="customer-dashboard-heading-link"><ArrowRight aria-hidden="true" /></Link>
+            </header>
+            <div className="customer-dashboard-count-strip">
+              <FileText aria-hidden="true" />
+              <span>{pendingInvoicesCount} pending {pendingInvoicesCount === 1 ? 'invoice' : 'invoices'}</span>
             </div>
-            <div className="mt-4 space-y-3">
-              {recentOrders.length > 0 ? (
-                recentOrders.map((order, index) => (
-                  <Link key={String(order.id ?? index)} to={`/customer/orders/${order.id ?? index}`} className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300 transition hover:border-blue-400/40 hover:bg-white/10">
-                    <div>
-                      <p className="font-semibold text-white">{order.orderNumber || 'Order'}</p>
-                      <p>{order.id ? `#${order.id}` : 'Order reference'}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold text-white">{typeof order.totalAmount === 'number' ? `₹${order.totalAmount.toLocaleString()}` : '₹0'}</p>
-                      <p className="text-emerald-300">{order.status || 'Processing'}</p>
-                    </div>
-                  </Link>
-                ))
-              ) : (
-                <p className="text-slate-400">No recent orders</p>
-              )}
-            </div>
-          </div>
+            {pendingInvoicesCount > 0 ? (
+              <DashboardEmptyState icon={ReceiptText} title="Invoices to review" description="Open your invoices to view payment details." />
+            ) : (
+              <DashboardEmptyState icon={ReceiptText} title="No pending invoices" description="Your invoice details will appear here." />
+            )}
+          </article>
+        </section>
 
-          <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-300">Active bids</p>
-                <h3 className="mt-2 text-xl font-semibold text-white">Auction momentum</h3>
-              </div>
-              <Link to="/customer/auctions/live" className="text-sm text-slate-300 hover:text-white">View auctions</Link>
-            </div>
-            <div className="mt-4 space-y-3">
-              {activeBidsCount > 0 ? (
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-                  <div className="flex items-center justify-between">
-                    <p className="font-semibold text-white">You are currently bidding on {activeBidsCount} auction{activeBidsCount === 1 ? '' : 's'}</p>
-                    <p className="text-white">{activeBidsCount}</p>
+        <section className="customer-dashboard-section">
+          <DashboardSectionTitle eyebrow="YOUR BIDZO ACTIVITY" title="Customer activity & quick access" />
+          <div className="customer-dashboard-activity-layout">
+            <div className="customer-dashboard-activity-column">
+              <article className="customer-dashboard-card customer-dashboard-activity-card">
+                <header className="customer-dashboard-card-heading">
+                  <span className="customer-dashboard-icon blue"><ShoppingBag aria-hidden="true" /></span>
+                  <div><h3>Recent purchases</h3><span>Order updates and history</span></div>
+                  <Link to="/customer/orders" aria-label="View purchases" className="customer-dashboard-heading-link"><ArrowRight aria-hidden="true" /></Link>
+                </header>
+                {recentOrders.length > 0 ? (
+                  <div className="customer-dashboard-order-list">
+                    {recentOrders.slice(0, 3).map((order, index) => (
+                      <Link key={String(order.id ?? index)} to={`/customer/orders/${order.id ?? index}`} className="customer-dashboard-order-item">
+                        <span className="customer-dashboard-icon small orange"><PackageCheck aria-hidden="true" /></span>
+                        <span className="customer-dashboard-order-copy">
+                          <strong>{order.orderNumber || 'Order'}</strong>
+                          <span>{order.status || 'Processing'}{order.createdAt ? ` · ${formatTimestamp(order.createdAt)}` : ''}</span>
+                        </span>
+                        <b>{formatCurrency(order.totalAmount)}</b>
+                      </Link>
+                    ))}
                   </div>
-                  <p className="mt-2">Keep an eye on active auctions to stay ahead.</p>
+                ) : (
+                  <DashboardEmptyState icon={ShoppingBag} title="No recent purchases" description="Your order updates will appear here." />
+                )}
+              </article>
+
+              <article className="customer-dashboard-card customer-dashboard-activity-card">
+                <header className="customer-dashboard-card-heading">
+                  <span className="customer-dashboard-icon orange"><Gavel aria-hidden="true" /></span>
+                  <div><p className="customer-dashboard-accent-label">ACTIVE BIDS</p><h3>Auction momentum</h3></div>
+                  <Link to="/customer/auctions/live" className="customer-dashboard-text-link">View auctions <ArrowRight aria-hidden="true" /></Link>
+                </header>
+                {activeBidsCount > 0 ? (
+                  <div className="customer-dashboard-momentum">
+                    <span className="customer-dashboard-momentum-icon"><Gavel aria-hidden="true" /></span>
+                    <div><strong>{activeBidsCount} active {activeBidsCount === 1 ? 'bid' : 'bids'}</strong><p>Keep an eye on your auctions to stay ahead.</p></div>
+                    <b>{activeBidsCount}</b>
+                  </div>
+                ) : (
+                  <DashboardEmptyState icon={Gavel} title="No active bids" description="Your live auction activity will appear here." />
+                )}
+              </article>
+
+              <article className="customer-dashboard-card customer-dashboard-activity-card">
+                <header className="customer-dashboard-card-heading">
+                  <span className="customer-dashboard-icon blue"><MessageCircleMore aria-hidden="true" /></span>
+                  <div><h3>Recent conversations</h3><span>Messages from your marketplace</span></div>
+                  <Link to="/customer/messages" className="customer-dashboard-text-link">View all <ArrowRight aria-hidden="true" /></Link>
+                </header>
+                {activityError && conversations.length === 0 ? (
+                  <p className="customer-dashboard-inline-error">{activityError}</p>
+                ) : conversations.length > 0 ? (
+                  <div className="customer-dashboard-conversation-list">
+                    {conversations.slice(0, 3).map((conversation) => (
+                      <Link to="/customer/messages" key={conversation.id} className="customer-dashboard-conversation-item">
+                        <span className="customer-dashboard-avatar">{conversation.participantName?.trim().charAt(0).toUpperCase() || <MessageCircleMore aria-hidden="true" />}</span>
+                        <span className="customer-dashboard-conversation-copy">
+                          <strong>{conversation.participantName}</strong>
+                          <span>{conversation.lastMessage || 'No messages yet.'}</span>
+                        </span>
+                        <time>{formatTimestamp(conversation.lastMessageAt || conversation.updatedAt || conversation.createdAt)}</time>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <DashboardEmptyState icon={MessageCircleMore} title="No conversations yet" description="Your recent messages will appear here." />
+                )}
+              </article>
+            </div>
+
+            <aside className="customer-dashboard-quick-column">
+              <article className="customer-dashboard-card customer-dashboard-wallet-card">
+                <header className="customer-dashboard-card-heading">
+                  <span className="customer-dashboard-icon blue"><Wallet2 aria-hidden="true" /></span>
+                  <div><h3>Available balance</h3><span>Customer wallet</span></div>
+                  <Link to="/customer/wallet" aria-label="Manage wallet" className="customer-dashboard-heading-link"><ArrowRight aria-hidden="true" /></Link>
+                </header>
+                <p className="customer-dashboard-wallet-amount">{formatCurrency(walletBalance)}</p>
+                <div className="customer-dashboard-wallet-status">
+                  <span><Wallet2 aria-hidden="true" /> Wallet status</span>
+                  <b className={walletBalance > 0 ? 'is-active' : ''}>{walletBalance > 0 ? 'Active' : 'Empty'}</b>
+                </div>
+              </article>
+
+              <article className="customer-dashboard-card customer-dashboard-quick-card">
+                <header className="customer-dashboard-card-heading">
+                  <span className="customer-dashboard-icon blue"><Sparkles aria-hidden="true" /></span>
+                  <h3>Quick access</h3>
+                </header>
+                <div className="customer-dashboard-quick-grid">
+                  {[
+                    { label: 'Wishlist', value: `${wishlistCount} items`, icon: Heart, route: '/customer/wishlist', tone: 'orange' },
+                    { label: 'Messages', value: `${unreadMessageCount} unread`, icon: MessageCircleMore, route: '/customer/messages', tone: 'blue' },
+                    { label: 'Notifications', value: `${unreadCount} unread`, icon: BellRing, route: '/customer/notifications', tone: 'orange' },
+                    { label: 'Invoices', value: `${pendingInvoicesCount} pending`, icon: ReceiptText, route: '/customer/invoices', tone: 'blue' },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link key={item.label} to={item.route} className="customer-dashboard-quick-link">
+                        <span className={`customer-dashboard-icon small ${item.tone}`}><Icon aria-hidden="true" /></span>
+                        <span><strong>{item.label}</strong><small>{item.value}</small></span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </article>
+            </aside>
+          </div>
+        </section>
+
+        <section className="customer-dashboard-section">
+          <DashboardSectionTitle eyebrow="CUSTOMER OVERVIEW" title={`Welcome back, ${displayName}`} description="A snapshot of your bids, rewards and account activity." />
+          <div className="customer-dashboard-stat-grid">
+            {stats.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <Link key={stat.label} to={stat.route} className="customer-dashboard-stat">
+                  <span className={`customer-dashboard-icon ${stat.tone}`}><Icon aria-hidden="true" /></span>
+                  <span><small>{stat.label}</small><strong>{stat.value}</strong></span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <Link to="/customer/rewards#loyalty" className="customer-dashboard-loyalty">
+            <span className="customer-dashboard-icon orange"><Award aria-hidden="true" /></span>
+            <span><small>Loyalty points</small><strong>{loyaltyPointsLabel}</strong></span>
+            <span className="customer-dashboard-loyalty-link">View rewards <ArrowRight aria-hidden="true" /></span>
+          </Link>
+
+          <div className="customer-dashboard-overview-grid">
+            <article className="customer-dashboard-card customer-dashboard-profile-card">
+              <header className="customer-dashboard-card-heading">
+                <div><p className="customer-dashboard-accent-label">PROFILE COMPLETION</p><h3>{profileCompletionPercentage}% complete</h3></div>
+                <span className="customer-dashboard-profile-mark"><CheckCircle2 aria-hidden="true" /></span>
+              </header>
+              <div className="customer-dashboard-progress" role="progressbar" aria-label="Profile completion" aria-valuenow={profileCompletionPercentage} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${profileCompletionPercentage}%` }} />
+              </div>
+              <p className="customer-dashboard-profile-description">Complete your profile to get verified badges, faster checkout, and personalized recommendations.</p>
+              <Link to="/customer/profile" className="customer-dashboard-primary-link">Complete profile <ArrowRight aria-hidden="true" /></Link>
+            </article>
+
+            <article className="customer-dashboard-card customer-dashboard-transactions-card">
+              <header className="customer-dashboard-card-heading">
+                <div><p className="customer-dashboard-accent-label">RECENT TRANSACTIONS</p></div>
+                <Link to="/customer/transactions" className="customer-dashboard-text-link">All <ArrowRight aria-hidden="true" /></Link>
+              </header>
+              {recentTransactions.length > 0 ? (
+                <div className="customer-dashboard-transaction-list">
+                  {recentTransactions.slice(0, 4).map((transaction, index) => (
+                    <div key={String(transaction.id ?? index)} className="customer-dashboard-transaction-item">
+                      <span className="customer-dashboard-icon small blue"><ReceiptText aria-hidden="true" /></span>
+                      <span><strong>{transaction.type || 'Transaction'}</strong><small>{transaction.status || 'Pending'}{transaction.createdAt ? ` · ${formatTimestamp(transaction.createdAt)}` : ''}</small></span>
+                      <b>{formatCurrency(transaction.amount)}</b>
+                    </div>
+                  ))}
                 </div>
               ) : (
-                <p className="text-slate-400">No active bids</p>
+                <DashboardEmptyState icon={ReceiptText} title="No recent transactions" description="Your transactions will appear here." />
               )}
-            </div>
+            </article>
           </div>
-
-          <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Messages</p>
-                <h3 className="mt-2 text-xl font-semibold text-white">Recent conversations</h3>
-              </div>
-              <Link to="/customer/messages" className="text-sm text-slate-300 hover:text-white">View all</Link>
-            </div>
-            <div className="mt-4 space-y-3 text-sm">
-              {activityError && conversations.length === 0 ? <p className="text-rose-300">{activityError}</p> : conversations.length === 0 ? <p className="text-slate-400">No conversations yet.</p> : conversations.slice(0, 3).map((conversation) => <Link key={conversation.id} to="/customer/messages" className="block rounded-2xl border border-white/10 bg-white/5 p-3 transition hover:border-blue-400/40"><div className="flex items-center justify-between gap-3"><p className="font-medium text-white">{conversation.participantName}</p>{conversation.unreadCount > 0 ? <span className="rounded-full bg-blue-500/15 px-2 py-1 text-xs text-blue-200">{conversation.unreadCount} unread</span> : null}</div><p className="mt-1 truncate text-slate-400">{conversation.lastMessage || 'No messages yet.'}</p><p className="mt-1 text-xs text-slate-500">{formatTimestamp(conversation.lastMessageAt || conversation.updatedAt || conversation.createdAt)}</p></Link>)}
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Wallet</p>
-                <h3 className="mt-2 text-xl font-semibold text-white">Available balance</h3>
-              </div>
-              <Link to="/customer/wallet" className="text-sm text-slate-300 hover:text-white">Manage</Link>
-            </div>
-            <p className="mt-4 text-3xl font-semibold text-white">₹{walletBalance.toLocaleString()}</p>
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2"><Wallet2 className="h-4 w-4 text-blue-300" /> Wallet status</span>
-                <span className="font-semibold text-white">{walletBalance > 0 ? 'Active' : 'Empty'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-4 sm:p-6">
-            <h3 className="text-lg font-semibold text-white">Quick access</h3>
-            <div className="mt-4 grid gap-3 grid-cols-1 sm:grid-cols-2">
-              {[
-                { label: 'Wishlist', icon: Heart, value: `${wishlistCount} items`, route: '/customer/wishlist' },
-                { label: 'Messages', icon: MessageCircleMore, value: `${unreadMessageCount} unread`, route: '/customer/messages' },
-                { label: 'Notifications', icon: BellRing, value: `${unreadCount} unread`, route: '/customer/notifications' },
-                { label: 'Invoices', icon: ReceiptText, value: `${pendingInvoicesCount} pending`, route: '/customer/invoices' },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link key={item.label} to={item.route} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300 hover:border-blue-500/40">
-                    <Icon className="mb-2 h-4 w-4 text-blue-300" />
-                    <p className="font-medium text-white">{item.label}</p>
-                    <p className="mt-1 text-xs">{item.value}</p>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-6 grid gap-6 grid-cols-1 lg:grid-cols-3">
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-white">Notifications</h3>
-            <BellRing className="h-4 w-4 text-amber-300" />
-          </div>
-          <div className="mt-4 space-y-3 text-sm text-slate-300">
-            {notificationError ? <p className="text-rose-300">{notificationError}</p> : <NotificationList compact limit={3} />}
-          </div>
-        </div>
-
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-white">Unread messages</h3>
-            <MessageCircleMore className="h-4 w-4 text-blue-300" />
-          </div>
-          <div className="mt-4 text-sm text-slate-300">
-            <p className="rounded-2xl border border-white/10 bg-white/5 p-3">{unreadMessageCount} unread messages</p>
-          </div>
-        </div>
-
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-white">Pending invoices</h3>
-            <PackageCheck className="h-4 w-4 text-emerald-300" />
-          </div>
-          <div className="mt-4 text-sm text-slate-300">
-            <p className="rounded-2xl border border-white/10 bg-white/5 p-3">{pendingInvoicesCount} pending invoices</p>
-          </div>
-        </div>
+        </section>
       </div>
     </SectionShell>
   );

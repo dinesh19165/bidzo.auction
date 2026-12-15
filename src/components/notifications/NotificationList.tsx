@@ -20,22 +20,23 @@ export function getNotificationPath(notification: NotificationResponse, user: Pi
   return null;
 }
 
-export function NotificationList({ compact = false, limit }: { compact?: boolean; limit?: number }) {
+export function NotificationList({ compact = false, limit, variant = 'default' }: { compact?: boolean; limit?: number; variant?: 'default' | 'dashboard' }) {
   const { user } = useAuth();
   const { items, loading, error, mutationError, refresh, markRead } = useNotificationContext();
   const navigate = useNavigate();
+  const isDashboardVariant = variant === 'dashboard';
   const visibleItems = limit ? items.slice(0, limit) : items;
 
-  if (loading) return <><NotificationActionError message={mutationError} /><p className="text-sm text-slate-400">Loading notifications...</p></>;
-  if (error) return <><NotificationActionError message={mutationError} /><div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-200"><p>{error}</p><button type="button" onClick={() => void refresh()} className="mt-3 rounded-full border border-rose-300/30 px-3 py-1.5 text-xs hover:bg-rose-500/10">Retry</button></div></>;
-  if (visibleItems.length === 0) return <><NotificationActionError message={mutationError} /><div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-slate-400"><Bell className="mx-auto mb-2 h-5 w-5" />No notifications yet.</div></>;
+  if (loading) return <><NotificationActionError message={mutationError} variant={variant} /><p className={isDashboardVariant ? 'customer-dashboard-notification-state' : 'text-sm text-slate-400'}>Loading notifications...</p></>;
+  if (error) return <><NotificationActionError message={mutationError} variant={variant} /><div className={isDashboardVariant ? 'customer-dashboard-notification-error' : 'rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-200'}><p>{error}</p><button type="button" onClick={() => void refresh()} className={isDashboardVariant ? '' : 'mt-3 rounded-full border border-rose-300/30 px-3 py-1.5 text-xs hover:bg-rose-500/10'}>Retry</button></div></>;
+  if (visibleItems.length === 0) return <><NotificationActionError message={mutationError} variant={variant} /><div className={isDashboardVariant ? 'customer-dashboard-notification-empty' : 'rounded-2xl border border-dashed border-white/10 p-8 text-center text-sm text-slate-400'}><Bell className="mx-auto mb-2 h-5 w-5" />No notifications yet.</div></>;
 
-  return <div className={compact ? 'space-y-2' : 'space-y-3'}><NotificationActionError message={mutationError} />{visibleItems.map((notification) => {
+  return <div className={isDashboardVariant ? 'customer-dashboard-notification-list' : compact ? 'space-y-2' : 'space-y-3'}><NotificationActionError message={mutationError} variant={variant} />{visibleItems.map((notification) => {
     const path = getNotificationPath(notification, user);
     const open = async () => {
       if (await markRead(notification.id) && path) navigate(path);
     };
-    return <div key={String(notification.id)} className={`box-border w-full min-w-0 rounded-2xl border bg-slate-900/70 p-4 ${notification.isRead ? 'border-white/10' : 'border-blue-500/40'}`}>
+    return <div key={String(notification.id)} className={isDashboardVariant ? `customer-dashboard-notification-item ${notification.isRead ? 'is-read' : 'is-unread'}` : `box-border w-full min-w-0 rounded-2xl border bg-slate-900/70 p-4 ${notification.isRead ? 'border-white/10' : 'border-blue-500/40'}`}>
       <div className="flex items-start justify-between gap-3">
         <button type="button" onClick={() => void open()} className="min-w-0 flex-1 text-left">
           <p className="break-words font-semibold text-white">{notification.title}</p>
@@ -52,6 +53,6 @@ export function NotificationList({ compact = false, limit }: { compact?: boolean
   })}</div>;
 }
 
-function NotificationActionError({ message }: { message: string | null }) {
-  return message ? <p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{message}</p> : null;
+function NotificationActionError({ message, variant }: { message: string | null; variant: 'default' | 'dashboard' }) {
+  return message ? <p role="alert" className={variant === 'dashboard' ? 'customer-dashboard-notification-action-error' : 'rounded-xl border border-rose-400/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200'}>{message}</p> : null;
 }
