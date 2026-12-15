@@ -99,6 +99,7 @@ export interface AuctionListItem {
   status: string;
   backendStatus: string;
   currentBid: string;
+  winningAmount?: string | number | null;
   endsIn: string;
   seller: string;
   verified: boolean;

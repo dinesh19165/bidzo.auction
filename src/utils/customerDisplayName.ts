@@ -40,7 +40,7 @@ export function getWinningBidDisplayName(
   bids: BidNameRecord[],
   ...fallbackNames: CustomerNameSource[]
 ): string {
-  const winningBid = bids.find((bid) => (bid.bidId ?? bid.id) === winningBidId);
+  const winningBid = bids.find((bid) => String(bid.bidId ?? bid.id) === String(winningBidId));
   return getCustomerDisplayName(
     { displayName: winningBid?.bidderDisplayName },
     ...fallbackNames,

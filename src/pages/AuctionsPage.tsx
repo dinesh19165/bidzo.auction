@@ -49,7 +49,9 @@ export function AuctionsPage() {
 
             try {
               const winner = await getAuctionWinner(item.id);
-              return Number(winner.winnerId) === Number(user.id) ? item : null;
+              return Number(winner.winnerId) === Number(user.id)
+                ? { ...item, winningAmount: winner.finalPrice ?? null }
+                : null;
             } catch {
               return null;
             }
@@ -91,6 +93,7 @@ export function AuctionsPage() {
               image={item.image}
               status={item.status}
               currentBid={item.currentBid}
+              winningAmount={item.winningAmount}
               endsIn={item.endsIn}
               seller={item.seller}
               verified={item.verified}

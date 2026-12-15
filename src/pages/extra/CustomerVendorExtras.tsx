@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, BellRing, CreditCard, Heart, MapPin, MessageCircleMore, PackageCheck, ReceiptText, Search, Settings, ShieldCheck, Sparkles, Store, Wallet2, ChevronLeft, X, Check, Clock, Eye, MessageSquare, CheckCircle2, AlertCircle, LoaderCircle } from 'lucide-react';
+import { ArrowRight, BadgeCheck, BellRing, CalendarDays, CreditCard, Heart, MapPin, MessageCircleMore, PackageCheck, ReceiptText, Search, Settings, ShieldCheck, Sparkles, Store, Trophy, Wallet2, ChevronLeft, ChevronRight, X, Check, Clock, Eye, MessageSquare, CheckCircle2, AlertCircle, LoaderCircle } from 'lucide-react';
 import { SectionShell } from '../../components/SectionShell';
 import { Card } from '../../components/common/Card';
 import { Table } from '../../components/common/Table';
@@ -8,7 +8,7 @@ import { Badge, PrimaryButton, SecondaryButton } from '../../components/common/B
 import { EmptyState, ErrorState, SkeletonCard, SkeletonTable } from '../../components/loading/LoadingComponents';
 import VendorSidebar from '../../components/layout/VendorSidebar';
 import { getCustomerProfile, saveCustomerProfile } from '../../api/customerApi';
-import { getAuctionPaymentState, getOrderById, getOrders, isConfirmedOrderStatus, isPaidStatus } from '../../api/orderApi';
+import { getAuctionPaymentState, getAuctionPaymentStates, getOrderById, getOrders, isConfirmedOrderStatus, isPaidStatus, type AuctionPaymentState } from '../../api/orderApi';
 import { getAuctionById, getAuctionImages, getAuctionRegistrationStatus, getAuctionWinner, getEffectiveAuctionStatus, getProductImages, updateAuction } from '../../api/auctionApi';
 import { getAuctionBids, placeBid } from '../../api/bidApi';
 import { buildAddressPayload, getAddresses, createAddress, updateAddress, deleteAddress, type AddressResponse, type AddressRequest } from '../../api/addressApi';
@@ -33,6 +33,8 @@ import { createVendorWithdrawal, getVendorWithdrawalBalance, getVendorWithdrawal
 import { getProductReviews, getReviews, getReviewEligibility, createReview } from '../../api/reviewApi';
 import { getProductById } from '../../api/productApi';
 import { getWinningBidDisplayName } from '../../utils/customerDisplayName';
+import { firstAvailableImage, paginateItems, parseWinningAmount, summarizeWinningAuctions } from '../../utils/winningAuctions';
+import { formatCurrency as formatCurrencyValue } from '../../utils/formatters';
 import VideoUploadField from '../../components/forms/VideoUploadField';
 import { uploadToCloudinaryAsset } from '../../services/cloudinaryUpload';
 import { getTransactions, type TransactionResponse } from '../../api/walletApi';
@@ -1092,21 +1094,23 @@ export function CustomerBidsPage() {
   );
 }
 export function CustomerWonAuctionsPage() {
-  const [wonAuctions, setWonAuctions] = useState<
-    Array<{
-      auctionId: number;
-      title: string;
-      finalPrice: string;
-      awardedAt: string;
-      bidId: number;
-      paid: boolean;
-      orderConfirmed: boolean;
-      orderId: number | null;
-    }>
-  >([]);
-
+  const [wonAuctions, setWonAuctions] = useState<Array<{
+    auctionId: number;
+    title: string;
+    seller: string;
+    image: string;
+    winnerName: string;
+    finalPrice: string;
+    awardedAt: string;
+    bidId: number;
+    paymentStatus: 'completed' | 'pending' | 'unavailable';
+    orderConfirmed: boolean;
+    orderId: number | null;
+  }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 6;
 
   useEffect(() => {
     let cancelled = false;
@@ -1116,54 +1120,96 @@ export function CustomerWonAuctionsPage() {
         setLoading(true);
         setError(null);
 
-        // Get customer's real bids
         const bids = await getMyBids();
-
-        // Only accepted/winning bids
         const winningBids = bids.filter((bid) => {
           const status = String(bid.status || '').toUpperCase();
           return status === 'ACCEPTED' || status === 'WINNING';
         });
-
-        // Get real winner information for each auction
+        const auctionIds = Array.from(new Set(winningBids.map((bid) => bid.auctionId)));
         const results = await Promise.all(
-          winningBids.map(async (bid) => {
+          auctionIds.map(async (auctionId) => {
             try {
-              const winner = await getAuctionWinner(bid.auctionId);
+              const winner = await getAuctionWinner(auctionId);
+              const winningBid = winningBids.find((bid) => (
+                bid.auctionId === auctionId
+                && String(bid.bidId ?? bid.id) === String(winner.bidId)
+                && Number(bid.userId) === Number(winner.winnerId)
+              ));
+              if (!winningBid) return null;
 
-              // Make sure this bid is actually the winning bid
-              if (
-                winner.bidId !== bid.id ||
-                winner.winnerId !== bid.userId
-              ) {
-                return null;
+              const auction = await getAuctionById(auctionId);
+              const embeddedImages = Array.isArray(auction.images) ? auction.images : [];
+              const primaryEmbeddedImage = embeddedImages.find((image) => image.isPrimary && (image.url || image.imageUrl));
+              const firstEmbeddedImage = embeddedImages.find((image) => image.url || image.imageUrl);
+              let image = firstAvailableImage(
+                primaryEmbeddedImage?.url,
+                primaryEmbeddedImage?.imageUrl,
+                firstEmbeddedImage?.url,
+                firstEmbeddedImage?.imageUrl,
+                auction.imageUrl,
+                auction.image,
+              );
+              if (image === '/logo.png') {
+                const auctionImages = await getAuctionImages(auction.id).catch(() => []);
+                image = firstAvailableImage(auctionImages.find((item) => item.url)?.url);
+              }
+              if (image === '/logo.png' && auction.productId) {
+                const productImages = await getProductImages(auction.productId).catch(() => []);
+                image = firstAvailableImage(productImages.find((item) => item.url)?.url);
               }
 
-              const auction = await getAuctionById(bid.auctionId);
-
-              const paymentState = await getAuctionPaymentState(auction.id);
               return {
                 auctionId: auction.id,
                 title: auction.title,
+                seller: auction.vendorId ? `Vendor ${auction.vendorId}` : 'Verified seller',
+                image,
+                winnerName: getWinningBidDisplayName(
+                  winner.bidId,
+                  [winningBid],
+                  { displayName: winner.winnerDisplayName },
+                ),
                 finalPrice: winner.finalPrice,
                 awardedAt: winner.awardedAt,
                 bidId: winner.bidId,
-                paid: paymentState.paid,
-                orderConfirmed: paymentState.orderConfirmed,
-                orderId: paymentState.order?.id ?? null,
+                paymentAuction: { id: auction.id, productId: auction.productId },
               };
-            } catch {
+            } catch (auctionError) {
+              console.warn(`Could not load winning auction ${auctionId}`, auctionError);
               return null;
             }
           })
         );
 
+        const validResults = results.filter(
+          (item): item is NonNullable<typeof item> => item !== null
+        );
+        let paymentStates = new Map<number, AuctionPaymentState | null>();
+        if (validResults.length > 0) {
+          try {
+            paymentStates = await getAuctionPaymentStates(
+              validResults.map(({ paymentAuction }) => paymentAuction),
+            );
+          } catch (paymentError) {
+            console.warn('Could not load winning auction payment states', paymentError);
+          }
+        }
+
         if (!cancelled) {
           setWonAuctions(
-            results.filter(
-              (item): item is NonNullable<typeof item> => item !== null
-            )
+            validResults.map(({ paymentAuction, ...auction }) => {
+              const paymentState = paymentStates.get(paymentAuction.id);
+              const paymentStatus: 'completed' | 'pending' | 'unavailable' = paymentState
+                ? (paymentState.paid ? 'completed' : 'pending')
+                : 'unavailable';
+              return {
+                ...auction,
+                paymentStatus,
+                orderConfirmed: paymentState?.orderConfirmed ?? false,
+                orderId: paymentState?.orderId ?? null,
+              };
+            }).sort((first, second) => Date.parse(second.awardedAt) - Date.parse(first.awardedAt))
           );
+          setPage(1);
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -1185,16 +1231,6 @@ export function CustomerWonAuctionsPage() {
     };
   }, []);
 
-  const formatAmount = (amount: string | number) => {
-    const value = Number(amount);
-
-    if (Number.isNaN(value)) {
-      return '₹0';
-    }
-
-    return `₹${value.toLocaleString('en-IN')}`;
-  };
-
   const formatDate = (date?: string) => {
     if (!date) {
       return 'Date unavailable';
@@ -1215,13 +1251,20 @@ export function CustomerWonAuctionsPage() {
     });
   };
 
+  const summary = summarizeWinningAuctions(wonAuctions);
+  const pageCount = Math.max(1, Math.ceil(wonAuctions.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visibleAuctions = paginateItems(wonAuctions, currentPage, pageSize);
+
   if (loading) {
     return (
       <SectionShell
-        title="Won auctions"
-        subtitle="Concluded items you successfully secured"
+        title="My Winning Auctions"
+        subtitle="Auctions you have won and their payment details"
       >
-        <SkeletonTable />
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => <SkeletonCard key={index} />)}
+        </div>
       </SectionShell>
     );
   }
@@ -1229,8 +1272,8 @@ export function CustomerWonAuctionsPage() {
   if (error) {
     return (
       <SectionShell
-        title="Won auctions"
-        subtitle="Concluded items you successfully secured"
+        title="My Winning Auctions"
+        subtitle="Auctions you have won and their payment details"
       >
         <ErrorState
           title="Unable to load won auctions"
@@ -1242,90 +1285,119 @@ export function CustomerWonAuctionsPage() {
 
   return (
     <SectionShell
-      title="Won auctions"
-      subtitle="Concluded items you successfully secured"
+      title="My Winning Auctions"
+      subtitle="Auctions you have won and their payment details"
     >
       {wonAuctions.length === 0 ? (
         <EmptyState
-          title="No won auctions"
-          description="Auctions you successfully win will appear here."
+          title="No winning auctions yet"
+          description="Auctions you win will appear here with their final amount and payment status."
         />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {wonAuctions.map((auction) => (
-            <div
-              key={auction.auctionId}
-              className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6 text-slate-300 transition hover:border-emerald-400/30 hover:bg-slate-900/90"
-            >
-              <div className="mb-5 flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                    Auction
-                  </p>
-
-                  <p className="mt-1 text-lg font-semibold text-white">
-                    {auction.title}
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-400">
-                    Auction #{auction.auctionId}
-                  </p>
-                </div>
-
-                <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-medium text-emerald-300">
-                  Won
-                </span>
+        <>
+          <section aria-label="Winning auction summary" className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              { label: 'Auctions Won', value: String(wonAuctions.length), tone: 'text-blue-700' },
+              { label: 'Total Winning Value', value: summary.totalWinningValue === null ? 'Unavailable' : formatCurrencyValue(summary.totalWinningValue), tone: 'text-orange-600' },
+              { label: 'Payment Pending', value: String(summary.paymentPendingCount), tone: 'text-orange-600' },
+              { label: 'Payment Completed', value: String(summary.paymentCompletedCount), tone: 'text-emerald-700' },
+            ].map((stat) => (
+              <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <p className="text-xs font-medium text-slate-500 sm:text-sm">{stat.label}</p>
+                <p className={`mt-2 break-words text-lg font-bold sm:text-2xl ${stat.tone}`}>{stat.value}</p>
               </div>
+            ))}
+          </section>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3">
-                  <span className="text-sm text-slate-400">
-                    Final price
-                  </span>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {visibleAuctions.map((auction) => {
+              const amount = parseWinningAmount(auction.finalPrice);
+              const paymentLabel = auction.paymentStatus === 'completed'
+                ? 'Payment Completed'
+                : auction.paymentStatus === 'pending'
+                  ? 'Payment Pending'
+                  : 'Payment status unavailable';
 
-                  <span className="text-lg font-semibold text-white">
-                    {formatAmount(auction.finalPrice)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3">
-                  <span className="text-sm text-slate-400">Payment</span>
-                  <span className={auction.paid ? 'text-sm font-medium text-emerald-300' : 'text-sm font-medium text-amber-300'}>{auction.paid ? 'Payment Completed' : 'Payment Pending'}</span>
-                </div>
-                {auction.orderConfirmed || auction.paid ? <div className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3"><span className="text-sm text-slate-400">Order</span><span className="text-sm font-medium text-emerald-300">Order Confirmed</span></div> : null}
+              return (
+                <article key={auction.auctionId} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
+                  <div className="relative flex h-48 items-center justify-center bg-slate-50 sm:h-56">
+                    <img src={auction.image} alt={auction.title} loading="lazy" decoding="async" className="h-full w-full object-contain p-4" />
+                    <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-amber-800">
+                      <Trophy aria-hidden="true" className="h-4 w-4" /> You Won
+                    </span>
+                  </div>
 
-                <div className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3">
-                  <span className="text-sm text-slate-400">
-                    Winning bid
-                  </span>
+                  <div className="p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium uppercase tracking-wide text-blue-700">{auction.seller}</p>
+                        <h2 className="mt-1 break-words text-lg font-bold text-slate-900">{auction.title}</h2>
+                        <p className="mt-1 text-xs text-slate-500">Auction #{auction.auctionId}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Won</span>
+                    </div>
 
-                  <span className="text-sm font-medium text-emerald-300">
-                    Bid #{auction.bidId}
-                  </span>
-                </div>
+                    <p className="mt-4 text-sm text-slate-600">
+                      Winning bidder: <span className="font-semibold text-slate-900">{auction.winnerName}</span>
+                    </p>
+                    <div className="mt-4 rounded-2xl bg-gradient-to-r from-blue-700 to-blue-600 p-4 text-white">
+                      <p className="text-xs font-medium uppercase tracking-wide text-blue-100">Winning Amount</p>
+                      <p className="mt-1 text-2xl font-extrabold text-orange-300">
+                        {amount === null ? 'Amount unavailable' : formatCurrencyValue(amount)}
+                      </p>
+                    </div>
 
-                <div className="flex items-center justify-between rounded-xl bg-white/5 px-4 py-3">
-                  <span className="text-sm text-slate-400">
-                    Awarded at
-                  </span>
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                      <div className="rounded-xl bg-slate-50 p-3">
+                        <p className="text-xs text-slate-500">Winning Bid ID</p>
+                        <p className="mt-1 font-semibold text-slate-900">#{auction.bidId}</p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-3">
+                        <p className="inline-flex items-center gap-1 text-xs text-slate-500"><CalendarDays aria-hidden="true" className="h-3.5 w-3.5" /> Awarded</p>
+                        <p className="mt-1 text-xs font-semibold text-slate-900">{formatDate(auction.awardedAt)}</p>
+                      </div>
+                    </div>
 
-                  <span className="text-right text-sm text-slate-300">
-                    {formatDate(auction.awardedAt)}
-                  </span>
-                </div>
-              </div>
+                    <div className={`mt-4 flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold ${
+                      auction.paymentStatus === 'completed'
+                        ? 'bg-emerald-50 text-emerald-800'
+                        : auction.paymentStatus === 'pending'
+                          ? 'bg-orange-50 text-orange-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      <span>Payment</span>
+                      <span>{paymentLabel}</span>
+                    </div>
+                    {auction.orderConfirmed ? <p className="mt-2 text-xs font-medium text-emerald-700">Order confirmed</p> : null}
 
-              <div className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4">
-                <Link
-                  to={`/customer/auctions/${auction.auctionId}`}
-                  className="inline-flex rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
-                >
-                  View Auction
-                </Link>
-                {auction.paid && auction.orderId ? <Link to={`/customer/orders/${auction.orderId}`} className="inline-flex rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500">View Order</Link> : <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex rounded-full bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400">Pay Now</Link>}
-              </div>
-            </div>
-          ))}
-        </div>
+                    <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                      <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800">
+                        View Details <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                      </Link>
+                      {auction.paymentStatus === 'pending' ? (
+                        <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600">Pay Now</Link>
+                      ) : null}
+                      {auction.paymentStatus === 'completed' && auction.orderId ? (
+                        <Link to={`/customer/orders/${auction.orderId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50">View Order</Link>
+                      ) : null}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {pageCount > 1 ? (
+            <nav aria-label="Winning auctions pagination" className="mt-6 flex items-center justify-center gap-3">
+              <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={currentPage === 1} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <ChevronLeft aria-hidden="true" className="h-4 w-4" /> Previous
+              </button>
+              <span className="text-sm text-slate-600">Page {currentPage} of {pageCount}</span>
+              <button type="button" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={currentPage === pageCount} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+                Next <ChevronRight aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </nav>
+          ) : null}
+        </>
       )}
     </SectionShell>
   );

@@ -1,7 +1,7 @@
 import { fetchJson } from './apiClient';
 import type { ApiResponse, OrderRequestDto, OrderResponseDto } from '../types';
 import { getPaymentsForOrder } from './paymentApi';
-import { getAuctionById } from './auctionApi';
+import { getAuctionById, type AuctionResponse } from './auctionApi';
 
 export interface AuctionPaymentState {
   paid: boolean;
@@ -30,7 +30,33 @@ function orderBelongsToAuction(order: OrderResponseDto, auctionId: number, produ
 
 export async function getAuctionPaymentState(auctionId: number, knownOrderId?: number | null): Promise<AuctionPaymentState> {
   const [orders, auction] = await Promise.all([getOrders(), getAuctionById(auctionId)]);
-  const productId = auction.productId ?? null;
+  return resolveAuctionPaymentState(auctionId, auction.productId ?? null, orders, knownOrderId);
+}
+
+export async function getAuctionPaymentStates(
+  auctions: Array<Pick<AuctionResponse, 'id' | 'productId'>>,
+): Promise<Map<number, AuctionPaymentState | null>> {
+  const orders = await getOrders();
+  const states = await Promise.all(auctions.map(async (auction) => {
+    try {
+      return [
+        auction.id,
+        await resolveAuctionPaymentState(auction.id, auction.productId ?? null, orders),
+      ] as const;
+    } catch (error) {
+      console.warn(`Could not load payment state for auction ${auction.id}`, error);
+      return [auction.id, null] as const;
+    }
+  }));
+  return new Map(states);
+}
+
+async function resolveAuctionPaymentState(
+  auctionId: number,
+  productId: number | null,
+  orders: OrderResponseDto[],
+  knownOrderId?: number | null,
+): Promise<AuctionPaymentState> {
   const matchingOrder = (knownOrderId ? orders.find((order) => order.id === knownOrderId) : undefined) ?? orders.find((order) => orderBelongsToAuction(order, auctionId, productId)) ?? null;
   if (!matchingOrder) return { paid: false, orderConfirmed: false, hasOrder: false, canPay: true, orderId: null, order: null };
   const orderConfirmed = isConfirmedOrderStatus(matchingOrder.orderStatus);

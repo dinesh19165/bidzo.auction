@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Eye, Gavel, Heart, Share2, ShoppingCart, Sparkles, Star, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Eye, Gavel, Heart, Share2, ShoppingCart, Sparkles, Star, Trophy, Users } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, useCallback, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import ReactDOM from 'react-dom';
 import { showToast } from '../ui/toast';
@@ -10,6 +10,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { StockBadge } from '../common/StockBadge';
 import { OfferPrice } from '../common/OfferPrice';
+import { parseWinningAmount } from '../../utils/winningAuctions';
+import { formatCurrency as formatAuctionCurrency } from '../../utils/formatters';
 
 interface ProductCardProps {
   id: string | number;
@@ -415,6 +417,7 @@ interface AuctionCardProps {
   image: string;
   status: string;
   currentBid: string;
+  winningAmount?: string | number | null;
   endsIn: string;
   seller?: string;
   verified?: boolean;
@@ -424,8 +427,12 @@ interface AuctionCardProps {
   rating?: number;
 }
 
-export function AuctionCard({ id, title, image, status, currentBid, endsIn, seller='Bidzo Seller', verified=true, watchers=0, participants=0, condition='Excellent', rating }: AuctionCardProps) {
+export function AuctionCard({ id, title, image, status, currentBid, winningAmount, endsIn, seller='Bidzo Seller', verified=true, watchers=0, participants=0, condition='Excellent', rating }: AuctionCardProps) {
   const { translate, formatCurrency } = useLocaleContext();
+  const isWonAuction = winningAmount !== undefined;
+  const parsedWinningAmount = isWonAuction && winningAmount !== null
+    ? parseWinningAmount(winningAmount)
+    : null;
   return (
     <motion.article whileHover={{ y: -8, scale: 1.01, boxShadow: '0 32px 80px -24px rgba(59,130,246,0.35)' }} transition={{ duration: 0.24 }} className="group w-full max-w-full overflow-hidden rounded-[28px] border border-white/10 bg-slate-900/80 shadow-xl shadow-slate-950/30 transition duration-300 hover:border-blue-400/40">
       <div className="relative overflow-hidden">
@@ -433,9 +440,9 @@ export function AuctionCard({ id, title, image, status, currentBid, endsIn, sell
           <img src={image} alt={title} loading="lazy" decoding="async" className="h-full w-full object-contain object-center p-2" />
         </div>
         <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
-          <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${status === 'Live' ? 'bg-emerald-500/15 text-emerald-300' : status === 'Upcoming' ? 'bg-amber-500/15 text-amber-300' : 'bg-slate-700/80 text-slate-300'}`}>
-            {status === 'Live' ? <span className="mr-1 inline-flex h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> : null}
-            {status}
+          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${isWonAuction ? 'bg-amber-400/20 text-amber-200' : status === 'Live' ? 'bg-emerald-500/15 text-emerald-300' : status === 'Upcoming' ? 'bg-amber-500/15 text-amber-300' : 'bg-slate-700/80 text-slate-300'}`}>
+            {isWonAuction ? <Trophy aria-hidden="true" className="h-3 w-3" /> : status === 'Live' ? <span className="mr-1 inline-flex h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> : null}
+            {isWonAuction ? 'Won' : status}
           </span>
           <div className="inline-flex items-center gap-1 rounded-full bg-slate-950/90 px-3 py-1 text-xs text-slate-300">
             <Clock3 className="h-3.5 w-3.5" /> {endsIn}
@@ -463,7 +470,13 @@ export function AuctionCard({ id, title, image, status, currentBid, endsIn, sell
             <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1"><Star className="h-3 w-3" /> {rating}</span>
           ) : null}
         </div>
-        <p className="mt-4 text-sm text-slate-400">{translate('currentBid')} {formatCurrency(currentBid)}</p>
+        <p className={`mt-4 text-sm ${isWonAuction ? 'font-semibold text-amber-200' : 'text-slate-400'}`}>
+          {isWonAuction
+            ? parsedWinningAmount === null
+              ? 'Winning Amount unavailable'
+              : `Winning Amount ${formatAuctionCurrency(parsedWinningAmount)}`
+            : `${translate('currentBid')} ${formatCurrency(currentBid)}`}
+        </p>
         <div className="mt-5">
           <Link to={`/auctions/${id}`} className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-all duration-250 hover:-translate-y-0.5 hover:bg-blue-500">
             {translate('viewDetails')}
