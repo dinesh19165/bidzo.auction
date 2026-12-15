@@ -3245,6 +3245,26 @@ html.theme-light .featured-products-section article.group:hover {
   color: #101d3c;
 }
 
+.customer-dashboard-overview-section {
+  order: 1;
+}
+
+.customer-dashboard-updates-section {
+  display: grid;
+  min-width: 0;
+  order: 2;
+  gap: 0.9rem;
+}
+
+.customer-dashboard-activity-section {
+  order: 3;
+}
+
+.customer-dashboard-overview-intro {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
 .customer-dashboard-intro {
   display: flex;
   min-width: 0;

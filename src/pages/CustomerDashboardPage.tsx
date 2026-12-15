@@ -154,17 +154,19 @@ export function CustomerDashboardPage() {
   ];
 
   return (
-    <SectionShell title="Customer dashboard" subtitle="Notifications & Updates" headingClassName="customer-dashboard-shell-heading">
+    <SectionShell title="Customer overview" subtitle={`Welcome back, ${displayName}`} headingClassName="customer-dashboard-shell-heading">
       <div className="customer-dashboard-page">
-        <section className="customer-dashboard-intro">
-          <div>
-            <p>Stay updated with your auctions, messages and invoices.</p>
-            <span>Your BIDZO activity, all in one place.</span>
+        <section className="customer-dashboard-updates-section">
+          <DashboardSectionTitle eyebrow="CUSTOMER DASHBOARD" title="Notifications & Updates" description="Stay updated with your auctions, messages and invoices." />
+          <div className="customer-dashboard-intro">
+            <div>
+              <p>Your BIDZO activity, all in one place.</p>
+              <span>Updates for auctions, messages and invoices.</span>
+            </div>
+            <div className="customer-dashboard-intro-icon" aria-hidden="true"><BellRing /></div>
           </div>
-          <div className="customer-dashboard-intro-icon" aria-hidden="true"><BellRing /></div>
-        </section>
 
-        <section className="customer-dashboard-notifications" aria-label="Notifications and updates">
+          <div className="customer-dashboard-notifications" aria-label="Notifications and updates">
           <article className="customer-dashboard-card customer-dashboard-notification-card">
             <header className="customer-dashboard-card-heading">
               <span className="customer-dashboard-icon blue"><BellRing aria-hidden="true" /></span>
@@ -227,9 +229,10 @@ export function CustomerDashboardPage() {
               <DashboardEmptyState icon={ReceiptText} title="No pending invoices" description="Your invoice details will appear here." />
             )}
           </article>
+          </div>
         </section>
 
-        <section className="customer-dashboard-section">
+        <section className="customer-dashboard-section customer-dashboard-activity-section">
           <DashboardSectionTitle eyebrow="YOUR BIDZO ACTIVITY" title="Customer activity & quick access" />
           <div className="customer-dashboard-activity-layout">
             <div className="customer-dashboard-activity-column">
@@ -341,8 +344,8 @@ export function CustomerDashboardPage() {
           </div>
         </section>
 
-        <section className="customer-dashboard-section">
-          <DashboardSectionTitle eyebrow="CUSTOMER OVERVIEW" title={`Welcome back, ${displayName}`} description="A snapshot of your bids, rewards and account activity." />
+        <section className="customer-dashboard-section customer-dashboard-overview-section">
+          <p className="customer-dashboard-overview-intro">A snapshot of your bids, rewards and account activity.</p>
           <div className="customer-dashboard-stat-grid">
             {stats.map((stat) => {
               const Icon = stat.icon;
