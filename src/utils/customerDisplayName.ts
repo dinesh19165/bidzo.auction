@@ -4,6 +4,12 @@ export interface CustomerNameSource {
   lastName?: string | null;
 }
 
+export interface BidNameRecord {
+  id?: number;
+  bidId?: number;
+  bidderDisplayName?: string | null;
+}
+
 function isSafeCustomerName(value: string): boolean {
   const digits = value.replace(/\D/g, '');
   const phoneLikeValue = /^[+\d\s().*-]+$/.test(value) && digits.length >= 4;
@@ -27,6 +33,18 @@ export function getCustomerDisplayName(...sources: CustomerNameSource[]): string
   }
 
   return 'Customer';
+}
+
+export function getWinningBidDisplayName(
+  winningBidId: number,
+  bids: BidNameRecord[],
+  ...fallbackNames: CustomerNameSource[]
+): string {
+  const winningBid = bids.find((bid) => (bid.bidId ?? bid.id) === winningBidId);
+  return getCustomerDisplayName(
+    { displayName: winningBid?.bidderDisplayName },
+    ...fallbackNames,
+  );
 }
 
 export function isVerifiedAuctionWinner(

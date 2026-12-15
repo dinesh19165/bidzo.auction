@@ -3,6 +3,7 @@ import type { ApiResponse } from '../types';
 
 export interface BidResponse {
   id: number;
+  bidId?: number;
   amount: string;
   placedAt: string;
   status: string;

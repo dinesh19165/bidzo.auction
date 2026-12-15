@@ -20,7 +20,7 @@ import { getProductById } from '../api/productApi';
 import DeliveryAddressSelector from '../components/checkout/DeliveryAddressSelector';
 import { getAddresses, type AddressResponse } from '../api/addressApi';
 import { CustomerLiveAuctionPlayer } from '../components/live/CustomerLiveAuctionPlayer';
-import { getCustomerDisplayName, isVerifiedAuctionWinner } from '../utils/customerDisplayName';
+import { getCustomerDisplayName, getWinningBidDisplayName, isVerifiedAuctionWinner } from '../utils/customerDisplayName';
 
 function formatDateTime(value?: string) {
   if (!value) return 'N/A';
@@ -391,11 +391,11 @@ export function AuctionDetailPage() {
     user,
     winner,
   );
-  const winnerBid = winner ? bids.find((bid) => bid.id === winner.bidId) : undefined;
   const winnerDisplayName = winner
-    ? getCustomerDisplayName(
+    ? getWinningBidDisplayName(
+      winner.bidId,
+      bids,
       { displayName: winner.winnerDisplayName },
-      { displayName: winnerBid?.bidderDisplayName },
     )
     : 'Customer';
   const auctionWishlistParams = auction ? { itemType: 'AUCTION' as const, auctionId: auction.id } : null;
