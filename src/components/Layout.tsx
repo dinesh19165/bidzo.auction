@@ -678,11 +678,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const auctionsNavActive = location.pathname.startsWith('/auctions') || location.pathname.startsWith('/auction/');
 
   if (location.pathname.startsWith('/delivery-share/')) {
-    return <main className="min-h-screen bg-slate-950">{children}</main>;
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-950">
+        <main className="flex-1">{children}</main>
+        <Footer />
+      </div>
+    );
   }
 
   return (
-    <div className="app-shell min-h-screen overflow-x-clip transition-colors duration-300" onClickCapture={(event) => {
+    <div className="app-shell flex min-h-screen flex-col overflow-x-clip transition-colors duration-300" onClickCapture={(event) => {
       if (!isHomePage || !(event.target instanceof Element)) return;
       if (event.target.closest('[data-main-category-toggle]')) return;
       if (event.target.closest('a, header button, [aria-label="Mobile navigation"] button')) resetCategoryNavigationState();
@@ -858,7 +863,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ) : null}
       </AnimatePresence>
 
-      <main className="overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
+      <main className="flex-1 overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
 
       <Footer />
       {showMarketplaceControls ? (
