@@ -2,7 +2,7 @@ import { SectionShell } from '../components/SectionShell';
 
 export interface PolicySection {
   title: string;
-  body: string;
+  body: string | string[];
 }
 
 export function PolicyPage({ title, subtitle, intro, sections, body }: { title: string; subtitle: string; intro?: string; sections?: PolicySection[]; body?: string }) {
@@ -14,7 +14,13 @@ export function PolicyPage({ title, subtitle, intro, sections, body }: { title: 
           {sections.map((section, index) => (
             <section key={section.title} className="py-7 first:pt-6 last:pb-2 sm:py-8">
               <h2 className="text-lg font-semibold leading-7 text-white sm:text-xl">{index + 1}. {section.title}</h2>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-300 sm:text-base sm:leading-8">{section.body}</p>
+              {Array.isArray(section.body) ? (
+                <ul className="mt-3 max-w-3xl list-disc space-y-3 pl-5 text-sm leading-7 text-slate-300 sm:text-base sm:leading-8">
+                  {section.body.map((item) => <li key={item}>{item}</li>)}
+                </ul>
+              ) : (
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-300 sm:text-base sm:leading-8">{section.body}</p>
+              )}
             </section>
           ))}
         </div>

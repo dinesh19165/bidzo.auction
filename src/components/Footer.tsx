@@ -38,7 +38,10 @@ export function Footer() {
       <div className="footer-grid mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-5 lg:px-8">
         <div>
           <Logo className="h-8 w-auto max-w-[160px] object-contain object-left" />
-          <p className="mt-3 text-sm text-[var(--text-muted)]">A premium marketplace for real products, live auctions, verified sellers, and fast delivery across India.</p>
+          <p className="mt-3 text-sm leading-6 text-[var(--text-muted)]">
+            Bidzo is a secure and transparent digital marketplace where buyers can discover unique products and sellers can participate in live or scheduled auctions.
+          </p>
+          <p className="mt-2 text-sm font-medium text-[var(--text-secondary)]">Verified sellers · Fair bidding · 24/7 customer support</p>
           {(supportEmail || address) && <p className="mt-3 text-sm text-[var(--text-muted)]">{supportEmail}{supportEmail && address ? ' · ' : ''}{address}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-3 text-[var(--text-muted)]">
             <span>© 2026 {platformName}</span>
@@ -52,15 +55,15 @@ export function Footer() {
             <li><Link to="/help" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Help Center</Link></li>
             <li><Link to="/faq" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">FAQ</Link></li>
             <li><Link to="/contact" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Contact us</Link></li>
-            <li><Link to="/refund" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Refund policy</Link></li>
+            <li><Link to="/refund" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Refund Policy</Link></li>
           </ul>
         </div>
         <div>
           <p className="text-sm font-semibold text-[var(--text-primary)]">Company</p>
           <ul className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
             <li><Link to="/about" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">About us</Link></li>
-            <li><Link to="/privacy" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Privacy</Link></li>
-            <li><Link to="/terms" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Terms & Condations</Link></li>
+            <li><Link to="/privacy" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Privacy Policy</Link></li>
+            <li><Link to="/terms" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Terms &amp; Conditions</Link></li>
           </ul>
         </div>
         <div>
