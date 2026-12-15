@@ -4,6 +4,7 @@ import {
   getVendorAuctionBidActivity,
   type VendorAuctionBidActivity,
 } from '../../api/bidApi';
+import { getCustomerDisplayName } from '../../utils/customerDisplayName';
 
 const REFRESH_INTERVAL_MS = 5000;
 
@@ -185,7 +186,7 @@ export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-white">
-                      {bid.bidderDisplayName?.trim() || 'Verified Bidder'}
+                      {getCustomerDisplayName({ displayName: bid.bidderDisplayName })}
                     </p>
                   </div>
                   <p className={`shrink-0 text-sm font-semibold ${bid.highestBidder ? 'text-amber-200' : 'text-white'}`}>

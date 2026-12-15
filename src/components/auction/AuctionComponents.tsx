@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Sparkles, Trophy } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export function CountdownTimer({ value }: { value: string }) {
@@ -41,4 +42,42 @@ export function AutoBidCard({ title }: { title: string }) {
 
 export function WinnerBanner({ label }: { label: string }) {
   return <div className="rounded-[24px] border border-emerald-500/20 bg-emerald-500/10 p-5 text-emerald-300">{label}</div>;
+}
+
+export function WinnerCelebration({
+  winnerName,
+  productName,
+  finalPrice,
+}: {
+  winnerName: string;
+  productName: string;
+  finalPrice: string;
+}) {
+  return (
+    <div role="status" aria-live="polite" className="winner-celebration mb-4 rounded-[24px] border border-amber-300/50 px-4 py-6 text-center text-white shadow-lg sm:px-6">
+      <div aria-hidden="true" className="winner-celebration__sparkles" />
+      <div aria-hidden="true" className="winner-celebration__confetti">
+        {Array.from({ length: 16 }, (_, index) => (
+          <span
+            key={index}
+            className={`winner-confetti ${index % 2 === 0 ? 'winner-confetti--left' : 'winner-confetti--right'}`}
+            style={{
+              top: `${8 + ((index * 19) % 76)}%`,
+              animationDelay: `${(index % 8) * 90}ms`,
+            }}
+          />
+        ))}
+      </div>
+      <div className="relative z-10">
+        <Trophy aria-hidden="true" className="winner-celebration__trophy mx-auto h-12 w-12 text-amber-300 sm:h-14 sm:w-14" />
+        <p className="mt-3 text-xs font-bold tracking-[0.22em] text-amber-200 sm:text-sm">CONGRATULATIONS!</p>
+        <p className="mt-1 text-lg font-extrabold tracking-wide text-white sm:text-2xl">YOU WON THIS AUCTION!</p>
+        <p className="mt-3 inline-flex max-w-full items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-amber-100 sm:text-base">
+          <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-300" />
+          <span className="break-words">{winnerName}</span>
+        </p>
+        <p className="mt-3 text-sm text-blue-100">{productName} · {finalPrice}</p>
+      </div>
+    </div>
+  );
 }

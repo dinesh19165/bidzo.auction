@@ -32,6 +32,7 @@ import { updateVendorProfile, getVendorProfile, getVendorBankRecord, saveVendorB
 import { createVendorWithdrawal, getVendorWithdrawalBalance, getVendorWithdrawals, type WithdrawalBalance, type WithdrawalRecord } from '../../api/withdrawalApi';
 import { getProductReviews, getReviews, getReviewEligibility, createReview } from '../../api/reviewApi';
 import { getProductById } from '../../api/productApi';
+import { getCustomerDisplayName } from '../../utils/customerDisplayName';
 import VideoUploadField from '../../components/forms/VideoUploadField';
 import { uploadToCloudinaryAsset } from '../../services/cloudinaryUpload';
 import { getTransactions, type TransactionResponse } from '../../api/walletApi';
@@ -2719,7 +2720,10 @@ export function CustomerAuctionDetailPage() {
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6">
                 <p className="text-sm font-semibold text-emerald-300">Winner</p>
                 <div className="mt-3 space-y-2 text-sm text-emerald-100">
-                  <p><span className="text-emerald-200">Winner ID:</span> {winner.winnerId}</p>
+                  <p><span className="text-emerald-200">Winning Bidder:</span> {getCustomerDisplayName(
+                    { displayName: winner.winnerDisplayName },
+                    { displayName: bids.find((bid) => bid.id === winner.bidId)?.bidderDisplayName },
+                  )}</p>
                   <p><span className="text-emerald-200">Final Price:</span> {formatCurrency(winner.finalPrice)}</p>
                   <p><span className="text-emerald-200">Bid ID:</span> {winner.bidId}</p>
                   <p><span className="text-emerald-200">Awarded:</span> {new Date(winner.awardedAt).toLocaleString()}</p>

@@ -69,6 +69,7 @@ export interface AuctionWinnerResponse {
   finalPrice: string;
   auctionId: number;
   winnerId: number;
+  winnerDisplayName?: string | null;
   bidId: number;
   createdAt?: string;
   createdBy?: string;

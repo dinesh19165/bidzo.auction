@@ -14,12 +14,13 @@ import type { AuctionRegistrationStatusResponse, RazorpayOrderResponse, PaymentR
 import { EmptyState, ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
 import { ProductSpecification } from '../components/marketplace/MarketplaceComponents';
 import { formatCurrency } from '../utils/formatters';
-import { BidHistory, WinnerBanner } from '../components/auction/AuctionComponents';
+import { BidHistory, WinnerBanner, WinnerCelebration } from '../components/auction/AuctionComponents';
 import { showToast } from '../components/ui/toast';
 import { getProductById } from '../api/productApi';
 import DeliveryAddressSelector from '../components/checkout/DeliveryAddressSelector';
 import { getAddresses, type AddressResponse } from '../api/addressApi';
 import { CustomerLiveAuctionPlayer } from '../components/live/CustomerLiveAuctionPlayer';
+import { getCustomerDisplayName, isVerifiedAuctionWinner } from '../utils/customerDisplayName';
 
 function formatDateTime(value?: string) {
   if (!value) return 'N/A';
@@ -112,6 +113,8 @@ export function AuctionDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [bidError, setBidError] = useState<string | null>(null);
   const auctionRequestVersion = useRef(0);
+  const celebrationClaimedKey = useRef<string | null>(null);
+  const [showWinnerCelebration, setShowWinnerCelebration] = useState(false);
 
   const loadAuction = async (loadWinner = false) => {
     const requestVersion = ++auctionRequestVersion.current;
@@ -175,9 +178,10 @@ export function AuctionDetailPage() {
 
   useEffect(() => {
     let active = true;
+    let polling = true;
 
     const pollAuctionState = async () => {
-      if (!active) return;
+      if (!active || !polling) return;
       const requestVersion = ++auctionRequestVersion.current;
       try {
         const [auctionDetails, auctionBids] = await Promise.all([
@@ -191,8 +195,20 @@ export function AuctionDetailPage() {
         setBids(auctionBids.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime()));
 
         const status = getEffectiveAuctionStatus(auctionDetails.status, auctionDetails.startAt, auctionDetails.endAt);
-        if (status === 'ENDED' || status === 'CANCELLED') {
-          active = false;
+        if (status === 'ENDED') {
+          polling = false;
+          try {
+            const winnerResponse = await getAuctionWinner(auctionId);
+            if (active && requestVersion === auctionRequestVersion.current) {
+              setWinner(winnerResponse);
+            }
+          } catch (winnerError: any) {
+            if (!String(winnerError?.message).toLowerCase().includes('not found')) {
+              console.warn('Winner load failed', winnerError);
+            }
+          }
+        } else if (status === 'CANCELLED') {
+          polling = false;
         }
       } catch (pollError) {
         if (active) {
@@ -368,9 +384,48 @@ export function AuctionDetailPage() {
   };
 
   const isWinner = Boolean(winner && user && String(winner.winnerId) === String(user.id));
+  const isVerifiedCustomerWinner = isVerifiedAuctionWinner(
+    effectiveAuctionStatus,
+    authReady,
+    auctionId,
+    user,
+    winner,
+  );
+  const winnerBid = winner ? bids.find((bid) => bid.id === winner.bidId) : undefined;
+  const winnerDisplayName = winner
+    ? getCustomerDisplayName(
+      { displayName: winner.winnerDisplayName },
+      { displayName: winnerBid?.bidderDisplayName },
+    )
+    : 'Customer';
   const auctionWishlistParams = auction ? { itemType: 'AUCTION' as const, auctionId: auction.id } : null;
   const currentAuctionWishlistItem = auctionWishlistParams ? getItem(auctionWishlistParams) : undefined;
   const favoritePending = auctionWishlistParams ? isPending(auctionWishlistParams) : false;
+
+  useEffect(() => {
+    if (!isVerifiedCustomerWinner || !user) {
+      setShowWinnerCelebration(false);
+      return;
+    }
+
+    const storageKey = `bidzo_winner_celebration_${auctionId}_${user.id}`;
+    if (celebrationClaimedKey.current === storageKey) return;
+
+    try {
+      if (window.sessionStorage.getItem(storageKey)) {
+        setShowWinnerCelebration(false);
+        return;
+      }
+      window.sessionStorage.setItem(storageKey, 'shown');
+    } catch {
+      return;
+    }
+
+    celebrationClaimedKey.current = storageKey;
+    setShowWinnerCelebration(true);
+    const timeout = window.setTimeout(() => setShowWinnerCelebration(false), 6500);
+    return () => window.clearTimeout(timeout);
+  }, [auctionId, isVerifiedCustomerWinner, user?.id]);
 
   const toggleAuctionFavorite = async () => {
     if (!auction || !auctionWishlistParams || favoritePending) return;
@@ -824,7 +879,14 @@ export function AuctionDetailPage() {
 
           {isEnded ? (
             <section aria-label="Auction winner" className="mt-5 border-t border-[var(--border-color)] pt-4">
-              <WinnerBanner label={winner ? `Winner ID ${winner.winnerId}` : 'Winner information not available yet'} />
+              {showWinnerCelebration && isVerifiedCustomerWinner ? (
+                <WinnerCelebration
+                  winnerName={winnerDisplayName}
+                  productName={auction.title}
+                  finalPrice={formatCurrency(getAmountValue(winner?.finalPrice))}
+                />
+              ) : null}
+              <WinnerBanner label={winner ? `Winning Bidder: ${winnerDisplayName}` : 'Winner information not available yet'} />
               {winner ? (
                 <div className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">
                   <div className="flex items-center justify-between gap-3"><span className="text-[var(--text-muted)]">Final price</span><span className="font-semibold text-[var(--text-primary)]">{formatCurrency(getAmountValue(winner.finalPrice))}</span></div>
@@ -931,7 +993,7 @@ export function AuctionDetailPage() {
               ) : (
                 <BidHistory bids={bids.map((bid) => ({
                   id: bid.id,
-                  bidder: bid.bidderDisplayName?.trim() || 'Verified Bidder',
+                  bidder: getCustomerDisplayName({ displayName: bid.bidderDisplayName }),
                   amount: formatCurrency(getAmountValue(bid.amount)),
                   placedAt: bid.placedAt,
                   timeLabel: formatBidDateTime(bid.placedAt),
