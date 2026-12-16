@@ -1,9 +1,8 @@
 import { SectionShell } from '../components/SectionShell';
-import { Sidebar } from '../components/layout/LayoutComponents';
 import FilterSidebar from '../components/filters/FilterSidebar';
 import { ProductCard } from '../components/cards/MarketplaceCards';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, LayoutGrid, List, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, List, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useLocaleContext } from '../context/LocaleContext';
 import { useThemeContext } from '../context/ThemeContext';
 import { getCategories, type CategoryRecord } from '../api/categoryApi';
@@ -105,6 +104,7 @@ export function MarketplacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestGeneration = useRef(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const customerLocation = useCustomerLocation();
   const [locationFilterEnabled, setLocationFilterEnabled] = useState(false);
 
@@ -116,6 +116,20 @@ export function MarketplacePage() {
     window.addEventListener(CUSTOMER_LOCATION_CHANGED_EVENT, handleLocationChange);
     return () => window.removeEventListener(CUSTOMER_LOCATION_CHANGED_EVENT, handleLocationChange);
   }, []);
+
+  useEffect(() => {
+    if (!filtersOpen) return undefined;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFiltersOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [filtersOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(routeLocation.search);
@@ -222,6 +236,11 @@ export function MarketplacePage() {
     setAppliedFilters({ query, category: selectedCategory?.name || '', minPrice, maxPrice, seller, rating, verifiedSellersOnly: verifiedOnly, auctionsOnly: auctionOnly, buyNowOnly, sort });
   };
 
+  const applyFiltersAndClose = () => {
+    applyFilters();
+    setFiltersOpen(false);
+  };
+
   const handleCategoryChange = (value: string) => {
     setCategory(value);
     setPage(0);
@@ -287,62 +306,36 @@ export function MarketplacePage() {
 
   return (
     <SectionShell title="Marketplace" subtitle="Browse categories and curated listings">
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[300px_1fr] lg:items-start">
-        <Sidebar theme="dark">
-          <FilterSidebar
-            query={query}
-            setQuery={setQuery}
-            category={category}
-            setCategory={handleCategoryChange}
-            minPrice={minPrice}
-            setMinPrice={setMinPrice}
-            maxPrice={maxPrice}
-            setMaxPrice={setMaxPrice}
-            seller={seller}
-            setSeller={setSeller}
-            rating={rating}
-            setRating={setRating}
-            verifiedOnly={verifiedOnly}
-            setVerifiedOnly={setVerifiedOnly}
-            auctionOnly={auctionOnly}
-            setAuctionOnly={setAuctionOnly}
-            buyNowOnly={buyNowOnly}
-            setBuyNowOnly={setBuyNowOnly}
-            condition={condition}
-            setCondition={setCondition}
-            location={location}
-            setLocation={setLocation}
-            sort={sort}
-            setSort={setSort}
-            categories={categories}
-            categoriesLoading={categoriesLoading}
-            categoriesError={categoriesError}
-            applyFilters={applyFilters}
-            resetFilters={resetFilters}
-          />
-        </Sidebar>
-
-        <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
           {selectedCategory && childCategories.length > 0 ? (
-            <section aria-labelledby="marketplace-subcategories-heading" className="rounded-2xl border border-slate-200 bg-white p-4 text-[#14213D] shadow-sm sm:p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <section aria-labelledby="marketplace-subcategories-heading" className="rounded-2xl border border-white/10 bg-slate-900/50 px-3 py-3 text-white sm:px-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 id="marketplace-subcategories-heading" className="text-base font-semibold sm:text-lg">{selectedCategory.name}</h2>
-                  <p className="mt-1 text-xs text-slate-500 sm:text-sm">Browse all products in this category or choose a subcategory.</p>
+                  <h2 id="marketplace-subcategories-heading" className="text-sm font-semibold sm:text-base">{selectedCategory.name}</h2>
+                  <p className="mt-0.5 text-xs text-slate-400">Browse all products or choose a subcategory.</p>
                 </div>
-                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">All {selectedCategory.name}</span>
               </div>
-              <nav aria-label={`${selectedCategory.name} subcategories`} className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <nav aria-label={`${selectedCategory.name} subcategories`} className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                <Link
+                  to={`/marketplace?categoryId=${encodeURIComponent(String(selectedCategory.id))}`}
+                  aria-current="page"
+                  className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-orange-400/40 bg-orange-500 px-2 py-2 text-xs font-semibold text-white transition hover:bg-orange-600 sm:min-h-16 sm:px-3"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
+                    <CategoryIcon iconUrl={selectedCategory.iconUrl} className="h-full w-full object-contain" imageClassName="p-1" />
+                  </span>
+                  <span className="line-clamp-2 min-w-0 break-words leading-4">All {selectedCategory.name}</span>
+                </Link>
                 {childCategories.map((child) => (
                   <Link
                     key={child.id}
                     to={`/marketplace?categoryId=${encodeURIComponent(String(child.id))}`}
-                    className="flex min-h-20 min-w-0 items-center gap-2 rounded-xl border border-slate-100 bg-white p-2 text-sm text-[#14213D] transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF] sm:min-h-24 sm:flex-col sm:justify-center sm:gap-1.5 sm:p-3 sm:text-center"
+                    className="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-xs text-slate-200 transition hover:border-blue-300/40 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF] sm:min-h-16 sm:px-3"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white sm:h-12 sm:w-12">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white">
                       <CategoryIcon iconUrl={child.iconUrl} className="h-full w-full object-contain" imageClassName="p-1" />
                     </span>
-                    <span className="line-clamp-2 min-w-0 break-words text-xs font-medium leading-4 sm:w-full">{child.name}</span>
+                    <span className="line-clamp-2 min-w-0 break-words font-medium leading-4">{child.name}</span>
                   </Link>
                 ))}
               </nav>
@@ -362,6 +355,16 @@ export function MarketplacePage() {
                   <List className="h-4 w-4" />
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={filtersOpen}
+                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 text-sm font-medium text-slate-200 transition hover:border-blue-300/40 hover:bg-blue-500/10 hover:text-white"
+              >
+                <SlidersHorizontal className="h-4 w-4 text-blue-300" />
+                Filter
+              </button>
             </div>
             <div className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300">
               <Sparkles className="mr-2 h-4 w-4 text-amber-300" />
@@ -449,8 +452,58 @@ export function MarketplacePage() {
               </button>
             </div>
           </div>
-        </div>
       </div>
+      {filtersOpen ? (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/65 lg:items-stretch lg:justify-end lg:p-4" onClick={() => setFiltersOpen(false)}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="marketplace-filter-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-slate-950 shadow-2xl lg:h-full lg:max-h-none lg:max-w-[440px] lg:rounded-3xl"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5">
+              <h2 id="marketplace-filter-dialog-title" className="text-base font-semibold text-white">Filters</h2>
+              <button type="button" onClick={() => setFiltersOpen(false)} aria-label="Close filters" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              <FilterSidebar
+                query={query}
+                setQuery={setQuery}
+                category={category}
+                setCategory={handleCategoryChange}
+                minPrice={minPrice}
+                setMinPrice={setMinPrice}
+                maxPrice={maxPrice}
+                setMaxPrice={setMaxPrice}
+                seller={seller}
+                setSeller={setSeller}
+                rating={rating}
+                setRating={setRating}
+                verifiedOnly={verifiedOnly}
+                setVerifiedOnly={setVerifiedOnly}
+                auctionOnly={auctionOnly}
+                setAuctionOnly={setAuctionOnly}
+                buyNowOnly={buyNowOnly}
+                setBuyNowOnly={setBuyNowOnly}
+                condition={condition}
+                setCondition={setCondition}
+                location={location}
+                setLocation={setLocation}
+                sort={sort}
+                setSort={setSort}
+                categories={categories}
+                categoriesLoading={categoriesLoading}
+                categoriesError={categoriesError}
+                applyFilters={applyFiltersAndClose}
+                resetFilters={resetFilters}
+              />
+            </div>
+          </section>
+        </div>
+      ) : null}
     </SectionShell>
   );
 }
