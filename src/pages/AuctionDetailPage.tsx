@@ -885,35 +885,24 @@ export function AuctionDetailPage() {
 
   return (
     <main className="mx-auto w-full max-w-[1440px] min-w-0 px-4 py-5 sm:px-6 lg:px-8">
-      <h1 className="mb-5 break-words text-2xl font-semibold leading-snug text-[var(--text-primary)] sm:mb-7 sm:text-3xl [overflow-wrap:anywhere]">{auction.title}</h1>
-      <div className="grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10">
-        <section aria-label="Auction images" className="grid min-w-0 content-start gap-3 lg:grid-cols-[4.5rem_minmax(0,1fr)]">
-          <div className="order-2 flex max-w-full gap-2 overflow-x-auto lg:order-1 lg:flex-col lg:overflow-x-hidden">
-            {gallery.map((image, index) => (
-              <button key={image.id} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show auction image ${index + 1}`} aria-pressed={selectedImage === index} className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-20 lg:h-[4.5rem] lg:w-[4.5rem] ${selectedImage === index ? 'border-blue-500' : 'border-[var(--border-color)]'}`}>
-                <img src={image.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
-          <div className="relative order-1 min-w-0 overflow-hidden rounded-xl bg-[var(--surface-muted)] lg:order-2">
-            <img src={mainImage} alt={gallery[selectedImage]?.altText || auction.title} loading="lazy" decoding="async" className="aspect-[4/3] max-h-[38rem] w-full object-contain" />
-            <div className="absolute right-3 top-3 flex gap-2 sm:right-4 sm:top-4">
-              <button type="button" onClick={() => void toggleAuctionFavorite()} disabled={favoritePending} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-secondary)] transition hover:text-rose-500 disabled:cursor-wait disabled:opacity-60" aria-label="Toggle auction favorite" aria-busy={favoritePending}>
-                <Heart className={`h-5 w-5 transition ${currentAuctionWishlistItem ? 'fill-current text-rose-500' : ''}`} />
-              </button>
-              <button type="button" onClick={() => void handleShareAuction()} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-secondary)] transition hover:text-blue-600" aria-label="Share auction">
-                <Share2 className="h-5 w-5" />
-              </button>
-            </div>
-            {gallery.length > 1 ? <span className="absolute bottom-3 right-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-medium text-white">{selectedImage + 1} / {gallery.length}</span> : null}
-          </div>
-          {auction.videoUrl ? <video src={auction.videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-slate-950 object-contain lg:col-span-2" /> : null}
-          <div className="lg:col-span-2">
-            <CustomerLiveAuctionPlayer key={auctionId} auctionId={auctionId} />
-          </div>
+      <h1 className="mb-3 break-words text-2xl font-semibold leading-snug text-[var(--text-primary)] sm:mb-7 sm:text-3xl [overflow-wrap:anywhere]">{auction.title}</h1>
+      <div className="mb-4 flex flex-wrap items-center gap-2 md:hidden">
+        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700">
+          <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+          {statusLabel} auction
+        </span>
+        <span className="inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-blue-600" />
+          Verified seller
+        </span>
+      </div>
+      <div className="auction-detail-layout grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-6 lg:gap-10">
+        <section aria-label="Live auction video" className="auction-detail-live min-w-0">
+          {auction.videoUrl ? <video src={auction.videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-slate-950 object-contain" /> : null}
+          <CustomerLiveAuctionPlayer key={auctionId} auctionId={auctionId} />
         </section>
 
-        <section aria-label="Auction information" className="min-w-0 self-start">
+        <section aria-label="Auction information" className="auction-detail-bidding min-w-0 self-start">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${
               verifiedWinningPayment
@@ -1080,6 +1069,30 @@ export function AuctionDetailPage() {
               )}
             </div>
           </section>
+        </section>
+
+        <section aria-label="Auction images" className="auction-detail-gallery min-w-0">
+          <div className="grid min-w-0 content-start gap-3 lg:grid-cols-[4.5rem_minmax(0,1fr)]">
+            <div className="order-2 flex max-w-full gap-2 overflow-x-auto lg:order-1 lg:flex-col lg:overflow-x-hidden">
+              {gallery.map((image, index) => (
+                <button key={image.id} type="button" onClick={() => setSelectedImage(index)} aria-label={`Show auction image ${index + 1}`} aria-pressed={selectedImage === index} className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-20 lg:h-[4.5rem] lg:w-[4.5rem] ${selectedImage === index ? 'border-blue-500' : 'border-[var(--border-color)]'}`}>
+                  <img src={image.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+            <div className="relative order-1 min-w-0 overflow-hidden rounded-xl bg-[var(--surface-muted)] lg:order-2">
+              <img src={mainImage} alt={gallery[selectedImage]?.altText || auction.title} loading="lazy" decoding="async" className="aspect-[4/3] max-h-[38rem] w-full object-contain" />
+              <div className="absolute right-3 top-3 flex gap-2 sm:right-4 sm:top-4">
+                <button type="button" onClick={() => void toggleAuctionFavorite()} disabled={favoritePending} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-secondary)] transition hover:text-rose-500 disabled:cursor-wait disabled:opacity-60" aria-label="Toggle auction favorite" aria-busy={favoritePending}>
+                  <Heart className={`h-5 w-5 transition ${currentAuctionWishlistItem ? 'fill-current text-rose-500' : ''}`} />
+                </button>
+                <button type="button" onClick={() => void handleShareAuction()} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-secondary)] transition hover:text-blue-600" aria-label="Share auction">
+                  <Share2 className="h-5 w-5" />
+                </button>
+              </div>
+              {gallery.length > 1 ? <span className="absolute bottom-3 right-3 rounded-full bg-slate-950/75 px-2.5 py-1 text-xs font-medium text-white">{selectedImage + 1} / {gallery.length}</span> : null}
+            </div>
+          </div>
         </section>
       </div>
 

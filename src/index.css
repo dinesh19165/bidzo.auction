@@ -151,6 +151,31 @@ body {
   to { transform: translateX(calc(-1 * var(--category-marquee-distance, 0px))); }
 }
 
+.auction-detail-layout {
+  grid-template-areas: "live" "bidding" "gallery";
+}
+
+.auction-detail-live {
+  grid-area: live;
+}
+
+.auction-detail-bidding {
+  grid-area: bidding;
+}
+
+.auction-detail-gallery {
+  grid-area: gallery;
+}
+
+@media (min-width: 768px) {
+  .auction-detail-layout {
+    grid-template-areas:
+      "live bidding"
+      "gallery bidding";
+    grid-template-rows: auto 1fr;
+  }
+}
+
 .winner-celebration {
   position: relative;
   isolation: isolate;
