@@ -1786,13 +1786,31 @@
   }
 
   .home-page-shell .customer-home-deals .homepage-theme-card {
-    width: min(20rem, calc(100vw - 5.5rem)) !important;
-    height: 8.5rem !important;
+    width: min(22rem, calc(100vw - 3.5rem)) !important;
+    height: 10.5rem !important;
+    min-height: 10.5rem;
   }
 
   .home-page-shell .customer-home-deals .homepage-theme-card > a > div:first-child {
     width: 6rem;
     flex-basis: 6rem;
+  }
+
+  .home-page-shell .customer-home-deals .homepage-theme-card > a > div:last-child {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+  }
+
+  .home-page-shell .customer-home-deals .homepage-theme-card h3 {
+    display: -webkit-box;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .home-page-shell .customer-home-auctions,
@@ -2280,11 +2298,12 @@
     display: grid;
     grid-template-columns: 6.25rem minmax(0, 1fr);
     align-items: stretch;
+    min-height: 8.25rem;
   }
 
   .customer-home .home-auction-card-image {
-    min-height: 6.25rem;
-    aspect-ratio: 1;
+    min-height: 8.25rem;
+    aspect-ratio: 0.76;
   }
 
   .customer-home .home-auction-card-image img {
@@ -2292,15 +2311,19 @@
   }
 
   .customer-home .home-auction-card-content {
-    justify-content: center;
-    gap: 0.25rem;
-    padding: 0.5rem 0.6rem;
+    min-height: 8.25rem;
+    justify-content: flex-start;
+    gap: 0.3rem;
+    padding: 0.6rem 0.65rem;
   }
 
   .customer-home .home-auction-card-content h3 {
     padding-right: 0;
     font-size: 0.78rem;
     line-height: 1.05rem;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .customer-home .home-auction-card-price {
