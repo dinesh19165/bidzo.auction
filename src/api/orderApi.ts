@@ -5,6 +5,7 @@ import { getAuctionById, type AuctionResponse } from './auctionApi';
 
 export interface AuctionPaymentState {
   paid: boolean;
+  paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded';
   orderConfirmed: boolean;
   hasOrder: boolean;
   canPay: boolean;
@@ -16,13 +17,21 @@ export function isPaidStatus(value: unknown): boolean {
   return ['PAID', 'COMPLETED', 'SUCCESS', 'PAYMENT_COMPLETED'].includes(String(value ?? '').trim().toUpperCase());
 }
 
+export function getPaymentStatusFromRecords(payments: Array<{ status: unknown }>): AuctionPaymentState['paymentStatus'] {
+  const statuses = payments.map((payment) => String(payment.status ?? '').trim().toUpperCase());
+  if (statuses.includes('REFUNDED')) return 'refunded';
+  if (statuses.some(isPaidStatus)) return 'completed';
+  if (statuses.some((status) => ['FAILED', 'FAILURE', 'DECLINED', 'CANCELLED', 'CANCELED'].includes(status))) return 'failed';
+  return 'pending';
+}
+
 export function isConfirmedOrderStatus(value: unknown): boolean {
   return ['CONFIRMED', 'PAID', 'COMPLETED', 'SUCCESS', 'PAYMENT_COMPLETED'].includes(String(value ?? '').trim().toUpperCase());
 }
 
 function orderBelongsToAuction(order: OrderResponseDto, auctionId: number, productId?: number | null): boolean {
   const candidate = order as OrderResponseDto & { auctionId?: number | string | null; productId?: number | string | null };
-  if (String(candidate.auctionId ?? '') === String(auctionId)) return true;
+  if (candidate.auctionId != null) return String(candidate.auctionId) === String(auctionId);
   if (productId == null) return false;
   if (String(candidate.productId ?? '') === String(productId)) return true;
   return Boolean(order.items?.some((item) => String(item.productId ?? '') === String(productId)));
@@ -57,12 +66,16 @@ async function resolveAuctionPaymentState(
   orders: OrderResponseDto[],
   knownOrderId?: number | null,
 ): Promise<AuctionPaymentState> {
-  const matchingOrder = (knownOrderId ? orders.find((order) => order.id === knownOrderId) : undefined) ?? orders.find((order) => orderBelongsToAuction(order, auctionId, productId)) ?? null;
-  if (!matchingOrder) return { paid: false, orderConfirmed: false, hasOrder: false, canPay: true, orderId: null, order: null };
+  const knownOrder = knownOrderId
+    ? orders.find((order) => order.id === knownOrderId && orderBelongsToAuction(order, auctionId, productId))
+    : undefined;
+  const matchingOrder = knownOrder ?? orders.find((order) => orderBelongsToAuction(order, auctionId, productId)) ?? null;
+  if (!matchingOrder) return { paid: false, paymentStatus: 'pending', orderConfirmed: false, hasOrder: false, canPay: true, orderId: null, order: null };
   const orderConfirmed = isConfirmedOrderStatus(matchingOrder.orderStatus);
-  const payments = orderConfirmed ? [] : await getPaymentsForOrder(matchingOrder.id);
-  const paymentCompleted = orderConfirmed || payments.some((payment) => isPaidStatus(payment.status));
-  return { paid: paymentCompleted, orderConfirmed, hasOrder: true, canPay: !paymentCompleted, orderId: matchingOrder.id, order: matchingOrder };
+  const payments = await getPaymentsForOrder(matchingOrder.id);
+  const paymentStatus = getPaymentStatusFromRecords(payments);
+  const paymentCompleted = paymentStatus === 'completed';
+  return { paid: paymentCompleted, paymentStatus, orderConfirmed, hasOrder: true, canPay: !paymentCompleted, orderId: matchingOrder.id, order: matchingOrder };
 }
 
 export async function getOrders(): Promise<OrderResponseDto[]> {

@@ -1,12 +1,12 @@
 import { useNavigate, useParams } from 'react-router-dom';
 import { SectionShell } from '../components/SectionShell';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Share2, ShieldCheck, Sparkles, Clock3 } from 'lucide-react';
+import { Heart, Share2, ShieldCheck, Sparkles, Clock3, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { createAuctionRazorpayPayment, getAuctionById, getAuctionImages, getAuctionWinner, getEffectiveAuctionStatus, getProductImages, verifyAuctionRazorpayPayment, type AuctionImageResponse, type AuctionResponse, type AuctionWinnerResponse } from '../api/auctionApi';
 import { getAuctionBids, placeBid, type BidResponse } from '../api/bidApi';
-import { getAuctionPaymentState, getOrderById, isPaidStatus } from '../api/orderApi';
+import { getAuctionPaymentState, getOrderById, getPaymentStatusFromRecords, isPaidStatus, type AuctionPaymentState } from '../api/orderApi';
 import { getPaymentsForOrder } from '../api/paymentApi';
 import { getAuctionRegistrationStatus, createAuctionRegistrationPayment, verifyAuctionRegistrationPayment } from '../api/auctionApi';
 import { isAuctionRegistered, markAuctionAsRegistered, markOrderConfirmed, readAuctionFlowState, writeAuctionFlowState } from '../utils/auctionFlowState';
@@ -101,6 +101,7 @@ export function AuctionDetailPage() {
   const [isPaymentReady, setIsPaymentReady] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [winningPaymentStatus, setWinningPaymentStatus] = useState<AuctionPaymentState['paymentStatus'] | 'unavailable'>('unavailable');
   const [confirmedOrderId, setConfirmedOrderId] = useState<number | null>(null);
   const [paymentStatusLoading, setPaymentStatusLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -115,6 +116,13 @@ export function AuctionDetailPage() {
   const auctionRequestVersion = useRef(0);
   const celebrationClaimedKey = useRef<string | null>(null);
   const [showWinnerCelebration, setShowWinnerCelebration] = useState(false);
+
+  useEffect(() => {
+    setWinner(null);
+    setPaymentCompleted(false);
+    setWinningPaymentStatus('unavailable');
+    setConfirmedOrderId(null);
+  }, [auctionId]);
 
   const loadAuction = async (loadWinner = false) => {
     const requestVersion = ++auctionRequestVersion.current;
@@ -384,7 +392,17 @@ export function AuctionDetailPage() {
   };
 
   const isWinner = Boolean(winner && user && String(winner.winnerId) === String(user.id));
-  const isVerifiedCustomerWinner = isVerifiedAuctionWinner(
+  const verifiedWinningPayment = isWinner && effectiveAuctionStatus === 'ENDED' && paymentCompleted;
+  const winnerPaymentLabel = paymentStatusLoading
+    ? 'Checking payment status...'
+    : winningPaymentStatus === 'pending'
+      ? 'Payment Pending'
+      : winningPaymentStatus === 'failed'
+        ? 'Payment Failed'
+        : winningPaymentStatus === 'refunded'
+          ? 'Payment Refunded'
+          : 'Payment status unavailable';
+  const isVerifiedCustomerWinner = paymentCompleted && isVerifiedAuctionWinner(
     effectiveAuctionStatus,
     authReady,
     auctionId,
@@ -521,16 +539,19 @@ export function AuctionDetailPage() {
   };
 
   const getCompletedPaymentStatus = (payments: PaymentResponseDto[]) => {
-    return payments.some((payment) => isPaidStatus(payment.status));
+    return getPaymentStatusFromRecords(payments) === 'completed';
   };
 
   const loadOrderPaymentState = async (orderId: number) => {
     setPaymentStatusLoading(true);
     try {
       const payments = await getPaymentsForOrder(orderId);
+      const paymentStatus = getPaymentStatusFromRecords(payments);
       setPaymentCompleted(getCompletedPaymentStatus(payments));
+      setWinningPaymentStatus(paymentStatus);
     } catch (err) {
-      // ignore payment lookup failures, keep the order available for retry
+      console.warn('Could not verify auction payment records', err);
+      setWinningPaymentStatus('unavailable');
     } finally {
       setPaymentStatusLoading(false);
     }
@@ -554,8 +575,10 @@ export function AuctionDetailPage() {
       const state = await getAuctionPaymentState(auctionId, storedOrderId);
       setConfirmedOrderId(state.order?.id ?? null);
       setPaymentCompleted(state.paid);
-    } catch {
-      // Keep payment available when the status endpoint is temporarily unavailable.
+      setWinningPaymentStatus(state.paymentStatus);
+    } catch (paymentStateError) {
+      console.warn('Could not load auction payment state', paymentStateError);
+      setWinningPaymentStatus('unavailable');
     }
     setPaymentStatusLoading(false);
   };
@@ -594,13 +617,15 @@ export function AuctionDetailPage() {
       }
 
       const persistedState = await getAuctionPaymentState(auctionId, extractedOrderId);
+      setPaymentCompleted(persistedState.paid);
+      setWinningPaymentStatus(persistedState.paymentStatus);
       if (!persistedState.paid) {
         throw new Error('Payment verification completed, but the backend has not confirmed the payment yet.');
       }
       setPaymentCompleted(true);
+      setWinningPaymentStatus('completed');
       setConfirmedOrderId(persistedState.order?.id ?? extractedOrderId);
       saveStoredAuctionOrderId(auctionId, extractedOrderId);
-      window.localStorage.setItem(`bidzo_paid_auction_${auctionId}`, '1');
       await loadOrderPaymentState(extractedOrderId);
       markOrderConfirmed();
       navigate(`/customer/orders/${extractedOrderId}`, { replace: true });
@@ -740,6 +765,7 @@ export function AuctionDetailPage() {
     setPaymentStatusLoading(true);
     try {
       const currentState = await getAuctionPaymentState(auctionId, readStoredAuctionOrderId(auctionId));
+      setWinningPaymentStatus(currentState.paymentStatus);
       if (currentState.paid) {
         setPaymentCompleted(true);
         setConfirmedOrderId(currentState.order?.id ?? null);
@@ -853,8 +879,15 @@ export function AuctionDetailPage() {
 
         <section aria-label="Auction information" className="min-w-0 self-start">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${canBid ? 'bg-emerald-500/10 text-emerald-700' : 'bg-[var(--surface-muted)] text-[var(--text-secondary)]'}`}>
-              <Sparkles aria-hidden="true" className="h-4 w-4" /> {statusLabel} auction
+            <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${
+              verifiedWinningPayment
+                ? 'bg-orange-500/10 text-orange-700'
+                : canBid
+                  ? 'bg-emerald-500/10 text-emerald-700'
+                  : 'bg-[var(--surface-muted)] text-[var(--text-secondary)]'
+            }`}>
+              {verifiedWinningPayment ? <Trophy aria-hidden="true" className="h-4 w-4" /> : <Sparkles aria-hidden="true" className="h-4 w-4" />}
+              {verifiedWinningPayment ? 'WON' : isWinner && isEnded ? winnerPaymentLabel : `${statusLabel} auction`}
             </span>
             <span className="inline-flex items-center gap-2 text-sm text-[var(--text-muted)]">
               <ShieldCheck aria-hidden="true" className="h-4 w-4 text-blue-600" /> Verified seller
@@ -903,24 +936,31 @@ export function AuctionDetailPage() {
                           {confirmedOrderId ? <button type="button" onClick={() => navigate(`/customer/orders/${confirmedOrderId}`)} className="text-sm font-semibold text-blue-600 hover:underline">View Order</button> : null}
                         </div>
                       ) : (
-                        showAddressSelector ? <div className="mt-4">
-                          <DeliveryAddressSelector
-                            selectedAddressId={selectedAddress?.id || readAuctionFlowState().addressId}
-                            onSelect={(address) => {
-                              setSelectedAddress(address);
-                              writeAuctionFlowState({ ...readAuctionFlowState(), addressId: address.id });
-                              setShowAddressSelector(false);
-                              handlePayNow();
-                            }}
-                          />
-                        </div> : <button
-                          type="button"
-                          onClick={handlePayNow}
-                          disabled={paymentLoading || paymentStatusLoading}
-                          className="mt-3 min-h-12 w-full rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {paymentLoading ? 'Preparing payment…' : 'Pay Now'}
-                        </button>
+                        <>
+                          <p className="mt-3 text-sm font-semibold text-orange-700">{winnerPaymentLabel}</p>
+                          {showAddressSelector ? (
+                            <div className="mt-4">
+                              <DeliveryAddressSelector
+                                selectedAddressId={selectedAddress?.id || readAuctionFlowState().addressId}
+                                onSelect={(address) => {
+                                  setSelectedAddress(address);
+                                  writeAuctionFlowState({ ...readAuctionFlowState(), addressId: address.id });
+                                  setShowAddressSelector(false);
+                                  handlePayNow();
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handlePayNow}
+                              disabled={paymentLoading || paymentStatusLoading}
+                              className="mt-3 min-h-12 w-full rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {paymentLoading ? 'Preparing payment…' : 'Pay Now'}
+                            </button>
+                          )}
+                        </>
                       )}
                       {paymentError ? <p className="mt-3 text-sm text-rose-600">{paymentError}</p> : null}
                       {!paymentCompleted && isPaymentReady ? <p className="mt-3 text-sm text-[var(--text-muted)]">Razorpay checkout is ready. Complete payment in the popup.</p> : null}

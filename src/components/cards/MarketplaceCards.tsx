@@ -418,6 +418,8 @@ interface AuctionCardProps {
   status: string;
   currentBid: string;
   winningAmount?: string | number | null;
+  isWinner?: boolean;
+  paymentStatus?: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
   startingPrice?: string | number;
   startAt?: string;
   endsIn: string;
@@ -429,28 +431,36 @@ interface AuctionCardProps {
   rating?: number;
 }
 
-export function AuctionCard({ id, title, image, status, currentBid, winningAmount, startingPrice, startAt, endsIn, seller='Bidzo Seller', verified=true, participants=0, condition='Excellent' }: AuctionCardProps) {
+export function AuctionCard({ id, title, image, status, currentBid, winningAmount, isWinner = false, paymentStatus, startingPrice, startAt, endsIn, seller='Bidzo Seller', verified=true, participants=0, condition='Excellent' }: AuctionCardProps) {
   const { translate, formatCurrency } = useLocaleContext();
-  const isWonAuction = winningAmount !== undefined;
+  const hasWinningAmount = winningAmount !== undefined && winningAmount !== null;
+  const isWonAuction = isWinner && paymentStatus === 'completed';
   const startDateLabel = startAt && Number.isFinite(Date.parse(startAt))
     ? new Date(startAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
     : null;
-  const parsedWinningAmount = isWonAuction && winningAmount !== null
+  const parsedWinningAmount = hasWinningAmount
     ? parseWinningAmount(winningAmount)
     : null;
-  const amountLabel = isWonAuction
+  const amountLabel = isWinner
     ? 'Winning Amount'
     : status === 'Upcoming'
       ? 'Starting Price'
       : status === 'Ended'
         ? 'Final Amount'
         : translate('currentBid');
-  const amountValue = isWonAuction
-    ? parsedWinningAmount === null ? 'Amount unavailable' : formatAuctionCurrency(parsedWinningAmount)
+  const amountValue = isWinner
+    ? !hasWinningAmount || parsedWinningAmount === null ? 'Amount unavailable' : formatAuctionCurrency(parsedWinningAmount)
     : status === 'Upcoming'
       ? startingPrice === undefined ? 'Price unavailable' : formatCurrency(startingPrice)
       : formatCurrency(currentBid);
-  const stateLabel = isWonAuction ? 'Ended' : status;
+  const paymentStatusLabel = paymentStatus === 'pending'
+    ? 'Payment Pending'
+    : paymentStatus === 'failed'
+      ? 'Payment Failed'
+      : paymentStatus === 'refunded'
+        ? 'Payment Refunded'
+        : 'Payment status unavailable';
+  const stateLabel = isWonAuction ? 'Ended' : isWinner ? paymentStatusLabel : status;
   const badgeTone = isWonAuction
     ? 'auction-card-won-badge'
     : status === 'Live'
@@ -465,7 +475,7 @@ export function AuctionCard({ id, title, image, status, currentBid, winningAmoun
       <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
         <span className={`auction-card-badge ${badgeTone} inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide shadow-lg`}>
           {isWonAuction ? <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> : status === 'Live' ? <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
-          {isWonAuction ? 'Won' : status}
+          {isWonAuction ? 'WON' : status}
         </span>
         <div className="flex max-w-[58%] flex-col items-end gap-1 text-right">
           <span className="auction-card-status inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold shadow-lg">
@@ -490,6 +500,7 @@ export function AuctionCard({ id, title, image, status, currentBid, winningAmoun
             <p className="auction-card-white-text inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] font-medium"><Gavel aria-hidden="true" className="auction-card-white-icon h-4 w-4" />{participants} bids</p>
             <p className="auction-card-white-text mt-1 text-[15px] font-medium">{amountLabel}</p>
             <p className={`break-words text-2xl font-extrabold leading-tight ${isWonAuction ? 'auction-card-winning-amount' : 'auction-card-white-text'}`}>{amountValue}</p>
+            {isWonAuction ? <p className="mt-1 text-xs font-semibold text-emerald-200">Payment Completed</p> : null}
           </div>
           <Link to={`/auctions/${id}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-950/30 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
             {translate('viewDetails')}

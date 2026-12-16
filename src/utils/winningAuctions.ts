@@ -1,6 +1,6 @@
 export interface WinningAuctionSummaryItem {
   finalPrice: string | number;
-  paymentStatus: 'completed' | 'pending' | 'unavailable';
+  paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
 }
 
 export function parseWinningAmount(value: string | number): number | null {

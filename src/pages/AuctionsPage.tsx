@@ -2,28 +2,18 @@ import { useEffect, useState } from 'react';
 import { SectionShell } from '../components/SectionShell';
 import { AuctionCard } from '../components/cards/MarketplaceCards';
 import { getAuctions, getAuctionWinner, getEffectiveAuctionStatus, type AuctionListItem } from '../api/auctionApi';
+import { getAuctionPaymentStates, type AuctionPaymentState } from '../api/orderApi';
 import { EmptyState, ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
 import { useAuth } from '../context/AuthContext';
 
-function getPaidAuctionIds() {
-  if (typeof window === 'undefined') return new Set<number>();
-
-  const ids = new Set<number>();
-  for (let index = 0; index < window.localStorage.length; index += 1) {
-    const key = window.localStorage.key(index);
-    if (!key || !key.startsWith('bidzo_paid_auction_')) continue;
-    const auctionId = Number(key.replace('bidzo_paid_auction_', ''));
-    if (Number.isFinite(auctionId)) {
-      ids.add(auctionId);
-    }
-  }
-
-  return ids;
-}
+type AuctionCardItem = AuctionListItem & {
+  isWinner?: boolean;
+  paymentStatus?: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
+};
 
 export function AuctionsPage() {
   const { user } = useAuth();
-  const [auctions, setAuctions] = useState<AuctionListItem[]>([]);
+  const [auctions, setAuctions] = useState<AuctionCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,32 +23,49 @@ export function AuctionsPage() {
       setError(null);
       try {
         const items = await getAuctions();
-        const paidAuctionIds = getPaidAuctionIds();
+        const activeAuctions = items.filter((item) => {
+          const status = getEffectiveAuctionStatus(item.backendStatus, item.startAt, item.endAt);
+          return status === 'RUNNING' || status === 'SCHEDULED';
+        });
 
-        const visibleAuctions = await Promise.all(
-          items.map(async (item) => {
-            const effectiveStatus = getEffectiveAuctionStatus(item.status, item.startAt, item.endAt);
+        const endedWins = user?.id
+          ? (await Promise.all(items
+            .filter((item) => getEffectiveAuctionStatus(item.backendStatus, item.startAt, item.endAt) === 'ENDED')
+            .map(async (item) => {
+              try {
+                const winner = await getAuctionWinner(item.id);
+                return Number(winner.winnerId) === Number(user.id)
+                  ? { ...item, winningAmount: winner.finalPrice ?? null, isWinner: true as const }
+                  : null;
+              } catch (winnerError) {
+                const message = winnerError instanceof Error ? winnerError.message.toLowerCase() : '';
+                if (!message.includes('not found') && !message.includes('404')) {
+                  console.warn(`Could not load winner for ended auction ${item.id}`, winnerError);
+                }
+                return null;
+              }
+            }))).filter((item): item is NonNullable<typeof item> => item !== null)
+          : [];
 
-            if (effectiveStatus === 'RUNNING' || effectiveStatus === 'SCHEDULED') {
-              return item;
-            }
+        let paymentStates = new Map<number, AuctionPaymentState | null>();
+        if (endedWins.length > 0) {
+          try {
+            paymentStates = await getAuctionPaymentStates(endedWins);
+          } catch (paymentError) {
+            console.warn('Could not verify auction payment states', paymentError);
+          }
+        }
 
-            if (effectiveStatus !== 'ENDED' || !user?.id || paidAuctionIds.has(item.id)) {
-              return null;
-            }
-
-            try {
-              const winner = await getAuctionWinner(item.id);
-              return Number(winner.winnerId) === Number(user.id)
-                ? { ...item, winningAmount: winner.finalPrice ?? null }
-                : null;
-            } catch {
-              return null;
-            }
-          })
-        );
-
-        setAuctions(visibleAuctions.filter((item): item is AuctionListItem => item !== null));
+        setAuctions([
+          ...activeAuctions,
+          ...endedWins.map((item) => {
+            const paymentState = paymentStates.get(item.id);
+            return {
+              ...item,
+              paymentStatus: paymentState?.paymentStatus ?? 'unavailable',
+            };
+          }),
+        ]);
       } catch (err: any) {
         setError(err?.message || 'Unable to load auctions');
       } finally {
@@ -94,6 +101,8 @@ export function AuctionsPage() {
               status={item.status}
               currentBid={item.currentBid}
               winningAmount={item.winningAmount}
+              isWinner={item.isWinner}
+              paymentStatus={item.paymentStatus}
               startingPrice={item.startingPrice}
               startAt={item.startAt}
               endsIn={item.endsIn}

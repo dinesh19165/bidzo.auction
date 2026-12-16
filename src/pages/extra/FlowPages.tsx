@@ -972,12 +972,12 @@ export function CustomerAuctionLivePage() {
 
   if (isWinnerStage) {
     return (
-      <SectionShell title="Auction winner" subtitle="Congratulations — your bid secured the auction item">
+      <SectionShell title="Auction winner" subtitle="Your bid was selected. Complete payment to finalize the win.">
         <FlowBreadcrumbs steps={[{ label: 'Live', to: '/customer/auction-live' }, { label: 'Winner', to: '/customer/winner' }, { label: 'Checkout', to: '/customer/checkout' }]} />
         <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-emerald-300">Winning status</p>
-            <h3 className="mt-2 text-2xl font-semibold text-white">You won {flowState.auctionTitle}</h3>
+            <p className="text-sm font-medium uppercase tracking-[0.24em] text-emerald-300">Winning bid selected</p>
+            <h3 className="mt-2 text-2xl font-semibold text-white">Complete payment to finalize {flowState.auctionTitle}</h3>
             <p className="mt-3 text-sm text-slate-300">Winning amount: ₹{flowState.winningAmount.toLocaleString()}</p>
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
               Moving you to final payment automatically.
@@ -1320,13 +1320,13 @@ export function CustomerWinnerPage() {
   }
 
   return (
-    <SectionShell title="Auction winner" subtitle="Congratulations — your bid secured the auction item">
+    <SectionShell title="Auction winner" subtitle="Your bid was selected. Complete payment to finalize the win.">
       <FlowBreadcrumbs steps={[{ label: 'Live', to: '/customer/auction-live' }, { label: 'Winner', to: '/customer/winner' }, { label: 'Checkout', to: '/customer/checkout' }]} />
-      <AuctionFlowProgress currentStep="result" statusMessage="Step 5 of 6 – You Won" />
+      <AuctionFlowProgress currentStep="result" statusMessage="Step 5 of 6 – Payment required" />
       <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-          <p className="text-sm font-medium uppercase tracking-[0.24em] text-emerald-300">Winning status</p>
-          <h3 className="mt-2 text-2xl font-semibold text-white">You won {flowState.auctionTitle}</h3>
+          <p className="text-sm font-medium uppercase tracking-[0.24em] text-emerald-300">Winning bid selected</p>
+          <h3 className="mt-2 text-2xl font-semibold text-white">Complete payment to finalize {flowState.auctionTitle}</h3>
           <p className="mt-3 text-sm text-slate-300">Winner name: {flowState.winnerName || 'You'}</p>
           <p className="mt-2 text-sm text-slate-300">Winning bid: ₹{flowState.winningAmount.toLocaleString()}</p>
           <p className="mt-2 text-sm text-slate-300">Total participants: {flowState.participants}</p>
@@ -1576,7 +1576,7 @@ export function CustomerPaymentPage() {
         getPaymentsForOrder(order.id),
       ]);
 
-      if (isPaidStatus(verifiedPayment?.status) || payments.some((payment) => isPaidStatus(payment.status)) || isPaidStatus(confirmedOrder.orderStatus)) {
+      if (isPaidStatus(verifiedPayment?.status) || payments.some((payment) => isPaidStatus(payment.status))) {
         const nextState = markOrderConfirmed();
         setFlowState(nextState);
         setIsPaymentSuccessful(true);
@@ -1584,10 +1584,8 @@ export function CustomerPaymentPage() {
         return;
       }
 
-      const nextState = markOrderConfirmed();
-      setFlowState(nextState);
       setOrder(confirmedOrder);
-      navigate('/customer/order-success', { replace: true });
+      setError('Payment verification is still pending. The order will be confirmed after a successful payment record is available.');
     } catch (err: any) {
       setError(err?.message || 'Unable to verify payment.');
     } finally {
@@ -1757,7 +1755,16 @@ export function CustomerOrderSuccessPage() {
           getPaymentsForOrder(storedOrderId),
         ]);
 
-        const successfulPayment = payments.find((item: PaymentResponseDto) => String(item.status).toUpperCase() === 'SUCCESS') ?? null;
+        const successfulPayment = payments.find((item: PaymentResponseDto) => isPaidStatus(item.status)) ?? null;
+        if (!successfulPayment) {
+          if (active) {
+            const nextState = { ...flowState, auctionStage: 'FINAL_PAYMENT' as const };
+            writeAuctionFlowState(nextState);
+            setFlowState(nextState);
+            navigate('/customer/payment', { replace: true });
+          }
+          return;
+        }
         if (!active) return;
         setOrder(orderData);
         setPayment(successfulPayment);
@@ -1772,7 +1779,7 @@ export function CustomerOrderSuccessPage() {
     return () => {
       active = false;
     };
-  }, [flowState.auctionId, flowState.auctionStage]);
+  }, [flowState.auctionId, flowState.auctionStage, navigate]);
 
   if (flowState.auctionStage === 'WINNER' || flowState.auctionStage === 'FINAL_PAYMENT') {
     return <Navigate to="/customer/payment" replace />;
@@ -1820,7 +1827,7 @@ export function CustomerOrderSuccessPage() {
             </div>
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
               <p className="font-semibold text-white">Order summary</p>
-              <p className="mt-2">{itemName} • ₹{Number(amountPaid).toLocaleString()} • Payment status: {String(payment?.status ?? 'SUCCESS').toUpperCase() === 'SUCCESS' ? 'Paid' : payment?.status || 'Paid'}</p>
+              <p className="mt-2">{itemName} • ₹{Number(amountPaid).toLocaleString()} • Payment status: {isPaidStatus(payment?.status) ? 'Paid' : payment?.status}</p>
               {payment?.paymentRef ? <p className="mt-2">Payment reference: {payment.paymentRef}</p> : null}
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
@@ -1861,7 +1868,7 @@ export function CustomerInvoicePage() {
           getInvoiceByOrderId(storedOrderId),
         ]);
 
-        const successfulPayment = payments.find((item: PaymentResponseDto) => String(item.status).toUpperCase() === 'SUCCESS') ?? null;
+        const successfulPayment = payments.find((item: PaymentResponseDto) => isPaidStatus(item.status)) ?? null;
         if (!active) return;
         setOrder(orderData);
         setPayment(successfulPayment);

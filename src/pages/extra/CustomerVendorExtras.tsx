@@ -1103,7 +1103,8 @@ export function CustomerWonAuctionsPage() {
     finalPrice: string;
     awardedAt: string;
     bidId: number;
-    paymentStatus: 'completed' | 'pending' | 'unavailable';
+    totalBids: number | null;
+    paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
     orderConfirmed: boolean;
     orderId: number | null;
   }>>([]);
@@ -1137,7 +1138,13 @@ export function CustomerWonAuctionsPage() {
               ));
               if (!winningBid) return null;
 
-              const auction = await getAuctionById(auctionId);
+              const [auction, auctionBids] = await Promise.all([
+                getAuctionById(auctionId),
+                getAuctionBids(auctionId).catch((bidError) => {
+                  console.warn(`Could not load bid count for winning auction ${auctionId}`, bidError);
+                  return null;
+                }),
+              ]);
               const embeddedImages = Array.isArray(auction.images) ? auction.images : [];
               const primaryEmbeddedImage = embeddedImages.find((image) => image.isPrimary && (image.url || image.imageUrl));
               const firstEmbeddedImage = embeddedImages.find((image) => image.url || image.imageUrl);
@@ -1171,6 +1178,7 @@ export function CustomerWonAuctionsPage() {
                 finalPrice: winner.finalPrice,
                 awardedAt: winner.awardedAt,
                 bidId: winner.bidId,
+                totalBids: auctionBids?.length ?? null,
                 paymentAuction: { id: auction.id, productId: auction.productId },
               };
             } catch (auctionError) {
@@ -1198,9 +1206,7 @@ export function CustomerWonAuctionsPage() {
           setWonAuctions(
             validResults.map(({ paymentAuction, ...auction }) => {
               const paymentState = paymentStates.get(paymentAuction.id);
-              const paymentStatus: 'completed' | 'pending' | 'unavailable' = paymentState
-                ? (paymentState.paid ? 'completed' : 'pending')
-                : 'unavailable';
+              const paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable' = paymentState?.paymentStatus ?? 'unavailable';
               return {
                 ...auction,
                 paymentStatus,
@@ -1297,7 +1303,7 @@ export function CustomerWonAuctionsPage() {
         <>
           <section aria-label="Winning auction summary" className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
             {[
-              { label: 'Auctions Won', value: String(wonAuctions.length), tone: 'text-blue-700' },
+              { label: 'Winning Auctions', value: String(wonAuctions.length), tone: 'text-blue-700' },
               { label: 'Total Winning Value', value: summary.totalWinningValue === null ? 'Unavailable' : formatCurrencyValue(summary.totalWinningValue), tone: 'text-orange-600' },
               { label: 'Payment Pending', value: String(summary.paymentPendingCount), tone: 'text-orange-600' },
               { label: 'Payment Completed', value: String(summary.paymentCompletedCount), tone: 'text-emerald-700' },
@@ -1316,14 +1322,38 @@ export function CustomerWonAuctionsPage() {
                 ? 'Payment Completed'
                 : auction.paymentStatus === 'pending'
                   ? 'Payment Pending'
+                  : auction.paymentStatus === 'failed'
+                    ? 'Payment Failed'
+                    : auction.paymentStatus === 'refunded'
+                      ? 'Payment Refunded'
                   : 'Payment status unavailable';
+              const winningBadgeLabel = auction.paymentStatus === 'completed'
+                ? 'WON'
+                : auction.paymentStatus === 'pending'
+                  ? 'PAYMENT PENDING'
+                  : auction.paymentStatus === 'failed'
+                    ? 'PAYMENT FAILED'
+                    : auction.paymentStatus === 'refunded'
+                      ? 'PAYMENT REFUNDED'
+                  : 'PAYMENT STATUS UNAVAILABLE';
 
               return (
                 <article key={auction.auctionId} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
                   <div className="relative flex h-48 items-center justify-center bg-slate-50 sm:h-56">
                     <img src={auction.image} alt={auction.title} loading="lazy" decoding="async" className="h-full w-full object-contain p-4" />
-                    <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-amber-800">
-                      <Trophy aria-hidden="true" className="h-4 w-4" /> You Won
+                    <span className={`absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${
+                      auction.paymentStatus === 'completed'
+                        ? 'bg-orange-500 text-white'
+                        : auction.paymentStatus === 'pending'
+                          ? 'bg-orange-100 text-orange-800'
+                          : auction.paymentStatus === 'failed'
+                            ? 'bg-rose-100 text-rose-800'
+                            : auction.paymentStatus === 'refunded'
+                              ? 'bg-slate-200 text-slate-700'
+                          : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {auction.paymentStatus === 'completed' ? <Trophy aria-hidden="true" className="h-4 w-4" /> : null}
+                      {winningBadgeLabel}
                     </span>
                   </div>
 
@@ -1334,7 +1364,6 @@ export function CustomerWonAuctionsPage() {
                         <h2 className="mt-1 break-words text-lg font-bold text-slate-900">{auction.title}</h2>
                         <p className="mt-1 text-xs text-slate-500">Auction #{auction.auctionId}</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Won</span>
                     </div>
 
                     <p className="mt-4 text-sm text-slate-600">
@@ -1353,6 +1382,10 @@ export function CustomerWonAuctionsPage() {
                         <p className="mt-1 font-semibold text-slate-900">#{auction.bidId}</p>
                       </div>
                       <div className="rounded-xl bg-slate-50 p-3">
+                        <p className="text-xs text-slate-500">Total bids</p>
+                        <p className="mt-1 font-semibold text-slate-900">{auction.totalBids ?? 'Unavailable'}</p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-3">
                         <p className="inline-flex items-center gap-1 text-xs text-slate-500"><CalendarDays aria-hidden="true" className="h-3.5 w-3.5" /> Awarded</p>
                         <p className="mt-1 text-xs font-semibold text-slate-900">{formatDate(auction.awardedAt)}</p>
                       </div>
@@ -1363,6 +1396,10 @@ export function CustomerWonAuctionsPage() {
                         ? 'bg-emerald-50 text-emerald-800'
                         : auction.paymentStatus === 'pending'
                           ? 'bg-orange-50 text-orange-800'
+                          : auction.paymentStatus === 'failed'
+                            ? 'bg-rose-50 text-rose-800'
+                            : auction.paymentStatus === 'refunded'
+                              ? 'bg-slate-100 text-slate-700'
                           : 'bg-slate-100 text-slate-600'
                     }`}>
                       <span>Payment</span>
@@ -1374,7 +1411,7 @@ export function CustomerWonAuctionsPage() {
                       <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800">
                         View Details <ArrowRight aria-hidden="true" className="h-4 w-4" />
                       </Link>
-                      {auction.paymentStatus === 'pending' ? (
+                      {auction.paymentStatus === 'pending' || auction.paymentStatus === 'failed' ? (
                         <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600">Pay Now</Link>
                       ) : null}
                       {auction.paymentStatus === 'completed' && auction.orderId ? (
@@ -2452,6 +2489,7 @@ export function CustomerAuctionDetailPage() {
   const [registrationStatus, setRegistrationStatus] = useState<any>(null);
   const [winner, setWinner] = useState<any>(null);
   const [paymentStatus, setPaymentStatus] = useState<any>(null);
+  const [paymentStatusAvailable, setPaymentStatusAvailable] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState<number | null>(null);
   const [paymentStatusLoading, setPaymentStatusLoading] = useState(false);
 
@@ -2462,6 +2500,9 @@ export function CustomerAuctionDetailPage() {
   const [showBidForm, setShowBidForm] = useState(false);
   const [bidSubmitting, setBidSubmitting] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState('');
+  const effectiveAuctionStatus = auctionDetails
+    ? getEffectiveAuctionStatus(auctionDetails.status, auctionDetails.startAt, auctionDetails.endAt)
+    : null;
 
   // Helper: Format currency
   const formatCurrency = (value: string | number): string => {
@@ -2551,17 +2592,28 @@ export function CustomerAuctionDetailPage() {
     setPaymentStatusLoading(true);
     try {
       const state = await getAuctionPaymentState(Number(id));
-      setPaymentStatus(state.paid ? { status: 'PAID', orderConfirmed: state.orderConfirmed || state.paid } : null);
+      setPaymentStatus({
+        status: state.paymentStatus.toUpperCase(),
+        orderConfirmed: state.orderConfirmed || state.paid,
+      });
       setPaymentOrderId(state.orderId);
+      setPaymentStatusAvailable(true);
       if (location.pathname.endsWith('/pay') && state.paid && state.orderId) {
         navigate(`/customer/orders/${state.orderId}`, { replace: true });
       }
     } catch (err: any) {
       console.warn('Failed to load payment status:', err?.message);
+      setPaymentStatusAvailable(false);
     } finally {
       setPaymentStatusLoading(false);
     }
   };
+
+  useEffect(() => {
+    setWinner(null);
+    setPaymentStatus(null);
+    setPaymentStatusAvailable(false);
+  }, [id]);
 
   // Initial load: fetch all data
   useEffect(() => {
@@ -2576,10 +2628,10 @@ export function CustomerAuctionDetailPage() {
 
   // After auction loads, check if it's ended to fetch winner
   useEffect(() => {
-    if (auctionDetails?.status === 'ENDED') {
+    if (effectiveAuctionStatus === 'ENDED') {
       fetchWinner();
     }
-  }, [auctionDetails?.status]);
+  }, [effectiveAuctionStatus, id]);
 
   // After winner loads, fetch payment status if user is winner
   useEffect(() => {
@@ -2601,7 +2653,7 @@ export function CustomerAuctionDetailPage() {
 
   // Polling: Refresh auction status while RUNNING
   useEffect(() => {
-    if (!auctionDetails || auctionDetails.status !== 'RUNNING') return;
+    if (!auctionDetails || effectiveAuctionStatus !== 'RUNNING') return;
 
     const pollInterval = setInterval(async () => {
       await fetchAuctionDetails();
@@ -2609,7 +2661,7 @@ export function CustomerAuctionDetailPage() {
     }, 5000); // Poll every 5 seconds
 
     return () => clearInterval(pollInterval);
-  }, [auctionDetails?.status, id]);
+  }, [effectiveAuctionStatus, id]);
 
   // When countdown reaches zero, re-fetch and check if status changed to ENDED
   useEffect(() => {
@@ -2623,7 +2675,13 @@ export function CustomerAuctionDetailPage() {
 
   // Handle place bid
   const handlePlaceBid = async () => {
-    if (!bidAmount || !id || !user) return;
+    if (
+      !bidAmount
+      || !id
+      || !user
+      || !auctionDetails
+      || effectiveAuctionStatus !== 'RUNNING'
+    ) return;
 
     setBidSubmitting(true);
     try {
@@ -2677,10 +2735,18 @@ export function CustomerAuctionDetailPage() {
     ? Math.max(...bids.map(b => Number(String(b.amount).replace(/[^0-9.-]/g, '')) || 0))
     : Number(String(auctionDetails.startingPrice).replace(/[^0-9.-]/g, '') || 0);
 
-  const isAuctionEnded = auctionDetails.status === 'ENDED';
+  const statusLabel = effectiveAuctionStatus === 'RUNNING'
+    ? 'Live'
+    : effectiveAuctionStatus === 'SCHEDULED'
+      ? 'Scheduled'
+      : effectiveAuctionStatus === 'ENDED'
+        ? 'Ended'
+        : 'Cancelled';
+  const isAuctionEnded = effectiveAuctionStatus === 'ENDED' || effectiveAuctionStatus === 'CANCELLED';
   const isUserWinner = winner && user && Number(user.id) === winner.winnerId;
+  const isVerifiedPaidWinner = isUserWinner && isPaidStatus(paymentStatus?.status);
   const isRegistered = registrationStatus?.registered === true || registrationStatus?.paid === true;
-  const canBid = !isAuctionEnded && isRegistered && user;
+  const canBid = effectiveAuctionStatus === 'RUNNING' && isRegistered && user;
 
   return (
     <SectionShell title={auctionDetails.title} subtitle="Auction details and bidding">
@@ -2702,7 +2768,7 @@ export function CustomerAuctionDetailPage() {
               <p className="text-slate-300">{auctionDetails.description}</p>
               <div className="mt-6 space-y-3 text-sm text-slate-300">
                 <p><span className="text-slate-400">Start Price:</span> {formatCurrency(auctionDetails.startingPrice)}</p>
-                <p><span className="text-slate-400">Status:</span> <span className={isAuctionEnded ? 'text-amber-400' : 'text-emerald-400'}>{auctionDetails.status}</span></p>
+                <p><span className="text-slate-400">Status:</span> <span className={isVerifiedPaidWinner ? 'text-orange-400' : isAuctionEnded ? 'text-amber-400' : 'text-emerald-400'}>{isVerifiedPaidWinner ? 'WON' : statusLabel}</span></p>
               </div>
             </div>
           </div>
@@ -2812,12 +2878,22 @@ export function CustomerAuctionDetailPage() {
                   <div className="mt-3 rounded-full bg-white/10 text-slate-300 px-3 py-2 text-sm font-medium text-center">Checking payment status...</div>
                 ) : isPaidStatus(paymentStatus?.status) ? (
                   <div className="mt-3 space-y-2 rounded-2xl bg-emerald-500/20 px-3 py-3 text-center text-sm font-medium text-emerald-300">
+                    <p className="font-bold text-orange-300">WON</p>
                     <p>Payment Completed</p>
                     {paymentStatus?.orderConfirmed ? <p>Order Confirmed</p> : null}
                     {paymentOrderId ? <button type="button" onClick={() => navigate(`/customer/orders/${paymentOrderId}`)} className="underline">View Order</button> : null}
                   </div>
                 ) : (
                   <>
+                    <p className="mt-2 text-sm font-semibold text-orange-200">
+                      {!paymentStatusAvailable
+                        ? 'Payment status unavailable'
+                        : paymentStatus?.status === 'FAILED'
+                          ? 'Payment Failed'
+                          : paymentStatus?.status === 'REFUNDED'
+                            ? 'Payment Refunded'
+                            : 'Payment Pending'}
+                    </p>
                     <p className="text-sm text-blue-100 mt-2">Amount: {formatCurrency(winner.finalPrice)}</p>
                     <button
                       type="button"
