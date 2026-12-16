@@ -151,6 +151,12 @@ body {
   to { transform: translateX(calc(-1 * var(--category-marquee-distance, 0px))); }
 }
 
+@media (min-width: 1024px) {
+  .auction-detail-live-player [class~="aspect-video"] {
+    min-height: clamp(360px, 35vw, 480px);
+  }
+}
+
 .winner-celebration {
   position: relative;
   isolation: isolate;
