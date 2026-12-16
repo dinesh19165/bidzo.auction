@@ -1281,15 +1281,15 @@
 }
 
 .home-page-shell .customer-home-products > div:first-child > a {
-  border: 1px solid #dbe5f2;
-  background: #fff;
-  color: #155eef;
-  box-shadow: 0 2px 8px rgba(7, 26, 61, 0.08);
+  border: 1px solid #ff7900;
+  background: #ff7900;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(255, 121, 0, 0.22);
 }
 
 .home-page-shell .customer-home-products > div:first-child > a:hover {
-  background: #eff6ff;
-  color: #071a3d;
+  background: #e96d00;
+  color: #fff;
 }
 
 .home-page-shell .customer-home-auctions > div.grid,
