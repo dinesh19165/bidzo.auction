@@ -76,6 +76,35 @@ function getAmountValue(amount?: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function getBidTimestamp(bid: BidResponse): string | null {
+  const candidates = [bid.createdAt, bid.created_at, bid.placedAt, bid.timestamp];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate.trim()) continue;
+    if (Number.isFinite(Date.parse(candidate))) return candidate;
+  }
+  return null;
+}
+
+function sortBidsNewestFirst(bids: BidResponse[]): BidResponse[] {
+  return [...bids].sort((a, b) => {
+    const timestampA = getBidTimestamp(a);
+    const timestampB = getBidTimestamp(b);
+    if (timestampA && timestampB) {
+      const timestampDifference = Date.parse(timestampB) - Date.parse(timestampA);
+      if (timestampDifference !== 0) return timestampDifference;
+    }
+    return (b.bidId ?? b.id) - (a.bidId ?? a.id);
+  });
+}
+
+function getAcceptedBids(bids: BidResponse[]): BidResponse[] {
+  const accepted = bids.filter((bid) => {
+    const status = String(bid.status || '').trim().toUpperCase();
+    return !status || status === 'ACCEPTED' || status === 'WINNING';
+  });
+  return sortBidsNewestFirst(accepted);
+}
+
 export function AuctionDetailPage() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -156,7 +185,7 @@ export function AuctionDetailPage() {
         setImages([]);
       }
       if (requestVersion !== auctionRequestVersion.current) return;
-      setBids(auctionBids.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime()));
+      setBids(sortBidsNewestFirst(auctionBids));
 
       if (loadWinner || auctionDetails.status === 'ENDED') {
         try {
@@ -200,7 +229,7 @@ export function AuctionDetailPage() {
         if (!active || requestVersion !== auctionRequestVersion.current) return;
 
         setAuction(auctionDetails);
-        setBids(auctionBids.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime()));
+        setBids(sortBidsNewestFirst(auctionBids));
 
         const status = getEffectiveAuctionStatus(auctionDetails.status, auctionDetails.startAt, auctionDetails.endAt);
         if (status === 'ENDED') {
@@ -309,11 +338,14 @@ export function AuctionDetailPage() {
   })();
   const registrationRequiresPayment = registrationStatus?.paymentRequired === true || (registrationStatus?.paymentRequired !== false && registrationAmountLabel !== null);
 
+  const acceptedBids = useMemo(() => getAcceptedBids(bids), [bids]);
+
   const currentBidValue = useMemo(() => {
     if (!auction) return 0;
-    const amounts = bids.map((bid) => getAmountValue(bid.amount));
-    return bids.length > 0 ? Math.max(...amounts) : getAmountValue(auction.startingPrice);
-  }, [auction, bids]);
+    return acceptedBids.length > 0
+      ? getAmountValue(acceptedBids[0].amount)
+      : getAmountValue(auction.startingPrice);
+  }, [acceptedBids, auction]);
 
   const currentBidLabel = useMemo(() => formatCurrency(currentBidValue), [currentBidValue]);
 
@@ -380,7 +412,11 @@ export function AuctionDetailPage() {
 
     setPlacingBid(true);
     try {
-      await placeBid(auctionId, amountValue);
+      const acceptedBid = await placeBid(auctionId, amountValue);
+      setBids((currentBids) => sortBidsNewestFirst([
+        ...currentBids.filter((bid) => (bid.bidId ?? bid.id) !== (acceptedBid.bidId ?? acceptedBid.id)),
+        acceptedBid,
+      ]));
       setMessage('Your bid has been placed successfully.');
       setBidAmount('');
       await loadAuction(true);
@@ -1025,19 +1061,22 @@ export function AuctionDetailPage() {
           <section aria-labelledby="auction-bid-history-heading" className="mt-6 border-t border-[var(--border-color)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="auction-bid-history-heading" className="text-lg font-semibold text-[var(--text-primary)]">Bid history</h2>
-              <span className="text-sm text-[var(--text-muted)]">{bids.length} {bids.length === 1 ? 'bid' : 'bids'} · Newest first</span>
+              <span className="text-sm text-[var(--text-muted)]">{acceptedBids.length} {acceptedBids.length === 1 ? 'bid' : 'bids'} · Newest first</span>
             </div>
             <div className="mt-3">
-              {bids.length === 0 ? (
+              {acceptedBids.length === 0 ? (
                 <p className="text-sm text-[var(--text-muted)]">No bids placed yet.</p>
               ) : (
-                <BidHistory bids={bids.map((bid) => ({
-                  id: bid.id,
-                  bidder: getCustomerDisplayName({ displayName: bid.bidderDisplayName }),
-                  amount: formatCurrency(getAmountValue(bid.amount)),
-                  placedAt: bid.placedAt,
-                  timeLabel: formatBidDateTime(bid.placedAt),
-                }))} />
+                <BidHistory bids={acceptedBids.map((bid) => {
+                  const timestamp = getBidTimestamp(bid);
+                  return {
+                    id: bid.bidId ?? bid.id,
+                    bidder: getCustomerDisplayName({ displayName: bid.bidderDisplayName }),
+                    amount: formatCurrency(getAmountValue(bid.amount)),
+                    placedAt: timestamp || '',
+                    timeLabel: timestamp ? formatBidDateTime(timestamp) : 'Time unavailable',
+                  };
+                })} />
               )}
             </div>
           </section>
