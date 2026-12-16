@@ -1283,13 +1283,13 @@
 .home-page-shell .customer-home-products > div:first-child > a {
   border: 1px solid #ff7900;
   background: #ff7900;
-  color: #fff;
+  color: #fff !important;
   box-shadow: 0 3px 10px rgba(255, 121, 0, 0.22);
 }
 
 .home-page-shell .customer-home-products > div:first-child > a:hover {
   background: #e96d00;
-  color: #fff;
+  color: #fff !important;
 }
 
 .home-page-shell .customer-home-auctions > div.grid,
