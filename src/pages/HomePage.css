@@ -1643,8 +1643,8 @@
   }
 
   .home-page-shell .home-hero-content {
-    align-items: center;
-    padding: 1rem;
+    align-items: flex-end;
+    padding: 1rem 1rem 1.15rem;
   }
 
   .home-page-shell .home-hero-content > .max-w-4xl {
@@ -1653,6 +1653,11 @@
 
   .home-page-shell .home-hero-copy {
     gap: 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0.9rem;
+    padding: 0.75rem;
+    background: linear-gradient(100deg, rgba(7, 26, 61, 0.9), rgba(7, 26, 61, 0.76));
+    backdrop-filter: blur(4px);
   }
 
   .home-page-shell .home-hero-content > .max-w-4xl > .inline-flex {
@@ -1702,7 +1707,7 @@
   }
 
   .home-page-shell .home-hero-background img {
-    object-position: 66% center;
+    object-position: center center;
   }
 
   .home-page-shell .home-hero-actions {
