@@ -1280,6 +1280,18 @@
   font-size: 0.75rem;
 }
 
+.home-page-shell .customer-home-products > div:first-child > a {
+  border: 1px solid #dbe5f2;
+  background: #fff;
+  color: #155eef;
+  box-shadow: 0 2px 8px rgba(7, 26, 61, 0.08);
+}
+
+.home-page-shell .customer-home-products > div:first-child > a:hover {
+  background: #eff6ff;
+  color: #071a3d;
+}
+
 .home-page-shell .customer-home-auctions > div.grid,
 .home-page-shell .customer-home-upcoming > div.grid,
 .home-page-shell .customer-home-ending > div.grid {
