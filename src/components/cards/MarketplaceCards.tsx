@@ -434,38 +434,38 @@ export function AuctionCard({ id, title, image, status, currentBid, winningAmoun
     ? parseWinningAmount(winningAmount)
     : null;
   return (
-    <motion.article whileHover={{ y: -4 }} transition={{ duration: 0.2 }} className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_12px_30px_-16px_rgba(15,23,42,0.28)] transition duration-300 hover:border-blue-200 hover:shadow-[0_20px_38px_-18px_rgba(37,99,235,0.3)]">
-      <div className="relative overflow-hidden rounded-t-[20px] bg-slate-100">
-        <div className="relative h-56 w-full overflow-hidden sm:h-64">
-          <img src={image} alt={title} loading="lazy" decoding="async" className="h-full w-full object-contain object-center p-3 sm:p-4" />
+    <motion.article whileHover={{ y: -3 }} transition={{ duration: 0.2 }} className="group flex h-full w-full min-w-0 max-w-[390px] flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] transition duration-300 hover:border-blue-200 hover:shadow-[0_16px_30px_-16px_rgba(37,99,235,0.28)]">
+      <div className="relative overflow-hidden rounded-t-[18px] bg-slate-100">
+        <div className="relative h-[180px] w-full overflow-hidden">
+          <img src={image} alt={title} loading="lazy" decoding="async" className="h-full w-full object-contain object-center p-3" />
         </div>
-        <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
-          <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wide shadow-sm ${isWonAuction ? 'bg-orange-500 text-white' : status === 'Live' ? 'bg-blue-600 text-white' : status === 'Upcoming' ? 'bg-orange-100 text-orange-800' : 'bg-white/95 text-slate-600'}`}>
+        <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+          <span className={`inline-flex min-h-7 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide shadow-sm ${isWonAuction ? 'bg-orange-500 text-white' : status === 'Live' ? 'bg-blue-600 text-white' : status === 'Upcoming' ? 'bg-orange-100 text-orange-800' : 'bg-white/95 text-slate-600'}`}>
             {isWonAuction ? <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> : status === 'Live' ? <span className="mr-0.5 inline-flex h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
             {isWonAuction ? 'Won' : status}
           </span>
-          <div className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+          <div className="inline-flex min-h-7 items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm">
             <Clock3 aria-hidden="true" className="h-3.5 w-3.5" /> {endsIn}
           </div>
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5 text-sm text-slate-600">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">{seller.charAt(0)}</div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 text-sm text-slate-600">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{seller.charAt(0)}</div>
             <div>
-              <p className="font-semibold text-slate-900">{seller}</p>
-              <p className="text-xs text-slate-500">{condition}</p>
+              <p className="truncate font-semibold text-slate-900">{seller}</p>
+              <p className="text-[11px] text-slate-500">{condition}</p>
             </div>
           </div>
-          {verified ? <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">Verified</span> : null}
+          {verified ? <span className="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-blue-700">Verified</span> : null}
         </div>
-        <h3 className="mt-4 min-h-[3.5rem] text-lg font-bold leading-snug text-slate-900">{title}</h3>
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-600">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5"><Gavel aria-hidden="true" className="h-3.5 w-3.5 text-blue-700" /> {participants} bids</span>
+        <h3 className="mt-3 min-h-[2.75rem] text-base font-bold leading-snug text-slate-900">{title}</h3>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1"><Gavel aria-hidden="true" className="h-3.5 w-3.5 text-blue-700" /> {participants} bids</span>
         </div>
-        <div className="mt-auto flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className={`text-base font-bold ${isWonAuction ? 'text-orange-600' : 'text-slate-700'}`}>
+        <div className="mt-auto flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className={`text-sm font-bold ${isWonAuction ? 'text-orange-600' : 'text-slate-700'}`}>
             {isWonAuction
               ? parsedWinningAmount === null
                 ? 'Winning Amount unavailable'
@@ -473,9 +473,9 @@ export function AuctionCard({ id, title, image, status, currentBid, winningAmoun
               : `${translate('currentBid')} ${formatCurrency(currentBid)}`}
           </p>
           <div className="sm:shrink-0">
-            <Link to={`/auctions/${id}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition duration-200 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto">
+            <Link to={`/auctions/${id}`} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition duration-200 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto">
               {translate('viewDetails')}
-              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
