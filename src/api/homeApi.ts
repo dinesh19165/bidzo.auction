@@ -155,10 +155,17 @@ export interface HomeBannerResponse {
   id: number | string;
   title?: string | null;
   subtitle?: string | null;
+  badgeText?: string | null;
   imageUrl?: string | null;
   mobileImageUrl?: string | null;
   buttonText?: string | null;
   buttonLink?: string | null;
+  ctaPrimaryText?: string | null;
+  ctaPrimaryUrl?: string | null;
+  ctaSecondaryText?: string | null;
+  ctaSecondaryUrl?: string | null;
+  active?: boolean;
+  isActive?: boolean;
   displayOrder?: number | null;
 }
 
