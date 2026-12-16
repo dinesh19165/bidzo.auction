@@ -1655,11 +1655,11 @@
     width: 100%;
     min-width: 0;
     gap: 0.55rem;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 1rem;
-    padding: 0.8rem;
-    background: linear-gradient(100deg, rgba(7, 26, 61, 0.82), rgba(7, 26, 61, 0.68));
-    backdrop-filter: blur(5px);
+    max-width: 13.5rem;
+    padding: 0;
+    background: transparent;
+    backdrop-filter: none;
+    text-align: left;
   }
 
   .home-page-shell .home-hero-content > .max-w-4xl > .inline-flex {
@@ -1667,6 +1667,8 @@
     padding: 0.35rem 0.65rem;
     font-size: 0.65rem;
     line-height: 1.1;
+    background: transparent;
+    box-shadow: none;
   }
 
   .home-page-shell .home-hero-content > .max-w-4xl > .inline-flex svg {
@@ -1675,9 +1677,13 @@
   }
 
   .home-page-shell .home-hero-content h1 {
-    max-width: 100%;
+    max-width: 15ch;
     font-size: clamp(1.6rem, 6.4vw, 1.9rem);
     line-height: 1.04;
+  }
+
+  .home-page-shell .home-hero-content h1 > span {
+    background-image: linear-gradient(90deg, #ff7900, #ffb547);
   }
 
   .home-page-shell .home-hero-content p {
@@ -1687,7 +1693,10 @@
   }
 
   .home-page-shell .home-hero-description {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 
   .home-page-shell .home-hero-stats {
@@ -1709,11 +1718,11 @@
   }
 
   .home-page-shell .home-hero-overlay {
-    background: linear-gradient(180deg, rgba(7, 26, 61, 0.04) 0%, rgba(7, 26, 61, 0.16) 52%, rgba(7, 26, 61, 0.38) 100%);
+    background: linear-gradient(90deg, rgba(7, 26, 61, 0.96) 0%, rgba(7, 26, 61, 0.84) 58%, rgba(7, 26, 61, 0.22) 100%);
   }
 
   .home-page-shell .home-hero-background img {
-    object-position: 66% center;
+    object-position: 72% center;
   }
 
   .home-page-shell .home-hero-has-mobile-banner .home-hero-background img {
@@ -1740,6 +1749,18 @@
     line-height: 1.15;
     text-align: center;
     white-space: normal;
+  }
+
+  .home-page-shell .home-hero-actions > a:first-child {
+    border-color: #ff7900;
+    background: #ff7900 !important;
+    color: #fff !important;
+  }
+
+  .home-page-shell .home-hero-actions > a:last-child {
+    border-color: #fff !important;
+    background: #fff !important;
+    color: #071a3d !important;
   }
 
   .home-page-shell .customer-home-categories,
