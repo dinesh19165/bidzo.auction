@@ -636,13 +636,20 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
 
 function AuctionTile({ auction, status }: { auction: AuctionResponse; status: HomeAuctionStatus }) {
   const { formatCurrency } = useLocaleContext();
-  const [remaining, setRemaining] = useState(() => countdown(auction.endAt));
+  const hasValidEndAt = Boolean(auction.endAt && Number.isFinite(new Date(auction.endAt).getTime()));
+  const [remaining, setRemaining] = useState(() => hasValidEndAt ? countdown(auction.endAt) : '');
   const title = text(auction.productName || auction.title, 'Auction');
   const currentBid = auction.currentBid;
   useEffect(() => {
-    const timer = window.setInterval(() => setRemaining(countdown(auction.endAt)), 1000);
+    if (!hasValidEndAt) {
+      setRemaining('');
+      return undefined;
+    }
+    const updateCountdown = () => setRemaining(countdown(auction.endAt));
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
-  }, [auction.endAt]);
+  }, [auction.endAt, hasValidEndAt]);
   return (
     <Link to={`/auctions/${auction.id}`} aria-label={`View ${status === 'RUNNING' ? 'live' : 'scheduled'} auction: ${title}`} className="home-auction-card group block overflow-hidden rounded-xl border border-white/10 bg-slate-900/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400/40">
       <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-slate-950/60">
@@ -657,7 +664,7 @@ function AuctionTile({ auction, status }: { auction: AuctionResponse; status: Ho
       <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
         <span className="truncate">{sellerName(auction)}</span>
         {typeof auction.bidCount === 'number' ? <span>{auction.bidCount} bids</span> : null}
-        <span className="inline-flex items-center gap-1 font-medium text-red-400"><Clock3 className="h-3 w-3" />{remaining}</span>
+        {hasValidEndAt && remaining && remaining !== 'End time unavailable' ? <span className="inline-flex items-center gap-1 font-medium text-red-400"><Clock3 className="h-3 w-3" />{remaining}</span> : null}
       </div>
       <p className="mt-1 truncate text-[10px] text-slate-500">Starting price: {auction.startingPrice == null ? 'Unavailable' : formatCurrency(String(auction.startingPrice))}</p>
       <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-cyan-300 transition group-hover:text-cyan-200">View auction <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
