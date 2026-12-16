@@ -427,61 +427,57 @@ interface AuctionCardProps {
   rating?: number;
 }
 
-export function AuctionCard({ id, title, image, status, currentBid, winningAmount, endsIn, seller='Bidzo Seller', verified=true, watchers=0, participants=0, condition='Excellent', rating }: AuctionCardProps) {
+export function AuctionCard({ id, title, image, status, currentBid, winningAmount, endsIn, seller='Bidzo Seller', verified=true, participants=0, condition='Excellent' }: AuctionCardProps) {
   const { translate, formatCurrency } = useLocaleContext();
   const isWonAuction = winningAmount !== undefined;
   const parsedWinningAmount = isWonAuction && winningAmount !== null
     ? parseWinningAmount(winningAmount)
     : null;
   return (
-    <motion.article whileHover={{ y: -8, scale: 1.01, boxShadow: '0 32px 80px -24px rgba(59,130,246,0.35)' }} transition={{ duration: 0.24 }} className="group w-full max-w-full overflow-hidden rounded-[28px] border border-white/10 bg-slate-900/80 shadow-xl shadow-slate-950/30 transition duration-300 hover:border-blue-400/40">
-      <div className="relative overflow-hidden">
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-800">
-          <img src={image} alt={title} loading="lazy" decoding="async" className="h-full w-full object-contain object-center p-2" />
+    <motion.article whileHover={{ y: -4 }} transition={{ duration: 0.2 }} className="group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_12px_30px_-16px_rgba(15,23,42,0.28)] transition duration-300 hover:border-blue-200 hover:shadow-[0_20px_38px_-18px_rgba(37,99,235,0.3)]">
+      <div className="relative overflow-hidden rounded-t-[20px] bg-slate-100">
+        <div className="relative h-56 w-full overflow-hidden sm:h-64">
+          <img src={image} alt={title} loading="lazy" decoding="async" className="h-full w-full object-contain object-center p-3 sm:p-4" />
         </div>
         <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
-          <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${isWonAuction ? 'bg-amber-400/20 text-amber-200' : status === 'Live' ? 'bg-emerald-500/15 text-emerald-300' : status === 'Upcoming' ? 'bg-amber-500/15 text-amber-300' : 'bg-slate-700/80 text-slate-300'}`}>
-            {isWonAuction ? <Trophy aria-hidden="true" className="h-3 w-3" /> : status === 'Live' ? <span className="mr-1 inline-flex h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> : null}
+          <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wide shadow-sm ${isWonAuction ? 'bg-orange-500 text-white' : status === 'Live' ? 'bg-blue-600 text-white' : status === 'Upcoming' ? 'bg-orange-100 text-orange-800' : 'bg-white/95 text-slate-600'}`}>
+            {isWonAuction ? <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> : status === 'Live' ? <span className="mr-0.5 inline-flex h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
             {isWonAuction ? 'Won' : status}
           </span>
-          <div className="inline-flex items-center gap-1 rounded-full bg-slate-950/90 px-3 py-1 text-xs text-slate-300">
-            <Clock3 className="h-3.5 w-3.5" /> {endsIn}
+          <div className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+            <Clock3 aria-hidden="true" className="h-3.5 w-3.5" /> {endsIn}
           </div>
         </div>
       </div>
-      <div className="p-5">
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500/10 text-sm font-semibold text-blue-200">{seller.charAt(0)}</div>
+          <div className="flex min-w-0 items-center gap-2.5 text-sm text-slate-600">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">{seller.charAt(0)}</div>
             <div>
-              <p className="font-semibold text-white">{seller}</p>
-              <p className="text-xs text-slate-400">{condition}</p>
+              <p className="font-semibold text-slate-900">{seller}</p>
+              <p className="text-xs text-slate-500">{condition}</p>
             </div>
           </div>
-          {verified ? <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">Verified</span> : null}
+          {verified ? <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">Verified</span> : null}
         </div>
-        <h3 className="mt-4 text-lg font-semibold text-white">{title}</h3>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          {typeof watchers === 'number' && watchers > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1"><Users className="h-3 w-3" /> {watchers} watchers</span>
-          ) : null}
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1"><Gavel className="h-3 w-3" /> {participants} bids</span>
-          {typeof rating === 'number' ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1"><Star className="h-3 w-3" /> {rating}</span>
-          ) : null}
+        <h3 className="mt-4 min-h-[3.5rem] text-lg font-bold leading-snug text-slate-900">{title}</h3>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5"><Gavel aria-hidden="true" className="h-3.5 w-3.5 text-blue-700" /> {participants} bids</span>
         </div>
-        <p className={`mt-4 text-sm ${isWonAuction ? 'font-semibold text-amber-200' : 'text-slate-400'}`}>
-          {isWonAuction
-            ? parsedWinningAmount === null
-              ? 'Winning Amount unavailable'
-              : `Winning Amount ${formatAuctionCurrency(parsedWinningAmount)}`
-            : `${translate('currentBid')} ${formatCurrency(currentBid)}`}
-        </p>
-        <div className="mt-5">
-          <Link to={`/auctions/${id}`} className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-all duration-250 hover:-translate-y-0.5 hover:bg-blue-500">
-            {translate('viewDetails')}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+        <div className="mt-auto flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className={`text-base font-bold ${isWonAuction ? 'text-orange-600' : 'text-slate-700'}`}>
+            {isWonAuction
+              ? parsedWinningAmount === null
+                ? 'Winning Amount unavailable'
+                : `Winning Amount ${formatAuctionCurrency(parsedWinningAmount)}`
+              : `${translate('currentBid')} ${formatCurrency(currentBid)}`}
+          </p>
+          <div className="sm:shrink-0">
+            <Link to={`/auctions/${id}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition duration-200 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto">
+              {translate('viewDetails')}
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </div>
     </motion.article>

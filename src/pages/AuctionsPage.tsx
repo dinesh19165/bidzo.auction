@@ -72,9 +72,9 @@ export function AuctionsPage() {
   return (
     <SectionShell title="Auctions" subtitle="Live, upcoming, and closed bidding">
       {loading ? (
-        <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="rounded-[28px] border border-white/10 bg-slate-900/80 p-5">
+            <div key={index} className="rounded-[20px] border border-slate-200 bg-white p-5 shadow-sm">
               <SkeletonCard />
             </div>
           ))}
@@ -84,7 +84,7 @@ export function AuctionsPage() {
       ) : auctions.length === 0 ? (
         <EmptyState title="No auctions found" description="There are no auctions available right now. Please check back later." />
       ) : (
-        <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {auctions.map((item) => (
             <AuctionCard
               key={item.id}
