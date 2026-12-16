@@ -1280,16 +1280,18 @@
   font-size: 0.75rem;
 }
 
-.home-page-shell .customer-home-products > div:first-child > a {
+.home-page-shell .customer-home-products .home-browse-marketplace-button {
   border: 1px solid #ff7900;
-  background: #ff7900;
+  background: #ff7900 !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff;
   box-shadow: 0 3px 10px rgba(255, 121, 0, 0.22);
 }
 
-.home-page-shell .customer-home-products > div:first-child > a:hover {
-  background: #e96d00;
+.home-page-shell .customer-home-products .home-browse-marketplace-button:hover {
+  background: #e96d00 !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff;
 }
 
 .home-page-shell .customer-home-auctions > div.grid,
