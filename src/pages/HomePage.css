@@ -909,19 +909,61 @@
 }
 
 .home-page-header .header-logo {
-  border-radius: 0.75rem;
-  background: #fff;
-  padding: 0.2rem 0.45rem;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
 }
 
 .home-page-header .mobile-header-icon-control {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.12);
+  border-color: #ff7900;
+  background: #ff7900;
   color: #fff;
+  box-shadow: 0 3px 10px rgba(7, 26, 61, 0.18);
 }
 
 .home-page-header .mobile-header-icon-control:hover {
-  background: rgba(255, 255, 255, 0.2);
+  border-color: #e66e00;
+  background: #e66e00;
+}
+
+.home-page-header .home-header-cart,
+.home-page-header .home-header-notification {
+  height: 2.5rem;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 9999px;
+  background: #ff7900;
+  padding: 0;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(7, 26, 61, 0.18);
+}
+
+.home-page-header .home-header-cart:hover,
+.home-page-header .home-header-notification:hover {
+  background: #e66e00;
+  color: #fff;
+}
+
+.home-page-header .home-header-live-auction {
+  border-radius: 9999px;
+  background: #ff7900;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(7, 26, 61, 0.16);
+}
+
+.home-page-header .home-header-live-auction:hover {
+  background: #e66e00;
+  color: #fff;
+}
+
+.home-page-header .home-header-account {
+  color: #fff;
+}
+
+.home-page-header .home-header-account:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
 }
 
 .home-page-header .customer-location-control {
@@ -1496,6 +1538,11 @@
 
   .home-page-header .header-logo img {
     width: clamp(7rem, 36vw, 9.25rem);
+  }
+
+  .home-page-header .header-logo {
+    background: transparent;
+    padding: 0 0.75rem;
   }
 
   .home-page-header .mobile-location-picker {
