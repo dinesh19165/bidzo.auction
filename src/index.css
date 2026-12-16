@@ -4353,3 +4353,65 @@ html.theme-light .featured-products-section article.group:hover {
     max-width: 5rem;
   }
 }
+
+.auction-card-overlay {
+  background-color: #020617;
+}
+
+.auction-card-gradient {
+  background: linear-gradient(
+    to top,
+    rgba(3, 10, 30, 0.96) 0%,
+    rgba(5, 15, 40, 0.82) 35%,
+    rgba(5, 15, 40, 0.45) 58%,
+    rgba(5, 15, 40, 0) 100%
+  );
+}
+
+.auction-card-title,
+.auction-card-seller,
+.auction-card-white-text,
+.auction-card-white-icon {
+  color: #fff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.auction-card-muted-text,
+.auction-card-timing {
+  color: rgba(255, 255, 255, 0.9) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.auction-card-winning-amount {
+  color: #ff8500 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.auction-card-status {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #0f172a !important;
+}
+
+.auction-card-status-icon {
+  color: #334155 !important;
+}
+
+.auction-card-won-badge,
+.auction-card-upcoming-badge {
+  background-color: #ff8500;
+  color: #fff !important;
+}
+
+.auction-card-live-badge {
+  background-color: #1769ff;
+  color: #fff !important;
+}
+
+.auction-card-ended-badge {
+  background-color: rgba(15, 23, 42, 0.9);
+  color: #fff !important;
+}
+
+.auction-card-divider {
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}

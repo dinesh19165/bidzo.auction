@@ -451,38 +451,45 @@ export function AuctionCard({ id, title, image, status, currentBid, winningAmoun
       ? startingPrice === undefined ? 'Price unavailable' : formatCurrency(startingPrice)
       : formatCurrency(currentBid);
   const stateLabel = isWonAuction ? 'Ended' : status;
+  const badgeTone = isWonAuction
+    ? 'auction-card-won-badge'
+    : status === 'Live'
+      ? 'auction-card-live-badge'
+      : status === 'Upcoming'
+        ? 'auction-card-upcoming-badge'
+        : 'auction-card-ended-badge';
   return (
-    <motion.article whileHover={{ y: -4, scale: 1.01 }} transition={{ duration: 0.2 }} className="group relative isolate h-[380px] w-full min-w-0 max-w-[390px] overflow-hidden rounded-[20px] border border-white/80 bg-slate-900 shadow-[0_14px_32px_-18px_rgba(15,23,42,0.55)] transition-shadow duration-300 hover:shadow-[0_20px_38px_-16px_rgba(37,99,235,0.4)]">
+    <motion.article whileHover={{ y: -4, scale: 1.01 }} transition={{ duration: 0.2 }} className="auction-card-overlay group relative isolate h-[380px] w-full min-w-0 max-w-[390px] overflow-hidden rounded-[20px] border border-white/80 shadow-[0_14px_32px_-18px_rgba(15,23,42,0.55)] transition-shadow duration-300 hover:shadow-[0_20px_38px_-16px_rgba(37,99,235,0.4)]">
       <img src={image} alt={title} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-950/5" />
+      <div aria-hidden="true" className="auction-card-gradient absolute inset-0" />
       <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
-        <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide shadow-lg ${isWonAuction ? 'bg-orange-500 text-white' : status === 'Live' ? 'bg-blue-600 text-white' : status === 'Upcoming' ? 'bg-orange-500 text-white' : 'bg-slate-800/90 text-white'}`}>
+        <span className={`auction-card-badge ${badgeTone} inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide shadow-lg`}>
           {isWonAuction ? <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> : status === 'Live' ? <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
           {isWonAuction ? 'Won' : status}
         </span>
         <div className="flex max-w-[58%] flex-col items-end gap-1 text-right">
-          <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-slate-950/60 px-3 py-1 text-[11px] font-semibold text-white shadow-lg backdrop-blur-sm">
-            <Clock3 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span className="auction-card-status inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold shadow-lg">
+            <Clock3 aria-hidden="true" className="auction-card-status-icon h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{stateLabel}</span>
           </span>
-          {status === 'Live' && endsIn ? <span className="rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-medium text-white/90 backdrop-blur-sm">{endsIn}</span> : null}
-          {status === 'Upcoming' && startDateLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-medium text-white/90 backdrop-blur-sm"><CalendarDays aria-hidden="true" className="h-3 w-3" />{startDateLabel}</span> : null}
+          {status === 'Live' && endsIn ? <span className="auction-card-timing rounded-full px-2.5 py-1 text-[10px] font-medium backdrop-blur-sm">{endsIn}</span> : null}
+          {status === 'Upcoming' && startDateLabel ? <span className="auction-card-timing inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium backdrop-blur-sm"><CalendarDays aria-hidden="true" className="h-3 w-3" />{startDateLabel}</span> : null}
         </div>
       </div>
-      <div className="absolute inset-x-0 bottom-0 z-10 p-4 text-white sm:p-5">
-        <h3 className="line-clamp-2 min-h-[3.5rem] break-words text-lg font-bold leading-snug text-white drop-shadow-sm">{title}</h3>
+      <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-5">
+        <h3 className="auction-card-title line-clamp-2 min-h-[3.5rem] break-words text-xl font-bold leading-snug drop-shadow-sm">{title}</h3>
         <div className="mt-2 flex min-w-0 items-center gap-2">
-          <Store aria-hidden="true" className="h-4 w-4 shrink-0 text-white/90" />
+          <Store aria-hidden="true" className="auction-card-white-icon h-4 w-4 shrink-0" />
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white">{seller}</p>
-            <p className="truncate text-[11px] text-white/75">{condition}{verified ? ' · Verified' : ''}</p>
+            <p className="auction-card-seller truncate text-[15px] font-semibold">{seller}</p>
+            <p className="auction-card-muted-text truncate text-[11px]">{condition}{verified ? ' · Verified' : ''}</p>
           </div>
         </div>
-        <div className="mt-3 flex items-end justify-between gap-3 border-t border-white/30 pt-3">
+        <div className="auction-card-divider mt-3 flex items-end justify-between gap-3 border-t pt-3">
           <div className="min-w-0 flex-1">
-            <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-white/90"><Gavel aria-hidden="true" className="h-3.5 w-3.5 text-blue-200" />{participants} bids</p>
-            <p className="mt-1 text-[10px] font-medium text-white/75">{amountLabel}</p>
-            <p className={`truncate text-lg font-extrabold leading-tight ${isWonAuction ? 'text-orange-400' : 'text-white'}`}>{amountValue}</p>
+            <p className="auction-card-white-text inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] font-medium"><Gavel aria-hidden="true" className="auction-card-white-icon h-4 w-4" />{participants} bids</p>
+            <p className="auction-card-white-text mt-1 text-[15px] font-medium">{amountLabel}</p>
+            <p className={`break-words text-2xl font-extrabold leading-tight ${isWonAuction ? 'auction-card-winning-amount' : 'auction-card-white-text'}`}>{amountValue}</p>
           </div>
           <Link to={`/auctions/${id}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-950/30 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
             {translate('viewDetails')}
