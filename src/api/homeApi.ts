@@ -131,6 +131,7 @@ export interface AuctionResponse {
   endAt?: string | null;
   startingPrice?: number | string | null;
   currentBid?: number | string | null;
+  winningAmount?: number | string | null;
   bidCount?: number | null;
   status?: 'SCHEDULED' | 'RUNNING' | 'ENDED' | 'CANCELLED' | string;
   productId?: number | string | null;

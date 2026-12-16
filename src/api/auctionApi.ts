@@ -28,6 +28,7 @@ export interface AuctionResponse {
   endAt: string;
   startingPrice: string;
   status: 'SCHEDULED' | 'RUNNING' | 'ENDED' | 'CANCELLED' | string;
+  winningAmount?: string | number | null;
   productId?: number;
   vendorId?: number;
   createdAt?: string;
@@ -318,6 +319,8 @@ function mapAuction(
     backendStatus: auction.status,
 
     currentBid: stats.currentBid,
+
+    winningAmount: auction.winningAmount ?? null,
 
     endsIn: formatRelativeCountdown(
       auction.startAt,

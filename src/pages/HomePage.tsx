@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Gavel, Heart, MoreHorizontal, Radio, Sparkles, Timer, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Heart, MoreHorizontal, Sparkles, Users } from 'lucide-react';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getProductPromotionAdvertisements, type PublicAdvertisementResponse } from '../api/advertisementApi';
 import { getFeaturedProducts, getHomeData, getHomeDeals, mapHomeProductListing, type AuctionResponse, type CategoryResponse, type HomeBannerResponse, type HomeDataResponse, type HomeDealResponse, type HomeReviewResponse, type ProductResponse } from '../api/homeApi';
 import { searchMarketplace } from '../api/marketplaceSearchApi';
 import { getPublicPromotionalBanners, type PromotionalBanner } from '../api/promotionalBannerApi';
-import { getAuctions, type AuctionListItem } from '../api/auctionApi';
+import { getAuctions, getEffectiveAuctionStatus, type AuctionListItem } from '../api/auctionApi';
 import { CategoryIcon } from '../components/categories/CategoryIcon';
 import { API_BASE_URL } from '../api/apiClient';
 import { ProductCard, ReviewCard } from '../components/cards/MarketplaceCards';
 import { EmptyState, ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
-import { filterEndingSoonHomeAuctions, filterHomeAuctions, type HomeAuctionStatus } from '../utils/homeAuctions';
+import { filterHomeAuctions } from '../utils/homeAuctions';
 import { useWishlist } from '../context/WishlistContext';
 import { showToast } from '../components/ui/toast';
 import { StockBadge } from '../components/common/StockBadge';
@@ -523,6 +523,7 @@ function toHomeAuction(item: AuctionListItem): AuctionResponse {
     endAt: item.endAt,
     startingPrice: item.startingPrice,
     currentBid: item.currentBid,
+    winningAmount: item.winningAmount,
     bidCount: item.participants,
     status: item.backendStatus,
     productId: item.productId,
@@ -634,7 +635,7 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
   );
 }
 
-type HomeAuctionCardVariant = 'live' | 'scheduled' | 'ending';
+type HomeAuctionCardVariant = 'live' | 'scheduled' | 'ended';
 
 function formatAuctionStart(startAt?: string | null): string | null {
   if (!startAt) return null;
@@ -643,18 +644,13 @@ function formatAuctionStart(startAt?: string | null): string | null {
   return start.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-function AuctionTile({ auction, status, variant }: { auction: AuctionResponse; status: HomeAuctionStatus; variant: HomeAuctionCardVariant }) {
-  const { formatCurrency } = useLocaleContext();
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const { getItem, isPending, toggle } = useWishlist();
-  const wishlistParams = { itemType: 'AUCTION' as const, auctionId: Number(auction.id) };
-  const wishlisted = Boolean(getItem(wishlistParams));
-  const favoritePending = isPending(wishlistParams);
-  const hasValidEndAt = variant === 'ending' && Boolean(auction.endAt && Number.isFinite(new Date(auction.endAt).getTime()));
+function AuctionTile({ auction, variant }: { auction: AuctionResponse; variant: HomeAuctionCardVariant }) {
+  const { formatCurrency, parseCurrency } = useLocaleContext();
+  const hasValidEndAt = variant === 'live' && Boolean(auction.endAt && Number.isFinite(new Date(auction.endAt).getTime()));
   const [remaining, setRemaining] = useState(() => hasValidEndAt ? countdown(auction.endAt) : '');
   const title = text(auction.productName || auction.title, 'Auction');
-  const currentBid = auction.currentBid;
+  const amount = variant === 'live' ? auction.currentBid : variant === 'scheduled' ? auction.startingPrice : auction.winningAmount;
+  const amountLabel = variant === 'live' ? 'Current bid' : variant === 'scheduled' ? 'Starting price' : 'Winning amount';
   const startLabel = variant === 'scheduled' ? formatAuctionStart(auction.startAt) : null;
   useEffect(() => {
     if (!hasValidEndAt) {
@@ -666,55 +662,29 @@ function AuctionTile({ auction, status, variant }: { auction: AuctionResponse; s
     const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
   }, [auction.endAt, hasValidEndAt]);
-  const toggleFavorite = async (event: ReactMouseEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (favoritePending) return;
-    if (!user || (user.type !== 'customer' && user.role !== 'CUSTOMER')) {
-      showToast('Sign in to save items', 'Log in as a customer to use your wishlist.', 'info');
-      navigate('/login');
-      return;
-    }
-    try {
-      await toggle(wishlistParams);
-      showToast(wishlisted ? 'Removed from favourites' : 'Added to favourites', '', wishlisted ? 'info' : 'success');
-    } catch (reason) {
-      showToast('Unable to update favourites', reason instanceof Error ? reason.message : 'Please try again.', 'warning');
-    }
-  };
-  const statusLabel = variant === 'live' ? 'LIVE' : variant === 'scheduled' ? 'UPCOMING' : 'ENDS SOON';
+  const statusLabel = variant === 'live' ? 'LIVE' : variant === 'scheduled' ? 'SCHEDULED' : 'ENDED';
+  const amountText = amount == null ? 'Unavailable' : formatCurrency(parseCurrency(String(amount)));
   return (
     <article className={`home-auction-card home-auction-card-${variant}`}>
-      <Link to={`/auctions/${auction.id}`} aria-label={`View ${variant === 'live' ? 'live' : variant === 'ending' ? 'ending soon' : 'scheduled'} auction: ${title}`} className="home-auction-card-link">
+      <Link to={`/auctions/${auction.id}`} aria-label={`View ${variant} auction: ${title}`} className="home-auction-card-link">
         <div className="home-auction-card-image">
           <img src={imageUrl(auction.imageUrl || auction.image)} alt={title} loading="lazy" />
           <span className={`home-auction-card-status home-auction-card-status-${variant}`}>{statusLabel}</span>
         </div>
         <div className="home-auction-card-content">
           <h3 title={title}>{title}</h3>
-          {variant === 'scheduled' ? (
-            startLabel ? <p className="home-auction-start"><CalendarDays aria-hidden="true" />Starts {startLabel}</p> : null
-          ) : (
-            <>
-              <div className="home-auction-card-bid-row">
-                <span className="home-auction-card-price">{currentBid == null ? 'Unavailable' : formatCurrency(String(currentBid))}</span>
-                {typeof auction.bidCount === 'number' ? <span className="home-auction-card-bids"><Users aria-hidden="true" />{auction.bidCount} bids</span> : null}
-              </div>
-              {variant === 'ending' && hasValidEndAt && remaining && remaining !== 'End time unavailable' ? <p className="home-auction-countdown"><Clock3 aria-hidden="true" />Ends in {remaining}</p> : null}
-            </>
-          )}
+          <div className="home-auction-card-bid-row">
+            <div className="home-auction-card-amount">
+              <span className="home-auction-card-amount-label">{amountLabel}</span>
+              <span className="home-auction-card-price">{amountText}</span>
+            </div>
+            {variant !== 'scheduled' && typeof auction.bidCount === 'number' ? <span className="home-auction-card-bids"><Users aria-hidden="true" />{auction.bidCount} bids</span> : null}
+          </div>
+          {startLabel ? <p className="home-auction-start"><CalendarDays aria-hidden="true" />{startLabel}</p> : null}
+          {variant === 'live' && hasValidEndAt && remaining && remaining !== 'End time unavailable' && remaining !== 'Ended' ? <p className="home-auction-countdown"><Clock3 aria-hidden="true" />Ends in {remaining}</p> : null}
+          <span className="home-auction-card-details">View Details <ChevronRight aria-hidden="true" /></span>
         </div>
       </Link>
-      <button
-        type="button"
-        aria-label={wishlisted ? `Remove ${title} from wishlist` : `Add ${title} to wishlist`}
-        aria-pressed={wishlisted}
-        disabled={favoritePending}
-        onClick={(event) => void toggleFavorite(event)}
-        className={`home-auction-wishlist${wishlisted ? ' is-saved' : ''}`}
-      >
-        <Heart aria-hidden="true" className="h-4 w-4" />
-      </button>
     </article>
   );
 }
@@ -810,6 +780,8 @@ export function HomePage() {
   const navigate = useNavigate();
   const { user, authReady } = useAuth();
   const [homeData, setHomeData] = useState<HomeDataResponse | null>(null);
+  const [auctionRecords, setAuctionRecords] = useState<AuctionResponse[]>([]);
+  const [selectedAuctionTab, setSelectedAuctionTab] = useState<HomeAuctionCardVariant>('live');
   const [homeAdvertisements, setHomeAdvertisements] = useState<PublicAdvertisementResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -858,6 +830,7 @@ export function HomePage() {
           .map(enrichProduct),
       );
       const homeAuctions = auctionItems.map(toHomeAuction);
+      setAuctionRecords(homeAuctions);
       const liveAuctions = data.liveAuctions?.length ? mergeHomeAuctionImages(data.liveAuctions, homeAuctions) : homeAuctions;
       const upcomingAuctions = data.upcomingAuctions?.length ? mergeHomeAuctionImages(data.upcomingAuctions, homeAuctions) : homeAuctions;
       const endingSoonAuctions = data.endingSoonAuctions?.length ? mergeHomeAuctionImages(data.endingSoonAuctions, homeAuctions) : homeAuctions;
@@ -946,9 +919,15 @@ export function HomePage() {
   if (error || !homeData) return <div className="mx-auto max-w-2xl px-4 py-24"><ErrorState title="Unable to load marketplace data." description={error || 'No marketplace data is available.'} /><button type="button" onClick={load} className="mt-4 rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white">Retry</button></div>;
 
   const featured = (homeData.featuredProducts ?? []).filter((product) => product.sellingType !== 'AUCTION');
-  const liveAuctions = filterHomeAuctions(homeData.liveAuctions ?? [], 'RUNNING', currentTime);
-  const scheduledAuctions = filterHomeAuctions(homeData.upcomingAuctions ?? [], 'SCHEDULED', currentTime);
-  const endingSoon = filterEndingSoonHomeAuctions(homeData.endingSoonAuctions ?? [], currentTime);
+  const liveAuctions = filterHomeAuctions(homeData.liveAuctions ?? auctionRecords, 'RUNNING', currentTime);
+  const scheduledAuctions = filterHomeAuctions(homeData.upcomingAuctions ?? auctionRecords, 'SCHEDULED', currentTime);
+  const endedAuctions = auctionRecords.filter((auction) => getEffectiveAuctionStatus(auction.status, auction.startAt, auction.endAt) === 'ENDED');
+  const auctionTabs = [
+    { id: 'live' as const, label: 'Live Auctions', auctions: liveAuctions },
+    { id: 'scheduled' as const, label: 'Scheduled Auctions', auctions: scheduledAuctions },
+    { id: 'ended' as const, label: 'Ended Auctions', auctions: endedAuctions },
+  ].filter((tab) => tab.auctions.length > 0);
+  const activeAuctionTab = auctionTabs.find((tab) => tab.id === selectedAuctionTab) ?? auctionTabs[0];
   const stats = { ...homeData.stats, liveAuctions: liveAuctions.length };
   const recent = homeData.recentProducts ?? [];
   const popular = homeData.popularProducts ?? [];
@@ -991,26 +970,17 @@ export function HomePage() {
       )}
     </section>
     <DealsOfTheDay reducedMotion={reducedMotion} />
-    {liveAuctions.length > 0 ? <section className="customer-home-auctions customer-home-auctions-live mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+    {activeAuctionTab ? <section className="customer-home-auction-tabs mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8" aria-labelledby="home-auctions-heading">
       <div className="home-auction-section-heading">
-        <div className="home-auction-section-title"><span className="home-auction-section-icon"><Radio aria-hidden="true" /></span><h2>Live Auctions</h2><span className="home-auction-section-badge">LIVE NOW</span></div>
+        <h2 id="home-auctions-heading">Auctions</h2>
         <Link to="/auctions" className="home-auction-view-all">View All <ChevronRight aria-hidden="true" /></Link>
       </div>
-      <div className="home-auction-grid">{liveAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" variant="live" />)}</div>
-    </section> : null}
-    {scheduledAuctions.length > 0 ? <section className="customer-home-upcoming customer-home-auctions-scheduled mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-      <div className="home-auction-section-heading">
-        <div className="home-auction-section-title"><span className="home-auction-section-icon"><CalendarDays aria-hidden="true" /></span><h2>Scheduled Auctions</h2><span className="home-auction-section-badge">UPCOMING</span></div>
-        <Link to="/auctions" className="home-auction-view-all">View All <ChevronRight aria-hidden="true" /></Link>
+      <div className="home-auction-tab-list" role="tablist" aria-label="Auction categories">
+        {auctionTabs.map((tab) => <button key={tab.id} id={`home-auction-tab-${tab.id}`} type="button" role="tab" aria-selected={activeAuctionTab.id === tab.id} aria-controls="home-auction-panel" onClick={() => setSelectedAuctionTab(tab.id)} className={`home-auction-tab${activeAuctionTab.id === tab.id ? ' is-active' : ''}`}>{tab.label}</button>)}
       </div>
-      <div className="home-auction-grid">{scheduledAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="SCHEDULED" variant="scheduled" />)}</div>
-    </section> : null}
-    {endingSoon.length > 0 ? <section className="customer-home-ending customer-home-auctions-ending mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-      <div className="home-auction-section-heading">
-        <div className="home-auction-section-title"><span className="home-auction-section-icon"><Timer aria-hidden="true" /></span><h2>Ending Soon</h2><span className="home-auction-section-badge">ENDS SOON</span></div>
-        <Link to="/auctions" className="home-auction-view-all">View All <ChevronRight aria-hidden="true" /></Link>
+      <div id="home-auction-panel" role="tabpanel" aria-labelledby={`home-auction-tab-${activeAuctionTab.id}`}>
+        <div className="home-auction-grid">{activeAuctionTab.auctions.map((auction) => <AuctionTile key={auction.id} auction={auction} variant={activeAuctionTab.id} />)}</div>
       </div>
-      <div className="home-auction-grid">{endingSoon.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" variant="ending" />)}</div>
     </section> : null}
     <ProductSection title="Featured products" products={featured} categories={categories} emptyTitle="No featured products yet" emptyDescription="Featured products will appear here when available." />
     <ProductSection title="Recently added" products={recent} categories={categories} emptyTitle="No recently added products" emptyDescription="New products will appear here when available." />
