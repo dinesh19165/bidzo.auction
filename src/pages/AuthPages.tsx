@@ -550,7 +550,7 @@ export function LoginPage() {
               <UserRound className="h-5 w-5 md:h-4 md:w-4" /> Customer Login
             </button>
             <button type="button" aria-pressed={selectedRole === 'vendor'} onClick={() => setSelectedRole('vendor')} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-2 text-xs font-semibold transition sm:text-sm md:min-h-10 ${selectedRole === 'vendor' ? 'bg-blue-700 text-white shadow-md shadow-blue-900/20' : theme === 'dark' ? 'text-slate-300 hover:bg-white/5' : 'text-slate-700 hover:bg-white'}`}>
-              <Store className="h-5 w-5 md:h-4 md:w-4" /> Seller / Host Login
+              <Store className="h-5 w-5 md:h-4 md:w-4" /> Seller Login
             </button>
           </div>
 
