@@ -152,7 +152,7 @@ body {
 }
 
 .auction-detail-layout {
-  grid-template-areas: "live" "bidding" "gallery";
+  grid-template-areas: "live" "bidding" "gallery" "specifications";
 }
 
 .auction-detail-live {
@@ -167,11 +167,15 @@ body {
   grid-area: gallery;
 }
 
+.auction-detail-specifications {
+  grid-area: specifications;
+}
+
 @media (min-width: 768px) {
   .auction-detail-layout {
     grid-template-areas:
       "live bidding"
-      "gallery bidding";
+      "gallery specifications";
   }
 }
 
@@ -180,7 +184,7 @@ body {
     grid-template-columns: minmax(0, 65fr) minmax(340px, 35fr);
     grid-template-areas:
       "live bidding"
-      "live gallery";
+      "specifications gallery";
   }
 
   .auction-detail-live {
@@ -193,6 +197,7 @@ body {
 
   .auction-detail-live [aria-label="Customer live auction video"] [class~="aspect-video"] {
     width: 100%;
+    min-height: clamp(480px, 39vw, 700px);
     max-height: 700px;
   }
 

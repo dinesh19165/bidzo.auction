@@ -1094,39 +1094,39 @@ export function AuctionDetailPage() {
             </div>
           </div>
         </section>
-      </div>
 
-      <div className="mt-8 divide-y divide-[var(--border-color)] border-y border-[var(--border-color)]">
-        <section aria-labelledby="auction-description-heading" className="py-5">
-          <h2 id="auction-description-heading" className="text-lg font-semibold text-[var(--text-primary)]">Auction details</h2>
-          <p className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-[var(--text-secondary)] [overflow-wrap:anywhere]">{auction.description || 'No description available for this auction.'}</p>
-        </section>
-        <section aria-labelledby="auction-information-heading" className="py-5">
-          <h2 id="auction-information-heading" className="text-lg font-semibold text-[var(--text-primary)]">Auction information</h2>
-          <dl className="mt-3 grid min-w-0 grid-cols-1 divide-y divide-[var(--border-color)] sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0">
-            {[
-              ['Status', statusLabel],
-              ['Start time', formatDateTime(auction.startAt)],
-              ['End time', formatDateTime(auction.endAt)],
-              ['Bid count', String(bids.length)],
-              ['Auction ID', String(auction.id)],
-              ['Seller', auction.vendorId ? `Vendor ${auction.vendorId}` : 'Verified seller'],
-              ['Product', auction.productId ? `#${auction.productId}` : 'N/A'],
-              ['Auction created', formatDateTime(auction.createdAt)],
-            ].map(([label, value]) => (
-              <div key={label} className="grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3 border-b border-[var(--border-color)] py-2.5 text-sm sm:gap-4">
-                <dt className="break-words text-[var(--text-muted)] [overflow-wrap:anywhere]">{label}</dt>
-                <dd className="break-words text-[var(--text-secondary)] [overflow-wrap:anywhere]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        {auction.productId && productDetails?.specifications?.length ? (
-          <section aria-labelledby="auction-specifications-heading" className="py-5">
-            <h2 id="auction-specifications-heading" className="text-lg font-semibold text-[var(--text-primary)]">Specifications</h2>
-            <div className="mt-3"><ProductSpecification specs={productDetails.specifications} /></div>
+        <div className="auction-detail-specifications min-w-0 divide-y divide-[var(--border-color)] border-y border-[var(--border-color)] md:self-start">
+          <section aria-labelledby="auction-description-heading" className="py-5">
+            <h2 id="auction-description-heading" className="text-lg font-semibold text-[var(--text-primary)]">Auction details</h2>
+            <p className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-[var(--text-secondary)] [overflow-wrap:anywhere]">{auction.description || 'No description available for this auction.'}</p>
           </section>
-        ) : null}
+          <section aria-labelledby="auction-information-heading" className="py-5">
+            <h2 id="auction-information-heading" className="text-lg font-semibold text-[var(--text-primary)]">Auction information</h2>
+            <dl className="mt-3 grid min-w-0 grid-cols-1 divide-y divide-[var(--border-color)] sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0">
+              {[
+                ['Status', statusLabel],
+                ['Start time', formatDateTime(auction.startAt)],
+                ['End time', formatDateTime(auction.endAt)],
+                ['Bid count', String(bids.length)],
+                ['Auction ID', String(auction.id)],
+                ['Seller', auction.vendorId ? `Vendor ${auction.vendorId}` : 'Verified seller'],
+                ['Product', auction.productId ? `#${auction.productId}` : 'N/A'],
+                ['Auction created', formatDateTime(auction.createdAt)],
+              ].map(([label, value]) => (
+                <div key={label} className="grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3 border-b border-[var(--border-color)] py-2.5 text-sm sm:gap-4">
+                  <dt className="break-words text-[var(--text-muted)] [overflow-wrap:anywhere]">{label}</dt>
+                  <dd className="break-words text-[var(--text-secondary)] [overflow-wrap:anywhere]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          {auction.productId && productDetails?.specifications?.length ? (
+            <section aria-labelledby="auction-specifications-heading" className="py-5">
+              <h2 id="auction-specifications-heading" className="text-lg font-semibold text-[var(--text-primary)]">Specifications</h2>
+              <div className="mt-3"><ProductSpecification specs={productDetails.specifications} /></div>
+            </section>
+          ) : null}
+        </div>
       </div>
     </main>
   );
