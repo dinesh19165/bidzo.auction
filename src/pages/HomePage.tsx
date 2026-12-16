@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Gavel, Heart, MoreHorizontal, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Gavel, Heart, MoreHorizontal, Radio, Sparkles, Timer, Users } from 'lucide-react';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getProductPromotionAdvertisements, type PublicAdvertisementResponse } from '../api/advertisementApi';
@@ -634,12 +634,28 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
   );
 }
 
-function AuctionTile({ auction, status }: { auction: AuctionResponse; status: HomeAuctionStatus }) {
+type HomeAuctionCardVariant = 'live' | 'scheduled' | 'ending';
+
+function formatAuctionStart(startAt?: string | null): string | null {
+  if (!startAt) return null;
+  const start = new Date(startAt);
+  if (!Number.isFinite(start.getTime())) return null;
+  return start.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+function AuctionTile({ auction, status, variant }: { auction: AuctionResponse; status: HomeAuctionStatus; variant: HomeAuctionCardVariant }) {
   const { formatCurrency } = useLocaleContext();
-  const hasValidEndAt = Boolean(auction.endAt && Number.isFinite(new Date(auction.endAt).getTime()));
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { getItem, isPending, toggle } = useWishlist();
+  const wishlistParams = { itemType: 'AUCTION' as const, auctionId: Number(auction.id) };
+  const wishlisted = Boolean(getItem(wishlistParams));
+  const favoritePending = isPending(wishlistParams);
+  const hasValidEndAt = variant === 'ending' && Boolean(auction.endAt && Number.isFinite(new Date(auction.endAt).getTime()));
   const [remaining, setRemaining] = useState(() => hasValidEndAt ? countdown(auction.endAt) : '');
   const title = text(auction.productName || auction.title, 'Auction');
   const currentBid = auction.currentBid;
+  const startLabel = variant === 'scheduled' ? formatAuctionStart(auction.startAt) : null;
   useEffect(() => {
     if (!hasValidEndAt) {
       setRemaining('');
@@ -650,25 +666,56 @@ function AuctionTile({ auction, status }: { auction: AuctionResponse; status: Ho
     const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
   }, [auction.endAt, hasValidEndAt]);
+  const toggleFavorite = async (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (favoritePending) return;
+    if (!user || (user.type !== 'customer' && user.role !== 'CUSTOMER')) {
+      showToast('Sign in to save items', 'Log in as a customer to use your wishlist.', 'info');
+      navigate('/login');
+      return;
+    }
+    try {
+      await toggle(wishlistParams);
+      showToast(wishlisted ? 'Removed from favourites' : 'Added to favourites', '', wishlisted ? 'info' : 'success');
+    } catch (reason) {
+      showToast('Unable to update favourites', reason instanceof Error ? reason.message : 'Please try again.', 'warning');
+    }
+  };
+  const statusLabel = variant === 'live' ? 'LIVE' : variant === 'scheduled' ? 'UPCOMING' : 'ENDS SOON';
   return (
-    <Link to={`/auctions/${auction.id}`} aria-label={`View ${status === 'RUNNING' ? 'live' : 'scheduled'} auction: ${title}`} className="home-auction-card group block overflow-hidden rounded-xl border border-white/10 bg-slate-900/80 p-2.5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400/40">
-      <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-slate-950/60">
-        <img src={imageUrl(auction.imageUrl || auction.image)} alt={title} className="h-full w-full object-cover" loading="lazy" />
-        <span className={`absolute left-2 top-2 rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${status === 'RUNNING' ? 'bg-emerald-500/15 text-emerald-200' : 'bg-amber-500/15 text-amber-200'}`}>{status === 'RUNNING' ? 'Live' : 'Scheduled'}</span>
-      </div>
-      <div className="mt-2 flex min-w-0 items-baseline justify-between gap-2">
-        <h3 className="min-w-0 truncate text-sm font-semibold text-white">{title}</h3>
-        <span className="shrink-0 text-base font-bold text-white">{currentBid == null ? 'Unavailable' : formatCurrency(String(currentBid))}</span>
-      </div>
-      <p className="mt-0.5 truncate text-[10px] font-medium uppercase tracking-[0.1em] text-slate-400">Auction</p>
-      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
-        <span className="truncate">{sellerName(auction)}</span>
-        {typeof auction.bidCount === 'number' ? <span>{auction.bidCount} bids</span> : null}
-        {hasValidEndAt && remaining && remaining !== 'End time unavailable' ? <span className="inline-flex items-center gap-1 font-medium text-red-400"><Clock3 className="h-3 w-3" />{remaining}</span> : null}
-      </div>
-      <p className="mt-1 truncate text-[10px] text-slate-500">Starting price: {auction.startingPrice == null ? 'Unavailable' : formatCurrency(String(auction.startingPrice))}</p>
-      <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-cyan-300 transition group-hover:text-cyan-200">View auction <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
-    </Link>
+    <article className={`home-auction-card home-auction-card-${variant}`}>
+      <Link to={`/auctions/${auction.id}`} aria-label={`View ${variant === 'live' ? 'live' : variant === 'ending' ? 'ending soon' : 'scheduled'} auction: ${title}`} className="home-auction-card-link">
+        <div className="home-auction-card-image">
+          <img src={imageUrl(auction.imageUrl || auction.image)} alt={title} loading="lazy" />
+          <span className={`home-auction-card-status home-auction-card-status-${variant}`}>{statusLabel}</span>
+        </div>
+        <div className="home-auction-card-content">
+          <h3 title={title}>{title}</h3>
+          {variant === 'scheduled' ? (
+            startLabel ? <p className="home-auction-start"><CalendarDays aria-hidden="true" />Starts {startLabel}</p> : null
+          ) : (
+            <>
+              <div className="home-auction-card-bid-row">
+                <span className="home-auction-card-price">{currentBid == null ? 'Unavailable' : formatCurrency(String(currentBid))}</span>
+                {typeof auction.bidCount === 'number' ? <span className="home-auction-card-bids"><Users aria-hidden="true" />{auction.bidCount} bids</span> : null}
+              </div>
+              {variant === 'ending' && hasValidEndAt && remaining && remaining !== 'End time unavailable' ? <p className="home-auction-countdown"><Clock3 aria-hidden="true" />Ends in {remaining}</p> : null}
+            </>
+          )}
+        </div>
+      </Link>
+      <button
+        type="button"
+        aria-label={wishlisted ? `Remove ${title} from wishlist` : `Add ${title} to wishlist`}
+        aria-pressed={wishlisted}
+        disabled={favoritePending}
+        onClick={(event) => void toggleFavorite(event)}
+        className={`home-auction-wishlist${wishlisted ? ' is-saved' : ''}`}
+      >
+        <Heart aria-hidden="true" className="h-4 w-4" />
+      </button>
+    </article>
   );
 }
 
@@ -944,10 +991,28 @@ export function HomePage() {
       )}
     </section>
     <DealsOfTheDay reducedMotion={reducedMotion} />
-    {liveAuctions.length > 0 ? <section className="customer-home-auctions mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"><div className="mb-4 flex items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Live now</p><h2 className="mt-1 text-xl font-semibold sm:text-2xl">Live auctions</h2></div><Link to="/auctions" className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-orange-500 px-4 py-2 text-xs font-semibold text-white transition duration-200 hover:bg-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-300/80 sm:text-sm">Browse Auctions</Link></div><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">{liveAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" />)}</div></section> : null}
+    {liveAuctions.length > 0 ? <section className="customer-home-auctions customer-home-auctions-live mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+      <div className="home-auction-section-heading">
+        <div className="home-auction-section-title"><span className="home-auction-section-icon"><Radio aria-hidden="true" /></span><h2>Live Auctions</h2><span className="home-auction-section-badge">LIVE NOW</span></div>
+        <Link to="/auctions" className="home-auction-view-all">View All <ChevronRight aria-hidden="true" /></Link>
+      </div>
+      <div className="home-auction-grid">{liveAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" variant="live" />)}</div>
+    </section> : null}
+    {scheduledAuctions.length > 0 ? <section className="customer-home-upcoming customer-home-auctions-scheduled mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+      <div className="home-auction-section-heading">
+        <div className="home-auction-section-title"><span className="home-auction-section-icon"><CalendarDays aria-hidden="true" /></span><h2>Scheduled Auctions</h2><span className="home-auction-section-badge">UPCOMING</span></div>
+        <Link to="/auctions" className="home-auction-view-all">View All <ChevronRight aria-hidden="true" /></Link>
+      </div>
+      <div className="home-auction-grid">{scheduledAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="SCHEDULED" variant="scheduled" />)}</div>
+    </section> : null}
+    {endingSoon.length > 0 ? <section className="customer-home-ending customer-home-auctions-ending mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+      <div className="home-auction-section-heading">
+        <div className="home-auction-section-title"><span className="home-auction-section-icon"><Timer aria-hidden="true" /></span><h2>Ending Soon</h2><span className="home-auction-section-badge">ENDS SOON</span></div>
+        <Link to="/auctions" className="home-auction-view-all">View All <ChevronRight aria-hidden="true" /></Link>
+      </div>
+      <div className="home-auction-grid">{endingSoon.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" variant="ending" />)}</div>
+    </section> : null}
     <ProductSection title="Featured products" products={featured} categories={categories} emptyTitle="No featured products yet" emptyDescription="Featured products will appear here when available." />
-    {scheduledAuctions.length > 0 ? <section className="customer-home-upcoming mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6"><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Coming up</p><h2 className="mt-2 text-2xl font-semibold text-white">Scheduled auctions</h2></div><div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{scheduledAuctions.map((auction) => <AuctionTile key={auction.id} auction={auction} status="SCHEDULED" />)}</div></section> : null}
-    {endingSoon.length > 0 ? <section className="customer-home-ending mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"><div className="mb-6"><p className="text-sm font-medium uppercase tracking-[0.24em] text-blue-300">Act soon</p><h2 className="mt-2 text-2xl font-semibold text-white">Ending soon</h2></div><div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">{endingSoon.map((auction) => <AuctionTile key={auction.id} auction={auction} status="RUNNING" />)}</div></section> : null}
     <ProductSection title="Recently added" products={recent} categories={categories} emptyTitle="No recently added products" emptyDescription="New products will appear here when available." />
     <ProductSection title="Popular products" products={popular} categories={categories} emptyTitle="No popular products yet" emptyDescription="Popularity information will appear here when available." />
     {testimonials.length > 0 ? <TestimonialsCarousel testimonials={testimonials} /> : null}
