@@ -896,7 +896,7 @@ export function AuctionDetailPage() {
           Verified seller
         </span>
       </div>
-      <div className="auction-detail-layout grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-6 lg:gap-10">
+      <div className="auction-detail-layout grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] md:gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,0.35fr)] lg:gap-6">
         <section aria-label="Live auction video" className="auction-detail-live min-w-0">
           {auction.videoUrl ? <video src={auction.videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-slate-950 object-contain" /> : null}
           <CustomerLiveAuctionPlayer key={auctionId} auctionId={auctionId} />

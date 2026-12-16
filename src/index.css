@@ -172,7 +172,68 @@ body {
     grid-template-areas:
       "live bidding"
       "gallery bidding";
-    grid-template-rows: auto 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .auction-detail-layout {
+    grid-template-columns: minmax(0, 65fr) minmax(340px, 35fr);
+    grid-template-areas:
+      "live bidding"
+      "live gallery";
+  }
+
+  .auction-detail-live {
+    align-self: start;
+  }
+
+  .auction-detail-live [aria-label="Customer live auction video"] {
+    width: 100%;
+  }
+
+  .auction-detail-live [aria-label="Customer live auction video"] [class~="aspect-video"] {
+    width: 100%;
+    max-height: 700px;
+  }
+
+  .auction-detail-bidding {
+    align-self: start;
+  }
+
+  .auction-detail-bidding [aria-labelledby="auction-bid-history-heading"] {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+  }
+
+  .auction-detail-bidding > .mt-5 {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+  }
+
+  .auction-detail-bidding > .mt-4 {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .auction-detail-gallery {
+    align-self: start;
+  }
+
+  .auction-detail-gallery > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auction-detail-gallery > div > div:first-child {
+    order: 2;
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .auction-detail-gallery > div > div:first-child + div {
+    order: 1;
   }
 }
 
