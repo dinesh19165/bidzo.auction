@@ -94,6 +94,8 @@ export function AuctionsPage() {
               status={item.status}
               currentBid={item.currentBid}
               winningAmount={item.winningAmount}
+              startingPrice={item.startingPrice}
+              startAt={item.startAt}
               endsIn={item.endsIn}
               seller={item.seller}
               verified={item.verified}

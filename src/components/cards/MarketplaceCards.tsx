@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Eye, Gavel, Heart, Share2, ShoppingCart, Sparkles, Star, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, Eye, Gavel, Heart, Share2, ShoppingCart, Sparkles, Star, Store, Trophy, Users } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, useCallback, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import ReactDOM from 'react-dom';
 import { showToast } from '../ui/toast';
@@ -418,6 +418,8 @@ interface AuctionCardProps {
   status: string;
   currentBid: string;
   winningAmount?: string | number | null;
+  startingPrice?: string | number;
+  startAt?: string;
   endsIn: string;
   seller?: string;
   verified?: boolean;
@@ -427,57 +429,65 @@ interface AuctionCardProps {
   rating?: number;
 }
 
-export function AuctionCard({ id, title, image, status, currentBid, winningAmount, endsIn, seller='Bidzo Seller', verified=true, participants=0, condition='Excellent' }: AuctionCardProps) {
+export function AuctionCard({ id, title, image, status, currentBid, winningAmount, startingPrice, startAt, endsIn, seller='Bidzo Seller', verified=true, participants=0, condition='Excellent' }: AuctionCardProps) {
   const { translate, formatCurrency } = useLocaleContext();
   const isWonAuction = winningAmount !== undefined;
+  const startDateLabel = startAt && Number.isFinite(Date.parse(startAt))
+    ? new Date(startAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    : null;
   const parsedWinningAmount = isWonAuction && winningAmount !== null
     ? parseWinningAmount(winningAmount)
     : null;
+  const amountLabel = isWonAuction
+    ? 'Winning Amount'
+    : status === 'Upcoming'
+      ? 'Starting Price'
+      : status === 'Ended'
+        ? 'Final Amount'
+        : translate('currentBid');
+  const amountValue = isWonAuction
+    ? parsedWinningAmount === null ? 'Amount unavailable' : formatAuctionCurrency(parsedWinningAmount)
+    : status === 'Upcoming'
+      ? startingPrice === undefined ? 'Price unavailable' : formatCurrency(startingPrice)
+      : formatCurrency(currentBid);
+  const stateLabel = isWonAuction ? 'Ended' : status;
   return (
-    <motion.article whileHover={{ y: -3 }} transition={{ duration: 0.2 }} className="group flex h-full w-full min-w-0 max-w-[390px] flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_10px_26px_-16px_rgba(15,23,42,0.28)] transition duration-300 hover:border-blue-200 hover:shadow-[0_16px_30px_-16px_rgba(37,99,235,0.28)]">
-      <div className="relative overflow-hidden rounded-t-[18px] bg-slate-100">
-        <div className="relative h-[180px] w-full overflow-hidden">
-          <img src={image} alt={title} loading="lazy" decoding="async" className="h-full w-full object-contain object-center p-3" />
-        </div>
-        <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-          <span className={`inline-flex min-h-7 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide shadow-sm ${isWonAuction ? 'bg-orange-500 text-white' : status === 'Live' ? 'bg-blue-600 text-white' : status === 'Upcoming' ? 'bg-orange-100 text-orange-800' : 'bg-white/95 text-slate-600'}`}>
-            {isWonAuction ? <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> : status === 'Live' ? <span className="mr-0.5 inline-flex h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
-            {isWonAuction ? 'Won' : status}
+    <motion.article whileHover={{ y: -4, scale: 1.01 }} transition={{ duration: 0.2 }} className="group relative isolate h-[380px] w-full min-w-0 max-w-[390px] overflow-hidden rounded-[20px] border border-white/80 bg-slate-900 shadow-[0_14px_32px_-18px_rgba(15,23,42,0.55)] transition-shadow duration-300 hover:shadow-[0_20px_38px_-16px_rgba(37,99,235,0.4)]">
+      <img src={image} alt={title} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]" />
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-950/5" />
+      <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
+        <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide shadow-lg ${isWonAuction ? 'bg-orange-500 text-white' : status === 'Live' ? 'bg-blue-600 text-white' : status === 'Upcoming' ? 'bg-orange-500 text-white' : 'bg-slate-800/90 text-white'}`}>
+          {isWonAuction ? <Trophy aria-hidden="true" className="h-3.5 w-3.5" /> : status === 'Live' ? <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
+          {isWonAuction ? 'Won' : status}
+        </span>
+        <div className="flex max-w-[58%] flex-col items-end gap-1 text-right">
+          <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-slate-950/60 px-3 py-1 text-[11px] font-semibold text-white shadow-lg backdrop-blur-sm">
+            <Clock3 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{stateLabel}</span>
           </span>
-          <div className="inline-flex min-h-7 items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm">
-            <Clock3 aria-hidden="true" className="h-3.5 w-3.5" /> {endsIn}
-          </div>
+          {status === 'Live' && endsIn ? <span className="rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-medium text-white/90 backdrop-blur-sm">{endsIn}</span> : null}
+          {status === 'Upcoming' && startDateLabel ? <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/55 px-2.5 py-1 text-[10px] font-medium text-white/90 backdrop-blur-sm"><CalendarDays aria-hidden="true" className="h-3 w-3" />{startDateLabel}</span> : null}
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2 text-sm text-slate-600">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{seller.charAt(0)}</div>
-            <div>
-              <p className="truncate font-semibold text-slate-900">{seller}</p>
-              <p className="text-[11px] text-slate-500">{condition}</p>
-            </div>
+      <div className="absolute inset-x-0 bottom-0 z-10 p-4 text-white sm:p-5">
+        <h3 className="line-clamp-2 min-h-[3.5rem] break-words text-lg font-bold leading-snug text-white drop-shadow-sm">{title}</h3>
+        <div className="mt-2 flex min-w-0 items-center gap-2">
+          <Store aria-hidden="true" className="h-4 w-4 shrink-0 text-white/90" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-white">{seller}</p>
+            <p className="truncate text-[11px] text-white/75">{condition}{verified ? ' · Verified' : ''}</p>
           </div>
-          {verified ? <span className="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-blue-700">Verified</span> : null}
         </div>
-        <h3 className="mt-3 min-h-[2.75rem] text-base font-bold leading-snug text-slate-900">{title}</h3>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1"><Gavel aria-hidden="true" className="h-3.5 w-3.5 text-blue-700" /> {participants} bids</span>
-        </div>
-        <div className="mt-auto flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className={`text-sm font-bold ${isWonAuction ? 'text-orange-600' : 'text-slate-700'}`}>
-            {isWonAuction
-              ? parsedWinningAmount === null
-                ? 'Winning Amount unavailable'
-                : `Winning Amount ${formatAuctionCurrency(parsedWinningAmount)}`
-              : `${translate('currentBid')} ${formatCurrency(currentBid)}`}
-          </p>
-          <div className="sm:shrink-0">
-            <Link to={`/auctions/${id}`} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition duration-200 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:w-auto">
-              {translate('viewDetails')}
-              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-            </Link>
+        <div className="mt-3 flex items-end justify-between gap-3 border-t border-white/30 pt-3">
+          <div className="min-w-0 flex-1">
+            <p className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-white/90"><Gavel aria-hidden="true" className="h-3.5 w-3.5 text-blue-200" />{participants} bids</p>
+            <p className="mt-1 text-[10px] font-medium text-white/75">{amountLabel}</p>
+            <p className={`truncate text-lg font-extrabold leading-tight ${isWonAuction ? 'text-orange-400' : 'text-white'}`}>{amountValue}</p>
           </div>
+          <Link to={`/auctions/${id}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-950/30 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950">
+            {translate('viewDetails')}
+            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
     </motion.article>
