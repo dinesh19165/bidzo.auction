@@ -21,6 +21,7 @@ import DeliveryAddressSelector from '../components/checkout/DeliveryAddressSelec
 import { getAddresses, type AddressResponse } from '../api/addressApi';
 import { CustomerLiveAuctionPlayer } from '../components/live/CustomerLiveAuctionPlayer';
 import { getCustomerDisplayName, getWinningBidDisplayName, isVerifiedAuctionWinner } from '../utils/customerDisplayName';
+import { getAcceptedAuctionBids, getBidTimestamp, sortBidsNewestFirst } from '../utils/auctionBids';
 
 function formatDateTime(value?: string) {
   if (!value) return 'N/A';
@@ -124,14 +125,14 @@ export function AuctionDetailPage() {
     setConfirmedOrderId(null);
   }, [auctionId]);
 
-  const loadAuction = async (loadWinner = false) => {
+  const loadAuction = async (loadWinner = false, showLoading = true) => {
     const requestVersion = ++auctionRequestVersion.current;
     if (!Number.isFinite(auctionId)) {
       setError('Invalid auction identifier');
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (showLoading) setLoading(true);
     setError(null);
     try {
       const [auctionDetails, auctionImages, auctionBids] = await Promise.all([
@@ -156,7 +157,7 @@ export function AuctionDetailPage() {
         setImages([]);
       }
       if (requestVersion !== auctionRequestVersion.current) return;
-      setBids(auctionBids.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime()));
+      setBids(sortBidsNewestFirst(auctionBids));
 
       if (loadWinner || auctionDetails.status === 'ENDED') {
         try {
@@ -200,7 +201,7 @@ export function AuctionDetailPage() {
         if (!active || requestVersion !== auctionRequestVersion.current) return;
 
         setAuction(auctionDetails);
-        setBids(auctionBids.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime()));
+        setBids(sortBidsNewestFirst(auctionBids));
 
         const status = getEffectiveAuctionStatus(auctionDetails.status, auctionDetails.startAt, auctionDetails.endAt);
         if (status === 'ENDED') {
@@ -309,11 +310,14 @@ export function AuctionDetailPage() {
   })();
   const registrationRequiresPayment = registrationStatus?.paymentRequired === true || (registrationStatus?.paymentRequired !== false && registrationAmountLabel !== null);
 
+  const acceptedBids = useMemo(() => getAcceptedAuctionBids(bids), [bids]);
+
   const currentBidValue = useMemo(() => {
     if (!auction) return 0;
-    const amounts = bids.map((bid) => getAmountValue(bid.amount));
-    return bids.length > 0 ? Math.max(...amounts) : getAmountValue(auction.startingPrice);
-  }, [auction, bids]);
+    return acceptedBids.length > 0
+      ? getAmountValue(acceptedBids[0].amount)
+      : getAmountValue(auction.startingPrice);
+  }, [acceptedBids, auction]);
 
   const currentBidLabel = useMemo(() => formatCurrency(currentBidValue), [currentBidValue]);
 
@@ -380,10 +384,14 @@ export function AuctionDetailPage() {
 
     setPlacingBid(true);
     try {
-      await placeBid(auctionId, amountValue);
+      const acceptedBid = await placeBid(auctionId, amountValue);
+      setBids((currentBids) => sortBidsNewestFirst([
+        ...currentBids.filter((bid) => (bid.bidId ?? bid.id) !== (acceptedBid.bidId ?? acceptedBid.id)),
+        acceptedBid,
+      ]));
       setMessage('Your bid has been placed successfully.');
       setBidAmount('');
-      await loadAuction(true);
+      await loadAuction(true, false);
     } catch (err: any) {
       setBidError(err?.message || 'Unable to place bid.');
     } finally {
@@ -1034,13 +1042,16 @@ export function AuctionDetailPage() {
           {bids.length === 0 ? (
             <p className="text-sm text-[var(--text-muted)]">No bids placed yet.</p>
           ) : (
-            <BidHistory bids={bids.map((bid) => ({
+            <BidHistory bids={acceptedBids.map((bid) => {
+              const bidTimestamp = getBidTimestamp(bid);
+              return {
               id: bid.id,
               bidder: getCustomerDisplayName({ displayName: bid.bidderDisplayName }),
               amount: formatCurrency(getAmountValue(bid.amount)),
-              placedAt: bid.placedAt,
-              timeLabel: formatBidDateTime(bid.placedAt),
-            }))} />
+              placedAt: bidTimestamp || '',
+              timeLabel: bidTimestamp ? formatBidDateTime(bidTimestamp) : 'Time unavailable',
+              };
+            })} />
           )}
         </div>
       </section>

@@ -10,7 +10,9 @@ export interface BidResponse {
   auctionId: number;
   userId: number;
   bidderDisplayName?: string | null;
-  createdAt?: string;
+  createdAt?: string | null;
+  created_at?: string | null;
+  timestamp?: string | null;
   createdBy?: string;
   updatedAt?: string;
   updatedBy?: string;
