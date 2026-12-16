@@ -7,7 +7,7 @@ import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getPro
 import { getFeaturedProducts, getHomeData, getHomeDeals, mapHomeProductListing, type AuctionResponse, type CategoryResponse, type HomeBannerResponse, type HomeDataResponse, type HomeDealResponse, type HomeReviewResponse, type ProductResponse } from '../api/homeApi';
 import { searchMarketplace } from '../api/marketplaceSearchApi';
 import { getPublicPromotionalBanners, type PromotionalBanner } from '../api/promotionalBannerApi';
-import { getAuctions, getEffectiveAuctionStatus, type AuctionListItem } from '../api/auctionApi';
+import { getAuctions, type AuctionListItem } from '../api/auctionApi';
 import { CategoryIcon } from '../components/categories/CategoryIcon';
 import { API_BASE_URL } from '../api/apiClient';
 import { ProductCard, ReviewCard } from '../components/cards/MarketplaceCards';
@@ -635,7 +635,7 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
   );
 }
 
-type HomeAuctionCardVariant = 'live' | 'scheduled' | 'ended';
+type HomeAuctionCardVariant = 'live' | 'scheduled';
 
 function formatAuctionStart(startAt?: string | null): string | null {
   if (!startAt) return null;
@@ -649,8 +649,8 @@ function AuctionTile({ auction, variant }: { auction: AuctionResponse; variant: 
   const hasValidEndAt = variant === 'live' && Boolean(auction.endAt && Number.isFinite(new Date(auction.endAt).getTime()));
   const [remaining, setRemaining] = useState(() => hasValidEndAt ? countdown(auction.endAt) : '');
   const title = text(auction.productName || auction.title, 'Auction');
-  const amount = variant === 'live' ? auction.currentBid : variant === 'scheduled' ? auction.startingPrice : auction.winningAmount;
-  const amountLabel = variant === 'live' ? 'Current bid' : variant === 'scheduled' ? 'Starting price' : 'Winning amount';
+  const amount = variant === 'live' ? auction.currentBid : auction.startingPrice;
+  const amountLabel = variant === 'live' ? 'Current bid' : 'Starting price';
   const startLabel = variant === 'scheduled' ? formatAuctionStart(auction.startAt) : null;
   useEffect(() => {
     if (!hasValidEndAt) {
@@ -662,7 +662,7 @@ function AuctionTile({ auction, variant }: { auction: AuctionResponse; variant: 
     const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
   }, [auction.endAt, hasValidEndAt]);
-  const statusLabel = variant === 'live' ? 'LIVE' : variant === 'scheduled' ? 'SCHEDULED' : 'ENDED';
+  const statusLabel = variant === 'live' ? 'LIVE' : 'SCHEDULED';
   const amountText = amount == null ? 'Unavailable' : formatCurrency(parseCurrency(String(amount)));
   return (
     <article className={`home-auction-card home-auction-card-${variant}`}>
@@ -678,7 +678,7 @@ function AuctionTile({ auction, variant }: { auction: AuctionResponse; variant: 
               <span className="home-auction-card-amount-label">{amountLabel}</span>
               <span className="home-auction-card-price">{amountText}</span>
             </div>
-            {variant !== 'scheduled' && typeof auction.bidCount === 'number' ? <span className="home-auction-card-bids"><Users aria-hidden="true" />{auction.bidCount} bids</span> : null}
+            {variant === 'live' && typeof auction.bidCount === 'number' ? <span className="home-auction-card-bids"><Users aria-hidden="true" />{auction.bidCount} bids</span> : null}
           </div>
           {startLabel ? <p className="home-auction-start"><CalendarDays aria-hidden="true" />{startLabel}</p> : null}
           {variant === 'live' && hasValidEndAt && remaining && remaining !== 'End time unavailable' && remaining !== 'Ended' ? <p className="home-auction-countdown"><Clock3 aria-hidden="true" />Ends in {remaining}</p> : null}
@@ -921,11 +921,9 @@ export function HomePage() {
   const featured = (homeData.featuredProducts ?? []).filter((product) => product.sellingType !== 'AUCTION');
   const liveAuctions = filterHomeAuctions(homeData.liveAuctions ?? auctionRecords, 'RUNNING', currentTime);
   const scheduledAuctions = filterHomeAuctions(homeData.upcomingAuctions ?? auctionRecords, 'SCHEDULED', currentTime);
-  const endedAuctions = auctionRecords.filter((auction) => getEffectiveAuctionStatus(auction.status, auction.startAt, auction.endAt) === 'ENDED');
   const auctionTabs = [
     { id: 'live' as const, label: 'Live Auctions', auctions: liveAuctions },
     { id: 'scheduled' as const, label: 'Scheduled Auctions', auctions: scheduledAuctions },
-    { id: 'ended' as const, label: 'Ended Auctions', auctions: endedAuctions },
   ].filter((tab) => tab.auctions.length > 0);
   const activeAuctionTab = auctionTabs.find((tab) => tab.id === selectedAuctionTab) ?? auctionTabs[0];
   const stats = { ...homeData.stats, liveAuctions: liveAuctions.length };
