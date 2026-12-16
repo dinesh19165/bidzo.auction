@@ -683,13 +683,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="app-shell min-h-screen overflow-x-clip transition-colors duration-300" onClickCapture={(event) => {
+    <div className={`app-shell min-h-screen overflow-x-clip transition-colors duration-300 ${isHomePage ? 'home-page-shell' : ''}`} onClickCapture={(event) => {
       if (!isHomePage || !(event.target instanceof Element)) return;
       if (event.target.closest('[data-main-category-toggle]')) return;
       if (event.target.closest('a, header button, [aria-label="Mobile navigation"] button')) resetCategoryNavigationState();
     }}>
       <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { void handleGallerySelection(event); }} />
-      <header className={`site-header sticky top-[env(safe-area-inset-top)] z-50 border-b backdrop-blur-xl transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-950/95 shadow-black/20' : 'border-slate-200 bg-white/95 shadow-slate-200/10'}`}>
+      <header className={`site-header sticky top-[env(safe-area-inset-top)] z-50 border-b backdrop-blur-xl transition duration-300 ${isHomePage ? 'home-page-header' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/95 shadow-black/20' : 'border-slate-200 bg-white/95 shadow-slate-200/10'}`}>
         <div className="header-main-row mx-auto flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-6 lg:px-8">
           {/* Logo component: uses /logo.png if present in public/, falls back to text */}
           <div className="header-brand-location flex min-w-0 items-center gap-2">
@@ -868,7 +868,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </div>
       {showMarketplaceControls ? (
         <>
-          <nav className={`fixed inset-x-0 bottom-0 z-40 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden ${theme === 'dark' ? 'border-white/10 bg-slate-950/95' : 'border-slate-200 bg-white/95'} backdrop-blur-xl`} aria-label="Mobile navigation">
+          <nav className={`fixed inset-x-0 bottom-0 z-40 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden ${isHomePage ? 'home-page-bottom-nav' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/95' : 'border-slate-200 bg-white/95'} backdrop-blur-xl`} aria-label="Mobile navigation">
             <div className="grid grid-cols-5 gap-1">
               <Link to="/" aria-current={isHomePage ? 'page' : undefined} className={mobileNavItemClass(isHomePage)}><Home aria-hidden="true" className="h-4 w-4" />Home</Link>
               <Link to="/categories" aria-current={location.pathname === '/categories' ? 'page' : undefined} className={mobileNavItemClass(location.pathname === '/categories')}><Grid2X2 aria-hidden="true" className="h-4 w-4" />Categories</Link>

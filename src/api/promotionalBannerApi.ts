@@ -4,19 +4,12 @@ export interface PromotionalBanner {
   id: number | string;
   title: string;
   subtitle?: string | null;
-  badgeText?: string | null;
   imageUrl: string;
-  mobileImageUrl?: string | null;
   imagePublicId?: string | null;
   buttonText?: string | null;
   buttonLink?: string | null;
-  ctaPrimaryText?: string | null;
-  ctaPrimaryUrl?: string | null;
-  ctaSecondaryText?: string | null;
-  ctaSecondaryUrl?: string | null;
   displayOrder: number;
   active: boolean;
-  isActive?: boolean;
 }
 
 export interface PromotionalBannerInput {

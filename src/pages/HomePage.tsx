@@ -8,7 +8,6 @@ import { getFeaturedProducts, getHomeData, getHomeDeals, mapHomeProductListing, 
 import { searchMarketplace } from '../api/marketplaceSearchApi';
 import { getPublicPromotionalBanners, type PromotionalBanner } from '../api/promotionalBannerApi';
 import { getAuctions, type AuctionListItem } from '../api/auctionApi';
-import { getActivePromotionalBanners } from '../utils/homePromotionalBanners';
 import { CategoryIcon } from '../components/categories/CategoryIcon';
 import { API_BASE_URL } from '../api/apiClient';
 import { ProductCard, ReviewCard } from '../components/cards/MarketplaceCards';
@@ -550,225 +549,87 @@ function HomeSkeleton() {
   return <div className="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">{Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={index} />)}</div>;
 }
 
-type HomeHeroSlide = {
-  id: string;
-  title?: string | null;
-  subtitle?: string | null;
-  badgeText?: string | null;
-  imageUrl?: string | null;
-  mobileImageUrl?: string | null;
-  primaryText?: string | null;
-  primaryUrl?: string | null;
-  secondaryText?: string | null;
-  secondaryUrl?: string | null;
-};
-
-function HomeBanner({ advertisements, banners, reducedMotion }: { advertisements: PublicAdvertisementResponse[]; banners: HomeBannerResponse[]; reducedMotion: boolean }) {
-  const [promotionalBanners, setPromotionalBanners] = useState<PromotionalBanner[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+function HomeBanner({ advertisements, banners, children }: { advertisements: PublicAdvertisementResponse[]; banners: HomeBannerResponse[]; children: ReactNode }) {
+  const slides = [
+    ...banners.map((banner) => ({
+      id: banner.id,
+      imageUrl: mediaUrl(banner.imageUrl) || undefined,
+      mobileImageUrl: mediaUrl(banner.mobileImageUrl) || undefined,
+      title: banner.title,
+      description: banner.subtitle,
+      targetUrl: banner.buttonLink,
+      isAdvertisement: false,
+    })),
+    ...advertisements.map((advertisement) => ({
+      id: advertisement.id,
+      imageUrl: advertisement.bannerImageUrl,
+      mobileImageUrl: advertisement.mobileBannerImageUrl,
+      title: advertisement.title,
+      description: advertisement.description,
+      targetUrl: advertisement.targetUrl,
+      isAdvertisement: true,
+    })),
+  ];
+  const uniqueSlides = slides.filter((slide, index, allSlides) => {
+    const image = slide.imageUrl?.trim().toLowerCase() ?? '';
+    const title = slide.title?.trim().toLowerCase() ?? '';
+    const description = slide.description?.trim().toLowerCase() ?? '';
+    const target = slide.targetUrl?.trim().toLowerCase() ?? '';
+    const identity = image || title || description || target
+      ? `${image}|${title}|${description}|${target}`
+      : String(slide.id);
+    return allSlides.findIndex((candidate) => {
+      const candidateImage = candidate.imageUrl?.trim().toLowerCase() ?? '';
+      const candidateTitle = candidate.title?.trim().toLowerCase() ?? '';
+      const candidateDescription = candidate.description?.trim().toLowerCase() ?? '';
+      const candidateTarget = candidate.targetUrl?.trim().toLowerCase() ?? '';
+      const candidateIdentity = candidateImage || candidateTitle || candidateDescription || candidateTarget
+        ? `${candidateImage}|${candidateTitle}|${candidateDescription}|${candidateTarget}`
+        : String(candidate.id);
+      return candidateIdentity === identity;
+    }) === index;
+  });
+  const orderedBanners = useMemo(
+    () => uniqueSlides,
+    [uniqueSlides],
+  );
   const [activeIndex, setActiveIndex] = useState(0);
   const [imageFailed, setImageFailed] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
-  const [isPaused, setIsPaused] = useState(false);
-  const touchResumeTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    getPublicPromotionalBanners()
-      .then((items) => {
-        if (active) setPromotionalBanners(getActivePromotionalBanners(items));
-      })
-      .catch((reason: unknown) => {
-        if (!active) return;
-        const message = reason instanceof Error ? reason.message : String(reason);
-        setLoadError(message);
-        setPromotionalBanners([]);
-        console.error('[Bidzo marketplace] home banner promotions failed to load', reason);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const apiSlides = useMemo<HomeHeroSlide[]>(() => promotionalBanners.map((banner) => ({
-    id: `promotional-${banner.id}`,
-    title: banner.title,
-    subtitle: banner.subtitle,
-    badgeText: banner.badgeText,
-    imageUrl: mediaUrl(banner.imageUrl),
-    mobileImageUrl: mediaUrl(banner.mobileImageUrl),
-    primaryText: banner.ctaPrimaryText?.trim() || banner.buttonText?.trim(),
-    primaryUrl: banner.ctaPrimaryUrl?.trim() || banner.buttonLink?.trim(),
-    secondaryText: banner.ctaSecondaryText,
-    secondaryUrl: banner.ctaSecondaryUrl,
-  })), [promotionalBanners]);
-
-  const fallbackSlides = useMemo<HomeHeroSlide[]>(() => [
-    ...banners
-      .filter((banner) => (banner.isActive ?? banner.active ?? true) === true)
-      .slice()
-      .sort((first, second) => Number(first.displayOrder ?? 0) - Number(second.displayOrder ?? 0))
-      .map((banner) => ({
-        id: `home-${banner.id}`,
-        title: banner.title,
-        subtitle: banner.subtitle,
-        badgeText: banner.badgeText,
-        imageUrl: mediaUrl(banner.imageUrl),
-        mobileImageUrl: mediaUrl(banner.mobileImageUrl),
-        primaryText: banner.ctaPrimaryText?.trim() || banner.buttonText?.trim(),
-        primaryUrl: banner.ctaPrimaryUrl?.trim() || banner.buttonLink?.trim(),
-        secondaryText: banner.ctaSecondaryText,
-        secondaryUrl: banner.ctaSecondaryUrl,
-      })),
-    ...advertisements.map((advertisement) => ({
-      id: `advertisement-${advertisement.id}`,
-      title: advertisement.title,
-      subtitle: advertisement.description,
-      imageUrl: mediaUrl(advertisement.bannerImageUrl),
-      mobileImageUrl: mediaUrl(advertisement.mobileBannerImageUrl),
-      primaryText: advertisement.title || advertisement.description,
-      primaryUrl: advertisement.targetUrl,
-    })),
-  ], [advertisements, banners]);
-
-  const visibleBanners = apiSlides.length > 0 ? apiSlides : fallbackSlides;
+  const visibleBanners = orderedBanners;
 
   useEffect(() => {
     setActiveIndex((current) => Math.min(current, Math.max(0, visibleBanners.length - 1)));
   }, [visibleBanners.length]);
 
   useEffect(() => {
-    if (reducedMotion || isPaused || visibleBanners.length < 2) return undefined;
+    if (visibleBanners.length < 2) return undefined;
     const timer = window.setInterval(() => setActiveIndex((current) => (current + 1) % visibleBanners.length), 4500);
     return () => window.clearInterval(timer);
-  }, [isPaused, reducedMotion, visibleBanners.length]);
+  }, [visibleBanners.length]);
 
   const banner = visibleBanners[activeIndex];
-  const desktopImage = mediaUrl(banner?.imageUrl) || null;
+  const desktopImage = banner?.imageUrl || null;
   const mobileImage = banner?.mobileImageUrl || desktopImage;
   const hasMobileImage = Boolean(banner?.mobileImageUrl?.trim());
+  useEffect(() => setImageFailed(false), [banner?.id, desktopImage, mobileImage]);
   useEffect(() => {
-    setImageFailed(false);
     setIsVisible(false);
     const frame = window.requestAnimationFrame(() => setIsVisible(true));
     return () => window.cancelAnimationFrame(frame);
-  }, [banner?.id, desktopImage, mobileImage]);
-  useEffect(() => {
-    return () => {
-      if (touchResumeTimerRef.current !== null) window.clearTimeout(touchResumeTimerRef.current);
-    };
-  }, []);
+  }, [banner?.id]);
 
-  const pauseOnTouch = () => {
-    setIsPaused(true);
-    if (touchResumeTimerRef.current !== null) window.clearTimeout(touchResumeTimerRef.current);
-  };
-  const resumeAfterTouch = () => {
-    if (touchResumeTimerRef.current !== null) window.clearTimeout(touchResumeTimerRef.current);
-    touchResumeTimerRef.current = window.setTimeout(() => setIsPaused(false), 4500);
-  };
-
-  if (loading) {
-    return (
-      <section aria-label="Promotional banners" aria-busy="true" className="home-hero home-hero-loading relative isolate overflow-hidden rounded-[28px]">
-        <div className="home-hero-layout">
-          <div className="home-hero-copy">
-            <span className="home-hero-skeleton-badge animate-pulse" />
-            <span className="home-hero-skeleton-title animate-pulse" />
-            <span className="home-hero-skeleton-copy animate-pulse" />
-            <span className="home-hero-skeleton-cta animate-pulse" />
-          </div>
-          <div aria-hidden="true" className="home-hero-skeleton-art animate-pulse" />
-        </div>
-      </section>
-    );
-  }
-
-  if (!banner) {
-    return (
-      <section aria-label="Promotional banners" className="home-hero home-hero-empty relative isolate overflow-hidden rounded-[28px]">
-        <div className="home-hero-layout">
-          <div className="home-hero-copy">
-            <h1>{loadError ? 'Promotions are temporarily unavailable' : 'No active promotions right now'}</h1>
-            <p>{loadError ? 'You can still explore live auctions and marketplace listings.' : 'Explore auctions and products while you wait for our next promotion.'}</p>
-            <div className="home-hero-actions">
-              <Link to="/auctions" className="home-hero-cta home-hero-primary">Browse Live Auctions <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
-              <Link to="/marketplace" className="home-hero-cta home-hero-secondary">Explore Marketplace <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
-            </div>
-          </div>
-          <div aria-hidden="true" className="home-hero-empty-art"><Gavel /></div>
-        </div>
-      </section>
-    );
-  }
-
-  const primaryText = banner.primaryText?.trim();
-  const primaryUrl = banner.primaryUrl?.trim();
-  const secondaryText = banner.secondaryText?.trim();
-  const secondaryUrl = banner.secondaryUrl?.trim();
   const hasBannerImage = Boolean(!imageFailed && desktopImage);
   return (
-    <section
-      aria-label="Promotional banners"
-      aria-roledescription="carousel"
-      className={`home-hero relative isolate overflow-hidden rounded-[28px] transition-opacity duration-500 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocusCapture={() => setIsPaused(true)}
-      onBlurCapture={(event) => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
-          setIsPaused(false);
-        }
-      }}
-      onTouchStart={pauseOnTouch}
-      onTouchEnd={resumeAfterTouch}
-    >
-      {hasBannerImage ? (
-        <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block">
-          {mobileImage ? <source media="(max-width: 767px)" srcSet={mobileImage} /> : null}
-          <img src={desktopImage || undefined} alt="" loading="eager" decoding="async" onError={() => setImageFailed(true)} className="h-full w-full object-cover object-center" />
-        </picture>
-      ) : null}
-      <div aria-hidden="true" className="home-hero-brand-overlay pointer-events-none absolute inset-0 z-10" />
-      <div className="relative z-20 w-full">
-        <section className="home-hero-layout">
-          <div className="home-hero-copy">
-            {banner.badgeText?.trim() ? <span className="home-hero-eyebrow">{banner.badgeText.trim()}</span> : null}
-            {banner.title?.trim() ? <h1>{banner.title.trim()}</h1> : null}
-            {banner.subtitle?.trim() ? <p>{banner.subtitle.trim()}</p> : null}
-            {primaryText && primaryUrl || secondaryText && secondaryUrl ? (
-              <div className="home-hero-actions">
-                {primaryText && primaryUrl ? (
-                  <AdvertisementTarget targetUrl={primaryUrl} label={primaryText} className="home-hero-cta home-hero-primary">
-                    {primaryText}<ArrowRight aria-hidden="true" className="h-4 w-4" />
-                  </AdvertisementTarget>
-                ) : null}
-                {secondaryText && secondaryUrl ? (
-                  <AdvertisementTarget targetUrl={secondaryUrl} label={secondaryText} className="home-hero-cta home-hero-secondary">
-                    {secondaryText}<ArrowRight aria-hidden="true" className="h-4 w-4" />
-                  </AdvertisementTarget>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </section>
-      </div>
-      {visibleBanners.length > 1 ? (
-        <>
-          <button type="button" aria-label="Previous banner" onClick={() => setActiveIndex((current) => (current - 1 + visibleBanners.length) % visibleBanners.length)} className="home-hero-arrow left-4 hidden sm:inline-flex"><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" aria-label="Next banner" onClick={() => setActiveIndex((current) => (current + 1) % visibleBanners.length)} className="home-hero-arrow right-4 hidden sm:inline-flex"><ChevronRight className="h-4 w-4" /></button>
-          <div role="group" aria-label="Choose promotional slide" className="home-hero-indicators">
-            {visibleBanners.map((slide, index) => (
-              <button key={slide.id} type="button" aria-label={`Show promotional slide ${index + 1}`} aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)} className={`home-hero-indicator ${index === activeIndex ? 'is-active' : ''}`} />
-            ))}
-          </div>
-        </>
-      ) : null}
+    <section className={`home-hero relative isolate overflow-visible rounded-[28px] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : 'bg-[var(--app-bg)]'} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
+      {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || desktopImage || undefined} /><img src={desktopImage || undefined} alt="" onError={() => setImageFailed(true)} className="h-full w-full object-contain object-center" /></picture> : null}
+      {banner?.isAdvertisement && banner.targetUrl ? <AdvertisementTarget targetUrl={banner.targetUrl} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Advertisement'} className="absolute inset-0 z-[5]" ><span className="sr-only">{banner.title || 'Advertisement'}</span></AdvertisementTarget> : null}
+      <div aria-hidden="true" className="home-hero-overlay pointer-events-none absolute inset-0 z-10" />
+      <div className="relative z-20 flex items-center py-5 sm:py-7 lg:py-9 [&>section]:!bg-transparent">{children}</div>
+      {visibleBanners.length > 1 ? <>
+        <button type="button" aria-label="Previous banner" onClick={() => setActiveIndex((current) => (current - 1 + visibleBanners.length) % visibleBanners.length)} className="absolute left-4 top-1/2 z-30 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" aria-label="Next banner" onClick={() => setActiveIndex((current) => (current + 1) % visibleBanners.length)} className="absolute right-4 top-1/2 z-30 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85"><ChevronRight className="h-4 w-4" /></button>
+      </> : null}
     </section>
   );
 }
@@ -1034,16 +895,15 @@ export function HomePage() {
   const liveAuctions = filterHomeAuctions(homeData.liveAuctions ?? [], 'RUNNING', currentTime);
   const scheduledAuctions = filterHomeAuctions(homeData.upcomingAuctions ?? [], 'SCHEDULED', currentTime);
   const endingSoon = filterEndingSoonHomeAuctions(homeData.endingSoonAuctions ?? [], currentTime);
+  const stats = { ...homeData.stats, liveAuctions: liveAuctions.length };
   const recent = homeData.recentProducts ?? [];
   const popular = homeData.popularProducts ?? [];
   const categories = homeData.categories ?? [];
   const mainCategories = categories.filter((category) => category.parentId === undefined || category.parentId === null || category.parentId === '');
   const promotionProductIds = [...new Set([...featured, ...recent, ...popular].map((product) => String(product.id)))];
-  return <div className="customer-home">
-    <CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} />
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8">
-      <HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []} reducedMotion={reducedMotion} />
-    </div>
+  return <div className="customer-home"><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []}>
+    <section className="relative overflow-visible rounded-[inherit] bg-[var(--app-bg)] text-white"><div className="home-hero-content mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="home-hero-copy flex max-w-4xl flex-col gap-5"><div className="inline-flex items-center gap-2 rounded-full bg-slate-900/70 px-4 py-2 text-sm text-slate-200 ring-1 ring-white/10"><Sparkles className="h-4 w-4 text-amber-300" /> Trusted auctions and verified sellers</div><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl"><span className="block bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 bg-clip-text text-transparent">Buy with confidence.</span> Bid on what matters.</h1><p className="max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">Search real marketplace inventory, discover live auctions, and connect with verified sellers.</p><div className="home-hero-actions flex flex-wrap gap-3"><Link to="/auctions" className="rounded-full bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Browse Live Auctions</Link><Link to="/marketplace" className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-orange-600">Browse Marketplace</Link></div>{stats ? <div className="home-hero-stats grid gap-4 sm:grid-cols-3">{[['Live auctions', stats.liveAuctions], ['Products', stats.totalProducts], ['Verified sellers', stats.totalVendors]].map(([label, value]) => value !== null && value !== undefined ? <div key={String(label)} className="rounded-[24px] border border-white/10 bg-slate-900/70 p-5"><p className="text-xs uppercase tracking-[0.18em] text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold text-white">{String(value)}</p></div> : null)}</div> : null}</div></div></section>
+    </HomeBanner></div>
     <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section customer-home-categories mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
       <div className="mb-3 flex items-center justify-between lg:mb-2">
         <h2 id="shop-by-category-heading" className="text-lg font-bold sm:text-xl">Shop by Category</h2>
