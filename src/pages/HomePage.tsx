@@ -44,8 +44,6 @@ function numberText(value: unknown): string {
   return Number.isFinite(numeric) ? String(numeric) : '';
 }
 
-const categoryIconBackgrounds = ['bg-sky-100', 'bg-orange-100', 'bg-emerald-100', 'bg-rose-100', 'bg-amber-100'];
-
 type HomeTestimonial = {
   id: number | string;
   quote?: string;
@@ -940,28 +938,28 @@ export function HomePage() {
         <h2 id="shop-by-category-heading" className="text-lg font-bold sm:text-xl">Shop by Category</h2>
       </div>
       {categories.length === 0 ? <EmptyState title="No categories available" description="Categories will appear here when available." /> : (
-        <div className="grid max-w-3xl grid-cols-5 gap-x-1.5 gap-y-2 sm:gap-x-3 sm:gap-y-3 lg:max-w-none lg:grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] lg:gap-y-1">
-          {mainCategories.map((category, index) => (
+        <div className="grid w-full grid-cols-4 gap-2 min-[380px]:grid-cols-5 sm:grid-cols-5 sm:gap-3 md:grid-cols-6 lg:flex lg:flex-wrap lg:justify-center lg:gap-4">
+          {mainCategories.map((category) => (
             <Link
               key={category.id}
               to={`/marketplace?categoryId=${encodeURIComponent(String(category.id))}`}
-              className="group flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 text-center transition-colors hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:py-0"
+              className="home-category-link group flex min-h-[7.5rem] min-w-0 flex-col items-center justify-start gap-2 rounded-xl border border-transparent bg-white px-1 py-3 text-center text-[#14213D] transition duration-200 hover:-translate-y-0.5 hover:border-blue-100 hover:bg-blue-50/50 hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF] lg:w-28 lg:flex-none"
             >
-              <span className={`flex aspect-square h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform group-hover:scale-105 sm:h-12 sm:w-12 lg:h-14 lg:w-14 ${categoryIconBackgrounds[index % categoryIconBackgrounds.length]}`}>
-                <CategoryIcon iconUrl={category.iconUrl} className="h-7 w-7 object-contain object-center sm:h-8 sm:w-8 lg:h-10 lg:w-10" />
+              <span className="home-category-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white p-1 transition-transform group-hover:scale-[1.03] sm:h-16 sm:w-16 lg:h-20 lg:w-20">
+                <CategoryIcon iconUrl={category.iconUrl} className="h-full w-full object-contain object-center" imageClassName="p-1" />
               </span>
-              <span className="line-clamp-2 w-full text-[10px] font-medium leading-3.5 sm:text-xs sm:leading-4">{category.name}</span>
+              <span className="home-category-label line-clamp-2 min-h-8 w-full break-words text-[10px] font-medium leading-4 sm:text-xs">{category.name}</span>
             </Link>
           ))}
           {!mainCategories.some((category) => category.name.trim().toLowerCase() === 'more') ? (
             <Link
               to="/categories"
-              className="group flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 py-1 text-center transition-colors hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:py-0"
+              className="home-category-link group flex min-h-[7.5rem] min-w-0 flex-col items-center justify-start gap-2 rounded-xl border border-transparent bg-white px-1 py-3 text-center text-[#14213D] transition duration-200 hover:-translate-y-0.5 hover:border-blue-100 hover:bg-blue-50/50 hover:text-[#155EEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF] lg:w-28 lg:flex-none"
             >
-              <span className="flex aspect-square h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-100 transition-transform group-hover:scale-105 sm:h-12 sm:w-12 lg:h-14 lg:w-14">
-                <MoreHorizontal aria-hidden="true" className="h-6 w-6 text-sky-700 lg:h-7 lg:w-7" />
+              <span className="home-category-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white p-1 transition-transform group-hover:scale-[1.03] sm:h-16 sm:w-16 lg:h-20 lg:w-20">
+                <MoreHorizontal aria-hidden="true" className="h-7 w-7 text-[#14213D] lg:h-8 lg:w-8" />
               </span>
-              <span className="text-[10px] font-medium leading-3.5 sm:text-xs sm:leading-4">More</span>
+              <span className="home-category-label line-clamp-2 min-h-8 w-full break-words text-[10px] font-medium leading-4 sm:text-xs">More</span>
             </Link>
           ) : null}
         </div>
