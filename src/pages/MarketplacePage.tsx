@@ -11,9 +11,10 @@ import { searchMarketplace, type MarketplaceSearchOptions, type MarketplaceSearc
 import { API_BASE_URL } from '../api/apiClient';
 import { getProductById } from '../api/productApi';
 import { EmptyState, SkeletonCard, ErrorState } from '../components/loading/LoadingComponents';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CUSTOMER_LOCATION_CHANGED_EVENT, useCustomerLocation } from '../utils/customerLocation';
 import { getActiveProductOffers } from '../services/productOfferService';
+import { CategoryIcon } from '../components/categories/CategoryIcon';
 
 const ALL_CATEGORIES = '';
 const PAGE_SIZE = 20;
@@ -228,13 +229,23 @@ export function MarketplacePage() {
     setAppliedFilters((current) => ({ ...current, category: selectedCategory?.name || '' }));
   };
 
+  const selectedCategory = useMemo(
+    () => categories.find((item) => String(item.id) === category) ?? null,
+    [categories, category],
+  );
+  const childCategories = useMemo(
+    () => selectedCategory
+      ? categories.filter((item) => String(item.parentId ?? '') === String(selectedCategory.id))
+      : [],
+    [categories, selectedCategory],
+  );
+
   const activeFilters = useMemo(() => {
     const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
 
     if (query) {
       chips.push({ key: 'query', label: `“${query}”`, onRemove: () => { setQuery(''); setAppliedFilters((current) => ({ ...current, query: '' })); setPage(0); } });
     }
-    const selectedCategory = categories.find((item) => String(item.id) === category);
     if (selectedCategory) {
       chips.push({ key: 'category', label: selectedCategory.name, onRemove: () => handleCategoryChange(ALL_CATEGORIES) });
     }
@@ -265,7 +276,7 @@ export function MarketplacePage() {
     }
 
     return chips;
-  }, [auctionOnly, buyNowOnly, categories, category, condition, location, maxPrice, minPrice, query, rating, seller, verifiedOnly]);
+  }, [auctionOnly, buyNowOnly, condition, location, maxPrice, minPrice, query, rating, selectedCategory, seller, verifiedOnly]);
 
   const visiblePages = useMemo(() => {
     if (totalPages <= 3) return Array.from({ length: totalPages }, (_, index) => index);
@@ -312,6 +323,32 @@ export function MarketplacePage() {
         </Sidebar>
 
         <div className="space-y-4">
+          {selectedCategory && childCategories.length > 0 ? (
+            <section aria-labelledby="marketplace-subcategories-heading" className="rounded-2xl border border-slate-200 bg-white p-4 text-[#14213D] shadow-sm sm:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 id="marketplace-subcategories-heading" className="text-base font-semibold sm:text-lg">{selectedCategory.name}</h2>
+                  <p className="mt-1 text-xs text-slate-500 sm:text-sm">Browse all products in this category or choose a subcategory.</p>
+                </div>
+                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">All {selectedCategory.name}</span>
+              </div>
+              <nav aria-label={`${selectedCategory.name} subcategories`} className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                {childCategories.map((child) => (
+                  <Link
+                    key={child.id}
+                    to={`/marketplace?categoryId=${encodeURIComponent(String(child.id))}`}
+                    className="flex min-h-20 min-w-0 items-center gap-2 rounded-xl border border-slate-100 bg-white p-2 text-sm text-[#14213D] transition hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155EEF] sm:min-h-24 sm:flex-col sm:justify-center sm:gap-1.5 sm:p-3 sm:text-center"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white sm:h-12 sm:w-12">
+                      <CategoryIcon iconUrl={child.iconUrl} className="h-full w-full object-contain" imageClassName="p-1" />
+                    </span>
+                    <span className="line-clamp-2 min-w-0 break-words text-xs font-medium leading-4 sm:w-full">{child.name}</span>
+                  </Link>
+                ))}
+              </nav>
+            </section>
+          ) : null}
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-slate-400">{totalElements} {translate('results')}</p>
