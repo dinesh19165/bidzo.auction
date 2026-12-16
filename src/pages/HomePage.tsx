@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Gavel, Heart, MoreHorizontal, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Gavel, Heart, MoreHorizontal } from 'lucide-react';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getProductPromotionAdvertisements, type PublicAdvertisementResponse } from '../api/advertisementApi';
@@ -549,7 +549,57 @@ function HomeSkeleton() {
   return <div className="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">{Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={index} />)}</div>;
 }
 
-function HomeBanner({ advertisements, banners, children }: { advertisements: PublicAdvertisementResponse[]; banners: HomeBannerResponse[]; children: ReactNode }) {
+function HomeHeroGavel() {
+  return (
+    <svg viewBox="0 0 520 420" aria-hidden="true" focusable="false" className="h-full w-full overflow-visible">
+      <defs>
+        <radialGradient id="home-gavel-glow">
+          <stop offset="0" stopColor="#60a5fa" stopOpacity=".62" />
+          <stop offset="1" stopColor="#155eef" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="home-gavel-head" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#60a5fa" />
+          <stop offset=".48" stopColor="#155eef" />
+          <stop offset="1" stopColor="#082b70" />
+        </linearGradient>
+        <linearGradient id="home-gavel-handle" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#0b2f72" />
+          <stop offset=".48" stopColor="#155eef" />
+          <stop offset="1" stopColor="#74b4ff" />
+        </linearGradient>
+        <linearGradient id="home-gavel-orange" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffb454" />
+          <stop offset=".5" stopColor="#ff7900" />
+          <stop offset="1" stopColor="#d94b00" />
+        </linearGradient>
+        <filter id="home-gavel-shadow" x="-40%" y="-40%" width="180%" height="190%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="10" />
+          <feOffset dy="12" />
+          <feComponentTransfer><feFuncA type="linear" slope=".45" /></feComponentTransfer>
+          <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <circle cx="280" cy="205" r="205" fill="url(#home-gavel-glow)" />
+      <circle cx="280" cy="205" r="152" fill="none" stroke="#bfdbfe" strokeOpacity=".2" strokeWidth="1.5" />
+      <circle cx="280" cy="205" r="184" fill="none" stroke="#fff" strokeOpacity=".1" strokeDasharray="3 12" />
+      <ellipse cx="372" cy="369" rx="112" ry="20" fill="#020817" fillOpacity=".42" />
+      <g filter="url(#home-gavel-shadow)" transform="translate(252 168) rotate(-42)">
+        <rect x="-18" y="-28" width="36" height="218" rx="18" fill="url(#home-gavel-handle)" stroke="#bfdbfe" strokeOpacity=".45" strokeWidth="2" />
+        <rect x="-118" y="-112" width="236" height="82" rx="25" fill="url(#home-gavel-head)" stroke="#bfdbfe" strokeOpacity=".6" strokeWidth="3" />
+        <rect x="-132" y="-101" width="30" height="60" rx="14" fill="url(#home-gavel-orange)" />
+        <rect x="102" y="-101" width="30" height="60" rx="14" fill="url(#home-gavel-orange)" />
+        <path d="M-78 -96h150" fill="none" stroke="#fff" strokeOpacity=".36" strokeWidth="3" strokeLinecap="round" />
+        <rect x="-48" y="169" width="96" height="48" rx="22" fill="url(#home-gavel-head)" stroke="#bfdbfe" strokeOpacity=".5" strokeWidth="2" />
+      </g>
+      <path d="M322 375h102" stroke="#ff9a3d" strokeWidth="3" strokeLinecap="round" strokeOpacity=".9" />
+      <circle cx="104" cy="125" r="5" fill="#ff9a3d" />
+      <circle cx="438" cy="145" r="4" fill="#bfdbfe" />
+      <circle cx="139" cy="296" r="3" fill="#fff" fillOpacity=".65" />
+    </svg>
+  );
+}
+
+function HomeBanner({ advertisements, banners, reducedMotion, children }: { advertisements: PublicAdvertisementResponse[]; banners: HomeBannerResponse[]; reducedMotion: boolean; children: ReactNode }) {
   const slides = [
     ...banners.map((banner) => ({
       id: banner.id,
@@ -603,10 +653,10 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
   }, [visibleBanners.length]);
 
   useEffect(() => {
-    if (visibleBanners.length < 2) return undefined;
+    if (reducedMotion || visibleBanners.length < 2) return undefined;
     const timer = window.setInterval(() => setActiveIndex((current) => (current + 1) % visibleBanners.length), 4500);
     return () => window.clearInterval(timer);
-  }, [visibleBanners.length]);
+  }, [reducedMotion, visibleBanners.length]);
 
   const banner = visibleBanners[activeIndex];
   const desktopImage = banner?.imageUrl || null;
@@ -621,14 +671,19 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
 
   const hasBannerImage = Boolean(!imageFailed && desktopImage);
   return (
-    <section className={`home-hero relative isolate overflow-visible rounded-[28px] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : 'bg-[var(--app-bg)]'} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
-      {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || desktopImage || undefined} /><img src={desktopImage || undefined} alt="" onError={() => setImageFailed(true)} className="h-full w-full object-contain object-center" /></picture> : null}
+    <section aria-label="Home page promotions" aria-roledescription="carousel" className={`home-hero relative isolate overflow-hidden rounded-[28px] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : 'home-hero-no-banner'} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
+      {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || desktopImage || undefined} /><img src={desktopImage || undefined} alt="" loading="eager" decoding="async" onError={() => setImageFailed(true)} className="h-full w-full object-cover object-center" /></picture> : null}
       {banner?.isAdvertisement && banner.targetUrl ? <AdvertisementTarget targetUrl={banner.targetUrl} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Advertisement'} className="absolute inset-0 z-[5]" ><span className="sr-only">{banner.title || 'Advertisement'}</span></AdvertisementTarget> : null}
-      <div aria-hidden="true" className="home-hero-overlay pointer-events-none absolute inset-0 z-10" />
-      <div className="relative z-20 flex items-center py-5 sm:py-7 lg:py-9 [&>section]:!bg-transparent">{children}</div>
+      <div aria-hidden="true" className="home-hero-brand-overlay pointer-events-none absolute inset-0 z-10" />
+      <div className="relative z-20 w-full [&>section]:!bg-transparent">{children}</div>
       {visibleBanners.length > 1 ? <>
-        <button type="button" aria-label="Previous banner" onClick={() => setActiveIndex((current) => (current - 1 + visibleBanners.length) % visibleBanners.length)} className="absolute left-4 top-1/2 z-30 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85"><ChevronLeft className="h-4 w-4" /></button>
-        <button type="button" aria-label="Next banner" onClick={() => setActiveIndex((current) => (current + 1) % visibleBanners.length)} className="absolute right-4 top-1/2 z-30 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85"><ChevronRight className="h-4 w-4" /></button>
+        <button type="button" aria-label="Previous banner" onClick={() => setActiveIndex((current) => (current - 1 + visibleBanners.length) % visibleBanners.length)} className="absolute left-4 top-1/2 z-30 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" aria-label="Next banner" onClick={() => setActiveIndex((current) => (current + 1) % visibleBanners.length)} className="absolute right-4 top-1/2 z-30 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex"><ChevronRight className="h-4 w-4" /></button>
+        <div role="group" aria-label="Choose promotional slide" className="absolute bottom-3 right-4 z-30 flex items-center gap-1.5 sm:bottom-4 sm:right-6">
+          {visibleBanners.map((slide, index) => (
+            <button key={`${slide.id}-${index}`} type="button" aria-label={`Show promotional slide ${index + 1}`} aria-pressed={index === activeIndex} onClick={() => setActiveIndex(index)} className={`h-2.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${index === activeIndex ? 'w-6 bg-white' : 'w-2.5 bg-white/45 hover:bg-white/75'}`} />
+          ))}
+        </div>
       </> : null}
     </section>
   );
@@ -901,8 +956,20 @@ export function HomePage() {
   const categories = homeData.categories ?? [];
   const mainCategories = categories.filter((category) => category.parentId === undefined || category.parentId === null || category.parentId === '');
   const promotionProductIds = [...new Set([...featured, ...recent, ...popular].map((product) => String(product.id)))];
-  return <div className="customer-home"><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []}>
-    <section className="relative overflow-visible rounded-[inherit] bg-[var(--app-bg)] text-white"><div className="home-hero-content mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="home-hero-copy flex max-w-4xl flex-col gap-5"><div className="inline-flex items-center gap-2 rounded-full bg-slate-900/70 px-4 py-2 text-sm text-slate-200 ring-1 ring-white/10"><Sparkles className="h-4 w-4 text-amber-300" /> Trusted auctions and verified sellers</div><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl"><span className="block bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 bg-clip-text text-transparent">Buy with confidence.</span> Bid on what matters.</h1><p className="max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">Search real marketplace inventory, discover live auctions, and connect with verified sellers.</p><div className="home-hero-actions flex flex-wrap gap-3"><Link to="/auctions" className="rounded-full bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Browse Live Auctions</Link><Link to="/marketplace" className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-orange-600">Browse Marketplace</Link></div>{stats ? <div className="home-hero-stats grid gap-4 sm:grid-cols-3">{[['Live auctions', stats.liveAuctions], ['Products', stats.totalProducts], ['Verified sellers', stats.totalVendors]].map(([label, value]) => value !== null && value !== undefined ? <div key={String(label)} className="rounded-[24px] border border-white/10 bg-slate-900/70 p-5"><p className="text-xs uppercase tracking-[0.18em] text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold text-white">{String(value)}</p></div> : null)}</div> : null}</div></div></section>
+  return <div className="customer-home"><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []} reducedMotion={reducedMotion}>
+    <section className="home-hero-layout">
+      <div className="home-hero-copy">
+        <div className="home-hero-eyebrow"><Gavel aria-hidden="true" className="h-4 w-4" />Trusted auctions and verified sellers</div>
+        <h1><span className="home-hero-highlight">Buy with Confidence.</span>Bid on What Matters.</h1>
+        <p>Discover live auctions, exclusive deals, premium products and verified sellers—all in one trusted marketplace.</p>
+        <div className="home-hero-actions">
+          <Link to="/auctions" className="home-hero-primary">Browse Live Auctions <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+          <Link to="/marketplace" className="home-hero-secondary">Explore Marketplace <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+        </div>
+        {stats ? <div className="home-hero-stats grid gap-3 sm:grid-cols-3">{[['Live auctions', stats.liveAuctions], ['Products', stats.totalProducts], ['Verified sellers', stats.totalVendors]].map(([label, value]) => value !== null && value !== undefined ? <div key={String(label)} className="rounded-[20px] border border-white/10 bg-slate-900/55 p-3"><p className="text-xs uppercase tracking-[0.15em] text-slate-300">{label}</p><p className="mt-1 text-xl font-bold text-white">{String(value)}</p></div> : null)}</div> : null}
+      </div>
+      <div className="home-hero-art"><HomeHeroGavel /></div>
+    </section>
     </HomeBanner></div>
     <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section customer-home-categories mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
       <div className="mb-3 flex items-center justify-between lg:mb-2">

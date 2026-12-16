@@ -1368,15 +1368,15 @@ html.theme-light .home-hero a[href="/marketplace"] {
   position: relative;
   z-index: 30;
   border-color: transparent !important;
-  background: #22d3ee !important;
-  color: #0f172a !important;
-  box-shadow: 0 8px 18px rgba(6, 182, 212, 0.18);
+  background: #ff7900 !important;
+  color: #fff !important;
+  box-shadow: 0 8px 18px rgba(255, 121, 0, 0.22);
 }
 
 html.theme-light .home-hero a[href="/marketplace"]:hover {
   border-color: transparent !important;
-  background: #06b6d4 !important;
-  box-shadow: 0 12px 24px rgba(6, 182, 212, 0.26);
+  background: #e66d00 !important;
+  box-shadow: 0 12px 24px rgba(255, 121, 0, 0.3);
   transform: translateY(-2px);
 }
 
@@ -1417,14 +1417,14 @@ html.theme-light .featured-products-section article.group:hover {
   position: relative;
   z-index: 30;
   border-color: transparent !important;
-  background: #22d3ee !important;
-  color: #0f172a !important;
+  background: #ff7900 !important;
+  color: #fff !important;
   transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .home-hero a[href="/marketplace"]:hover {
-  background: #67e8f9 !important;
-  box-shadow: 0 12px 24px rgba(6, 182, 212, 0.26);
+  background: #e66d00 !important;
+  box-shadow: 0 12px 24px rgba(255, 121, 0, 0.3);
   transform: translateY(-2px);
 }
 
