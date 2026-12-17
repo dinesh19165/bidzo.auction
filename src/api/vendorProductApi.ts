@@ -15,6 +15,12 @@ export interface VendorProduct {
   sellingType?: SellingType;
   quantity?: number | null;
   vendorId?: number | null;
+  createdAt?: string | null;
+  featured?: boolean | null;
+  viewCount?: number | null;
+  views?: number | null;
+  favoriteCount?: number | null;
+  favorites?: number | null;
 }
 
 export interface VendorProductApiResponse extends VendorProduct {

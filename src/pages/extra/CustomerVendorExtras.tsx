@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, BellRing, CalendarDays, CreditCard, Heart, MapPin, MessageCircleMore, PackageCheck, ReceiptText, Search, Settings, ShieldCheck, Sparkles, Store, Trophy, Wallet2, ChevronLeft, ChevronRight, X, Check, Clock, Eye, MessageSquare, CheckCircle2, AlertCircle, LoaderCircle } from 'lucide-react';
+import { AlertCircle, ArrowRight, ArrowUpDown, BadgeCheck, BarChart3, BellRing, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Check, CheckCircle2, CircleHelp, Clock, CreditCard, Eye, Filter, Gavel, Grid2X2, Heart, List, LoaderCircle, MapPin, MessageCircleMore, PackageCheck, Plus, ReceiptText, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, Trophy, Wallet2, X } from 'lucide-react';
 import { SectionShell } from '../../components/SectionShell';
 import { Card } from '../../components/common/Card';
 import { Table } from '../../components/common/Table';
@@ -4384,317 +4384,411 @@ export function VendorInventoryPage() {
 }
 
 export function VendorProductsPage() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState<VendorProductApiResponse[]>([]);
   const [view, setView] = useState<'cards' | 'table'>('cards');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [typeFilter, setTypeFilter] = useState('All');
   const [stockFilter, setStockFilter] = useState('All');
   const [featuredFilter, setFeaturedFilter] = useState('All');
-  const [auctionFilter, setAuctionFilter] = useState('All');
-  const [sortKey, setSortKey] = useState<'name' | 'price' | 'stock'>('name');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [selected, setSelected] = useState<string[]>([]);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [sortKey, setSortKey] = useState<'newest' | 'oldest' | 'price-asc' | 'price-desc' | 'name'>('newest');
+  const [selected, setSelected] = useState<number[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showKycRestriction, setShowKycRestriction] = useState(false);
+
+  const loadProducts = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getVendorProducts();
+      const enriched = await Promise.all(data.map(async (product) => {
+        try {
+          const detail = await getProductById(product.id);
+          const detailImages = (detail.gallery || []).map((url) => ({ url }));
+          return {
+            ...product,
+            imageUrl: product.imageUrl || detail.image || undefined,
+            image: product.image || detail.image || undefined,
+            images: product.images?.length ? product.images : detailImages,
+            stock: product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? detail.availableQuantity,
+            quantity: product.quantity ?? product.stockQuantity ?? product.availableQuantity ?? detail.availableQuantity,
+            availableQuantity: product.availableQuantity ?? detail.availableQuantity,
+          };
+        } catch {
+          return product;
+        }
+      }));
+      setProducts(enriched.filter((product) => String(product.status || '').toUpperCase() !== 'DISCONTINUED'));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to load vendor products.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
-
-    const loadProducts = async () => {
-  setLoading(true);
-  setError(null);
-
-  try {
-    const data = await getVendorProducts();
-    const enrichedData = await Promise.all(data.map(async (product) => {
+    const load = async () => {
       try {
-        const detail = await getProductById(product.id);
-        const detailImages = (detail.gallery || []).map((url) => ({ url }));
-        return {
-          ...product,
-          imageUrl: product.imageUrl || detail.image || undefined,
-          image: product.image || detail.image || undefined,
-          images: product.images?.length ? product.images : detailImages,
-          stock: product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? detail.availableQuantity,
-          quantity: product.quantity ?? product.stockQuantity ?? product.availableQuantity ?? detail.availableQuantity,
-          availableQuantity: product.availableQuantity ?? detail.availableQuantity,
-        };
-      } catch {
-        return product;
+        const data = await getVendorProducts();
+        const enriched = await Promise.all(data.map(async (product) => {
+          try {
+            const detail = await getProductById(product.id);
+            const detailImages = (detail.gallery || []).map((url) => ({ url }));
+            return {
+              ...product,
+              imageUrl: product.imageUrl || detail.image || undefined,
+              image: product.image || detail.image || undefined,
+              images: product.images?.length ? product.images : detailImages,
+              stock: product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? detail.availableQuantity,
+              quantity: product.quantity ?? product.stockQuantity ?? product.availableQuantity ?? detail.availableQuantity,
+              availableQuantity: product.availableQuantity ?? detail.availableQuantity,
+            };
+          } catch {
+            return product;
+          }
+        }));
+        if (active) setProducts(enriched.filter((product) => String(product.status || '').toUpperCase() !== 'DISCONTINUED'));
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : 'Unable to load vendor products.');
+      } finally {
+        if (active) setLoading(false);
       }
-    }));
-
-    if (active) {
-      setProducts(
-        enrichedData.filter(
-          (product) =>
-            String(product.status || '').toUpperCase() !== 'DISCONTINUED'
-        )
-      );
-    }
-  } catch (err) {
-    if (active) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load vendor products.'
-      );
-    }
-  } finally {
-    if (active) {
-      setLoading(false);
-    }
-  }
-};
-
-    loadProducts();
+    };
+    void load();
     return () => {
       active = false;
     };
   }, []);
 
-  const normalizedProducts = useMemo(() => {
-    return products
-      .filter((item) => {
-        const searchText = `${item.name ?? ''} ${item.sku ?? ''} ${item.categoryId ?? ''}`.toLowerCase();
-        const matchesSearch = !search || searchText.includes(search.trim().toLowerCase());
-        const status = String(item.status || 'ACTIVE').toLowerCase();
-        const sellingType = String(item.sellingType || 'DIRECT_BUY').toUpperCase();
-        const matchesStatus = statusFilter === 'All' || (statusFilter === 'Auction' && sellingType === 'AUCTION') || (statusFilter === 'Live' && status.includes('live')) || (statusFilter === 'Draft' && status.includes('draft')) || (statusFilter === 'Archived' && status.includes('archived')) || (statusFilter === 'All');
-        const matchesCategory = categoryFilter === 'All' || String(item.categoryId ?? 'General') === categoryFilter;
-        const stock = Number(item.stock ?? item.stockQuantity ?? item.quantity ?? item.availableQuantity ?? 0);
-        const matchesStock = stockFilter === 'All' || (stockFilter === 'In stock' && stock > 0) || (stockFilter === 'Low stock' && stock > 0 && stock < 5) || (stockFilter === 'Out of stock' && stock === 0) || (stockFilter === 'Reserved' && stock > 0 && stock < 3);
-        const matchesFeatured = featuredFilter === 'All' || (featuredFilter === 'Featured' ? true : true);
-        const matchesAuction = auctionFilter === 'All' || (auctionFilter === 'Auction' && sellingType === 'AUCTION') || (auctionFilter === 'Regular' && sellingType !== 'AUCTION');
-        return matchesSearch && matchesStatus && matchesCategory && matchesStock && matchesFeatured && matchesAuction;
-      })
-      .map((item) => ({
-  id: item.id,
-  sku: String(item.sku || item.id),
-  name: item.name,
-  category: item.categoryId != null ? `Category ${item.categoryId}` : 'General',
-  price: toMoney(item.price),
-  stock: Number(item.stock ?? item.stockQuantity ?? item.quantity ?? item.availableQuantity ?? 0),
-  status: String(item.status || 'Active'),
-  auctionStatus: mapSellingTypeLabel(item.sellingType),
-  image: getProductImage(item),
-  badge: mapSellingTypeLabel(item.sellingType),
-  views: '0',
-  favorites: 0,
-  featured: true,
-}))
-      .sort((a, b) => {
-        if (sortKey === 'price') {
-          const left = Number(String(a.price).replace(/[^0-9]/g, '')) || 0;
-          const right = Number(String(b.price).replace(/[^0-9]/g, '')) || 0;
-          return sortDir === 'asc' ? left - right : right - left;
-        }
-        if (sortKey === 'stock') {
-          return sortDir === 'asc' ? a.stock - b.stock : b.stock - a.stock;
-        }
-        return sortDir === 'asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
-      });
-  }, [products, search, statusFilter, categoryFilter, stockFilter, featuredFilter, auctionFilter, sortDir, sortKey]);
+  const normalizedProducts = useMemo(() => products.map((item) => {
+    const rawStatus = String(item.status || 'PENDING').trim().toUpperCase();
+    const status = ['ACTIVE', 'LIVE', 'PUBLISHED'].includes(rawStatus) ? 'Published'
+      : rawStatus.includes('DRAFT') ? 'Draft'
+        : rawStatus.includes('PENDING') || rawStatus.includes('REVIEW') ? 'Pending'
+          : rawStatus.includes('ARCHIVED') || rawStatus.includes('DISCONTINUED') ? 'Archived'
+            : rawStatus.charAt(0) + rawStatus.slice(1).toLowerCase();
+    const sellingType = String(item.sellingType || 'DIRECT_BUY').trim().toUpperCase();
+    const stock = Number(item.stock ?? item.stockQuantity ?? item.quantity ?? item.availableQuantity ?? 0);
+    const views = item.viewCount ?? item.views ?? null;
+    const favorites = item.favoriteCount ?? item.favorites ?? null;
+    return {
+      id: item.id,
+      source: item,
+      sku: String(item.sku || item.id),
+      name: item.name,
+      categoryId: item.categoryId == null ? 'General' : String(item.categoryId),
+      category: item.categoryId != null ? `Category ${item.categoryId}` : 'General',
+      price: Number(item.price) || 0,
+      stock,
+      status,
+      sellingType,
+      typeLabel: mapSellingTypeLabel(item.sellingType),
+      image: getProductImage(item),
+      views,
+      favorites,
+      featured: item.featured,
+      createdAt: item.createdAt || '',
+    };
+  }).filter((item) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch = !query || `${item.name} ${item.sku} ${item.categoryId}`.toLowerCase().includes(query);
+    const matchesStatus = statusFilter === 'All' || item.status === statusFilter;
+    const matchesCategory = categoryFilter === 'All' || item.categoryId === categoryFilter;
+    const matchesType = typeFilter === 'All' || (typeFilter === 'Auction' ? item.sellingType === 'AUCTION' : item.sellingType !== 'AUCTION');
+    const matchesStock = stockFilter === 'All' || (stockFilter === 'In stock' && item.stock > 0) || (stockFilter === 'Low stock' && item.stock > 0 && item.stock < 5) || (stockFilter === 'Out of stock' && item.stock === 0);
+    const matchesFeatured = featuredFilter === 'All' || (featuredFilter === 'Featured' ? item.featured === true : item.featured === false);
+    return matchesSearch && matchesStatus && matchesCategory && matchesType && matchesStock && matchesFeatured;
+  }).sort((a, b) => {
+    if (sortKey === 'price-asc') return a.price - b.price;
+    if (sortKey === 'price-desc') return b.price - a.price;
+    if (sortKey === 'name') return a.name.localeCompare(b.name);
+    const dateA = Date.parse(a.createdAt);
+    const dateB = Date.parse(b.createdAt);
+    const safeA = Number.isFinite(dateA) ? dateA : a.id;
+    const safeB = Number.isFinite(dateB) ? dateB : b.id;
+    return sortKey === 'newest' ? safeB - safeA : safeA - safeB;
+  }), [categoryFilter, featuredFilter, products, search, sortKey, statusFilter, stockFilter, typeFilter]);
 
-  const pageSize = 6;
   const pageCount = Math.max(1, Math.ceil(normalizedProducts.length / pageSize));
-  const currentProducts = normalizedProducts.slice((page - 1) * pageSize, page * pageSize);
-  const allSelected = currentProducts.length > 0 && currentProducts.every((item) => selected.includes(item.sku));
+  const currentPage = Math.min(page, pageCount);
+  const currentProducts = normalizedProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const allSelected = currentProducts.length > 0 && currentProducts.every((item) => selected.includes(item.id));
+  const categories = Array.from(new Set(products.map((item) => item.categoryId == null ? 'General' : String(item.categoryId))));
+  const firstProduct = normalizedProducts.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastProduct = Math.min(currentPage * pageSize, normalizedProducts.length);
+  const visiblePages = Array.from({ length: Math.min(5, pageCount) }, (_, index) => {
+    const first = Math.max(1, Math.min(currentPage - 2, pageCount - 4));
+    return first + index;
+  });
 
   const toggleSelectAll = () => {
-    if (allSelected) {
-      setSelected((prev) => prev.filter((id) => !currentProducts.some((item) => item.sku === id)));
-      return;
+    setSelected((previous) => allSelected
+      ? previous.filter((id) => !currentProducts.some((item) => item.id === id))
+      : [...new Set([...previous, ...currentProducts.map((item) => item.id)])]);
+  };
+
+  const toggleSelect = (productId: number) => {
+    setSelected((previous) => previous.includes(productId)
+      ? previous.filter((id) => id !== productId)
+      : [...previous, productId]);
+  };
+
+  const buildProductPayload = (product: VendorProductApiResponse, status: 'PUBLISHED' | 'DRAFT') => ({
+    name: product.name,
+    description: product.description ?? '',
+    price: product.price,
+    sku: product.sku,
+    status,
+    brandId: product.brandId ?? null,
+    categoryId: product.categoryId ?? null,
+    sellingType: product.sellingType ?? 'DIRECT_BUY',
+    quantity: product.quantity ?? product.stock ?? product.stockQuantity ?? 0,
+  });
+
+  const runProductAction = async (action: 'publish' | 'unpublish' | 'delete', ids: number[]) => {
+    const selectedProducts = products.filter((product) => ids.includes(product.id));
+    if (selectedProducts.length === 0) return;
+    if (action === 'delete' && !window.confirm(`Delete ${selectedProducts.length === 1 ? `"${selectedProducts[0].name}"` : `${selectedProducts.length} selected products`}? This cannot be undone.`)) return;
+    setActionLoading(true);
+    setError(null);
+    try {
+      if (action === 'delete') {
+        await Promise.all(selectedProducts.map((product) => deleteVendorProduct(product.id)));
+      } else {
+        const status = action === 'publish' ? 'PUBLISHED' : 'DRAFT';
+        await Promise.all(selectedProducts.map((product) => updateVendorProduct(product.id, buildProductPayload(product, status))));
+      }
+      setSelected((previous) => previous.filter((id) => !ids.includes(id)));
+      await loadProducts();
+    } catch (reason) {
+      if (isVendorKycPublishRestrictionError(reason)) {
+        showToast('KYC Approval Required', 'Complete vendor verification before publishing products.', 'warning');
+        setShowKycRestriction(true);
+        setError('KYC approval is required before these products can be published.');
+      } else {
+        setError(reason instanceof Error ? reason.message : `Unable to ${action} selected products.`);
+      }
+    } finally {
+      setActionLoading(false);
     }
-    setSelected((prev) => [...new Set([...prev, ...currentProducts.map((item) => item.sku)])]);
   };
 
-  const toggleSelect = (sku: string) => {
-    setSelected((prev) => (prev.includes(sku) ? prev.filter((id) => id !== sku) : [...prev, sku]));
-  };
-const handleDeleteProduct = async (
-  productId: number,
-  productName: string
-) => {
-  if (!confirm(`Are you sure you want to delete "${productName}"?`)) {
-    return;
-  }
+  const productActions = (product: (typeof normalizedProducts)[number]) => (
+    <div className="flex flex-wrap gap-1.5">
+      <Link to={`/vendor/edit-product-wizard/${product.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-blue-50 px-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Edit</Link>
+      <Link to={`/product/${product.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"><Eye aria-hidden="true" className="h-3.5 w-3.5" />View</Link>
+      <Link to="/vendor/analytics" className="inline-flex min-h-8 items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-semibold text-violet-700 hover:bg-violet-100"><BarChart3 aria-hidden="true" className="h-3.5 w-3.5" />Stats</Link>
+      <Link to={`/vendor/create-auction-wizard?productId=${product.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-orange-50 px-2.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"><Gavel aria-hidden="true" className="h-3.5 w-3.5" />Create Auction</Link>
+    </div>
+  );
 
-  try {
-    await deleteVendorProduct(productId);
-    console.log('Deleted product:', productId);
+  const statusBadgeClass = (status: string) => status === 'Published'
+    ? 'bg-emerald-50 text-emerald-700'
+    : status === 'Draft'
+      ? 'bg-slate-100 text-slate-700'
+      : status === 'Pending'
+        ? 'bg-orange-50 text-orange-700'
+        : 'bg-rose-50 text-rose-700';
 
-    setProducts((prev) =>
-      prev.filter((product) => product.id !== productId)
-    );
-
-    setSelected((prev) =>
-      prev.filter((sku) => sku !== String(productId))
-    );
-  } catch (err) {
-    alert(
-      err instanceof Error
-        ? err.message
-        : 'Failed to delete product.'
-    );
-  }
-};
-
-const handleQuickAction = (action: string, item: { name: string }) => {
-  alert(`${action} ${item.name}`);
-};
+  const selectClassName = 'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500';
 
   return (
-    <SectionShell title="Products" subtitle="Manage your active catalog and promotions" breadcrumbs={[{ label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Products' }]}>
-      <div className="lg:flex lg:gap-6">
-        <VendorSidebar />
-        <main className="flex-1">
-          <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search product, SKU or category" className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-2 text-sm text-white" />
-              <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                <option>Live</option>
-                <option>Auction</option>
-                <option>Draft</option>
-                <option>Archived</option>
-              </select>
-              <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                {Array.from(new Set(products.map((item) => String(item.categoryId ?? 'General')))).map((category) => (
-                  <option key={category} value={category}>{category === 'General' ? 'General' : `Category ${category}`}</option>
-                ))}
-              </select>
-              <select value={stockFilter} onChange={(e) => { setStockFilter(e.target.value); setPage(1); }} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                <option>In stock</option>
-                <option>Low stock</option>
-                <option>Out of stock</option>
-                <option>Reserved</option>
-              </select>
-            </div>
-            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-              <select value={featuredFilter} onChange={(e) => { setFeaturedFilter(e.target.value); setPage(1); }} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                <option>Featured</option>
-                <option>Standard</option>
-              </select>
-              <select value={auctionFilter} onChange={(e) => { setAuctionFilter(e.target.value); setPage(1); }} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                <option>Auction</option>
-                <option>Regular</option>
-              </select>
-              <select value={sortKey} onChange={(e) => setSortKey(e.target.value as 'name' | 'price' | 'stock')} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option value="name">Sort by name</option>
-                <option value="price">Sort by price</option>
-                <option value="stock">Sort by stock</option>
-              </select>
-              <button onClick={() => setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200">{sortDir === 'asc' ? 'Asc' : 'Desc'}</button>
+    <>
+      <KycApprovalRequiredModal
+        open={showKycRestriction}
+        itemLabel="product"
+        onComplete={() => {
+          setShowKycRestriction(false);
+          navigate('/kyc');
+        }}
+        onClose={() => setShowKycRestriction(false)}
+      />
+      <SectionShell
+        title="Products"
+        subtitle="Manage your active catalog and promotions"
+        headingClassName="vendor-dashboard-heading"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Products' }]}
+      >
+        <div className="min-w-0 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-6">
+          <VendorSidebar />
+          <main className="min-w-0">
+            <KycPublishWarning onComplete={() => navigate('/kyc')} />
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-slate-600">Find and manage your vendor listings.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-xl border border-slate-200 bg-white p-1">
+                  <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${view === 'cards' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-50'}`}><Grid2X2 aria-hidden="true" className="h-4 w-4" />Card view</button>
+                  <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${view === 'table' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-50'}`}><List aria-hidden="true" className="h-4 w-4" />Table view</button>
+                </div>
+                <Link to="/vendor/create-product-wizard" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"><Plus aria-hidden="true" className="h-4 w-4" />Create Product</Link>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <PrimaryButton onClick={() => setView('cards')} className={view === 'cards' ? 'bg-blue-500' : ''}>Card view</PrimaryButton>
-              <SecondaryButton onClick={() => setView('table')} className={view === 'table' ? 'border-emerald-500/40 text-emerald-200' : ''}>Table view</SecondaryButton>
-              <Link to="/vendor/create-product-wizard"><PrimaryButton>Create product</PrimaryButton></Link>
-            </div>
-          </div>
+            <Card className="mb-4 p-3 sm:p-4">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(190px,1.4fr)_repeat(3,minmax(120px,1fr))_minmax(150px,1fr)_auto]">
+                <label className="relative min-w-0">
+                  <span className="sr-only">Search products</span>
+                  <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search products..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-blue-500" />
+                </label>
+                <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className={selectClassName}>
+                  <option value="All">All Categories</option>
+                  {categories.map((category) => <option key={category} value={category}>{category === 'General' ? category : `Category ${category}`}</option>)}
+                </select>
+                <select aria-label="Filter by status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className={selectClassName}>
+                  {['All', 'Published', 'Draft', 'Pending', 'Archived'].map((status) => <option key={status} value={status}>{status === 'All' ? 'All Status' : status}</option>)}
+                </select>
+                <select aria-label="Filter by product type" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }} className={selectClassName}>
+                  <option value="All">All Types</option>
+                  <option value="Direct Buy">Direct Buy</option>
+                  <option value="Auction">Auction</option>
+                </select>
+                <select aria-label="Sort products" value={sortKey} onChange={(event) => { setSortKey(event.target.value as typeof sortKey); setPage(1); }} className={selectClassName}>
+                  <option value="newest">Sort by: Newest</option>
+                  <option value="oldest">Sort by: Oldest</option>
+                  <option value="price-asc">Price: Low to high</option>
+                  <option value="price-desc">Price: High to low</option>
+                  <option value="name">Name: A to Z</option>
+                </select>
+                <button type="button" aria-expanded={showAdvancedFilters} onClick={() => setShowAdvancedFilters((open) => !open)} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition ${showAdvancedFilters ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}><Filter aria-hidden="true" className="h-4 w-4" /><span className="xl:hidden">Filters</span></button>
+              </div>
+              {showAdvancedFilters ? (
+                <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                  <select aria-label="Filter by stock" value={stockFilter} onChange={(event) => { setStockFilter(event.target.value); setPage(1); }} className={selectClassName}>
+                    <option value="All">Any stock level</option>
+                    <option value="In stock">In stock</option>
+                    <option value="Low stock">Low stock (under 5)</option>
+                    <option value="Out of stock">Out of stock</option>
+                  </select>
+                  <select aria-label="Filter by featured status" value={featuredFilter} onChange={(event) => { setFeaturedFilter(event.target.value); setPage(1); }} className={selectClassName}>
+                    <option value="All">Featured: Any</option>
+                    <option value="Featured">Featured only</option>
+                    <option value="Standard">Standard only</option>
+                  </select>
+                </div>
+              ) : null}
+            </Card>
 
-          {loading ? (
-            <SkeletonTable />
-          ) : error ? (
-            <ErrorState title="Products error" description={error} />
-          ) : normalizedProducts.length === 0 ? (
-            <EmptyState title="No products found" description="There are no backend products for this vendor in the current response." />
-          ) : (
-            <>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4">
-                <div className="flex flex-wrap gap-3 text-sm text-slate-300">
-                  <span>{normalizedProducts.length} products</span>
-                  <span>{selected.length} selected</span>
+            {!loading && !error && products.length > 0 ? (
+              <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3 sm:px-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <span className="font-semibold text-slate-900">{normalizedProducts.length} products</span>
+                  <span className="hidden h-4 w-px bg-slate-200 sm:block" />
+                  <span className="text-slate-600">{selected.length} selected</span>
+                  <label className="ml-1 inline-flex items-center gap-2 text-slate-700">
+                    <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                    Select page
+                  </label>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <SecondaryButton disabled={selected.length === 0}>Publish</SecondaryButton>
+                  <button type="button" disabled={!selected.length || actionLoading} onClick={() => void runProductAction('publish', selected)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />Publish</button>
+                  <button type="button" disabled={!selected.length || actionLoading} onClick={() => void runProductAction('unpublish', selected)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Unpublish</button>
+                  <button type="button" disabled={!selected.length || actionLoading} onClick={() => void runProductAction('delete', selected)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 aria-hidden="true" className="h-3.5 w-3.5" />Delete</button>
                 </div>
-              </div>
+              </Card>
+            ) : null}
 
-              {view === 'cards' ? (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {currentProducts.map((product) => (
-                    <Card key={product.sku} className="group transition hover:shadow-xl hover:shadow-slate-950/30">
-                      <div className="relative overflow-hidden rounded-[20px] bg-slate-950/20">
-                        <img src={product.image} alt={product.name} className="h-40 w-full object-cover" />
-                        <div className="absolute inset-x-0 top-3 flex justify-between px-3">
-                          <Badge className="bg-emerald-500/10 text-emerald-200">{product.badge}</Badge>
-                          <Badge className={product.status.toLowerCase().includes('archived') ? 'bg-rose-500/10 text-rose-200' : 'bg-blue-500/10 text-blue-200'}>{product.status}</Badge>
+            {error ? <div role="alert" className="mb-4"><ErrorState title="Products error" description={error} /></div> : null}
+            {loading ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, index) => <SkeletonCard key={index} />)}</div>
+            ) : !error && normalizedProducts.length === 0 ? (
+              <EmptyState title={products.length ? 'No products match these filters' : 'No products yet'} description={products.length ? 'Adjust your search or filters to see more vendor listings.' : 'Create your first product to start building your catalog.'} />
+            ) : !error ? (
+              <>
+                {view === 'cards' ? (
+                  <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {currentProducts.map((product) => (
+                      <Card key={product.id} className="group min-w-0 overflow-hidden p-3 transition hover:-translate-y-0.5 hover:shadow-md sm:p-4">
+                        <div className="relative">
+                          <img src={product.image} alt={product.name} loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-xl bg-slate-50 object-contain" />
+                          <input aria-label={`Select ${product.name}`} type="checkbox" checked={selected.includes(product.id)} onChange={() => toggleSelect(product.id)} className="absolute left-2 top-2 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 shadow focus:ring-blue-500" />
+                          <span className={`absolute left-8 top-2 rounded-full px-2 py-1 text-[10px] font-bold ${product.sellingType === 'AUCTION' ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800'}`}>{product.typeLabel}</span>
+                          <span className={`absolute right-2 top-2 rounded-full px-2 py-1 text-[10px] font-bold ${statusBadgeClass(product.status)}`}>{product.status}</span>
                         </div>
-                      </div>
-                      <div className="mt-4">
-                        <p className="text-lg font-semibold text-white">{product.name}</p>
-                        <p className="mt-1 text-sm text-slate-400">{product.category}</p>
-                        <p className="mt-3 text-xl font-semibold text-white">{product.price}</p>
-                        <div className="mt-3 grid gap-2 text-sm text-slate-400 sm:grid-cols-2">
-                          <span>{product.stock} in stock</span>
-                          <span>{product.auctionStatus}</span>
-                          <span>{product.views} views</span>
-                          <span>{product.favorites} favorites</span>
+                        <div className="px-1 pt-3">
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <h2 className="line-clamp-2 min-w-0 text-base font-bold text-slate-950">{product.name}</h2>
+                            <span className="shrink-0 text-xs font-medium text-slate-500">#{product.id}</span>
+                          </div>
+                          <p className="mt-1 flex items-center gap-1 text-xs text-slate-600"><PackageCheck aria-hidden="true" className="h-3.5 w-3.5" />{product.category}</p>
+                          <p className="mt-3 text-xl font-bold text-slate-950">{formatProductCurrency(product.price)}</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                            <span>{product.stock} in stock</span>
+                            <span><Eye aria-hidden="true" className="mr-1 inline h-3.5 w-3.5" />{product.views ?? '—'} views</span>
+                            <span><Heart aria-hidden="true" className="mr-1 inline h-3.5 w-3.5" />{product.favorites ?? '—'} favorites</span>
+                          </div>
+                          <div className="mt-3 border-t border-slate-100 pt-3">{productActions(product)}</div>
+                          <div className="mt-2 flex justify-end">
+                            <button type="button" disabled={actionLoading} onClick={() => void runProductAction(product.status === 'Published' ? 'unpublish' : 'publish', [product.id])} className="text-xs font-semibold text-blue-700 hover:underline disabled:opacity-50">{product.status === 'Published' ? 'Unpublish' : 'Publish'}</button>
+                          </div>
                         </div>
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              ) : (
-                <div className="overflow-x-auto rounded-2xl border border-white/10 bg-slate-900/70">
-                  <table className="w-full min-w-[860px] table-auto text-sm">
-                    <thead>
-                      <tr className="text-left text-slate-400">
-                        <th className="px-3 py-3"><input type="checkbox" checked={allSelected} onChange={toggleSelectAll} /></th>
-                        <th className="px-3 py-3">Product</th>
-                        <th className="px-3 py-3">Category</th>
-                        <th className="px-3 py-3">Price</th>
-                        <th className="px-3 py-3">Stock</th>
-                        <th className="px-3 py-3">Selling type</th>
-                        <th className="px-3 py-3">Status</th>
-                        <th className="px-3 py-3">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="text-slate-300">
-                      {currentProducts.map((item) => (
-                        <tr key={item.sku} className="border-t border-white/6 hover:bg-white/5">
-                          <td className="px-3 py-3"><input type="checkbox" checked={selected.includes(item.sku)} onChange={() => toggleSelect(item.sku)} /></td>
-                          <td className="px-3 py-3 font-medium text-white">{item.name}</td>
-                          <td className="px-3 py-3">{item.category}</td>
-                          <td className="px-3 py-3">{item.price}</td>
-                          <td className="px-3 py-3">{item.stock}</td>
-                          <td className="px-3 py-3">{item.auctionStatus}</td>
-                          <td className="px-3 py-3"><Badge className={item.status.toLowerCase().includes('archived') ? 'bg-rose-500/10 text-rose-200' : 'bg-emerald-500/10 text-emerald-200'}>{item.status}</Badge></td>
-                          <td className="px-3 py-3">
-                            <div className="flex flex-wrap gap-2">
-                              <Link to={`/vendor/edit-product-wizard/${item.sku}`} className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-200">Edit</Link>
-                              <button onClick={() => handleQuickAction('Publish', item)} className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-200">Publish</button>
-                            </div>
-                          </td>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <table className="w-full min-w-[980px] text-left text-xs">
+                      <thead className="bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="px-3 py-3"><input type="checkbox" aria-label="Select all products on page" checked={allSelected} onChange={toggleSelectAll} className="h-4 w-4 rounded border-slate-300 text-blue-600" /></th>
+                          {['Product', 'SKU / ID', 'Category', 'Type', 'Price', 'Stock', 'Status', 'Created', 'Actions'].map((label) => <th key={label} className="px-3 py-3 font-semibold">{label}</th>)}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-slate-700">
+                        {currentProducts.map((product) => (
+                          <tr key={product.id} className="hover:bg-blue-50/40">
+                            <td className="px-3 py-3"><input type="checkbox" aria-label={`Select ${product.name}`} checked={selected.includes(product.id)} onChange={() => toggleSelect(product.id)} className="h-4 w-4 rounded border-slate-300 text-blue-600" /></td>
+                            <td className="px-3 py-3">
+                              <div className="flex min-w-48 items-center gap-2">
+                                <img src={product.image} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-slate-50 object-contain" />
+                                <span className="max-w-48 truncate font-semibold text-slate-900">{product.name}</span>
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-3">{product.category}</td>
+                            <td className="whitespace-nowrap px-3 py-3">{product.typeLabel}</td>
+                            <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-900">{formatProductCurrency(product.price)}</td>
+                            <td className="whitespace-nowrap px-3 py-3">{product.stock}</td>
+                            <td className="whitespace-nowrap px-3 py-3"><span className={`rounded-full px-2 py-1 font-semibold ${statusBadgeClass(product.status)}`}>{product.status}</span></td>
+                            <td className="whitespace-nowrap px-3 py-3">{product.createdAt ? new Date(product.createdAt).toLocaleDateString('en-IN') : '—'}</td>
+                            <td className="px-3 py-3"><div className="flex gap-1">{productActions(product)}</div></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-400">Showing {currentProducts.length} of {normalizedProducts.length} products</p>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setPage((prev) => Math.max(1, prev - 1))} disabled={page === 1} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-slate-200 disabled:cursor-not-allowed disabled:opacity-50">Prev</button>
-                  <span className="text-sm text-slate-400">{page} / {pageCount}</span>
-                  <button onClick={() => setPage((prev) => Math.min(pageCount, prev + 1))} disabled={page === pageCount} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-slate-200 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+                <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                  <p className="text-slate-600">Showing {firstProduct}–{lastProduct} of {normalizedProducts.length} products</p>
+                  <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                    <div className="flex items-center gap-1" aria-label="Product pages">
+                      <button type="button" aria-label="Previous page" onClick={() => setPage((current) => Math.max(1, currentPage - 1))} disabled={currentPage === 1} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 disabled:opacity-40"><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
+                      {visiblePages.map((pageNumber) => <button key={pageNumber} type="button" aria-current={pageNumber === currentPage ? 'page' : undefined} onClick={() => setPage(pageNumber)} className={`h-9 min-w-9 rounded-lg px-2 text-sm font-semibold ${pageNumber === currentPage ? 'bg-blue-600 text-white' : 'border border-slate-200 text-slate-700 hover:bg-slate-50'}`}>{pageNumber}</button>)}
+                      {pageCount > 5 ? <span className="px-1 text-slate-500">… {pageCount}</span> : null}
+                      <button type="button" aria-label="Next page" onClick={() => setPage((current) => Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 disabled:opacity-40"><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-slate-600">
+                      Per page
+                      <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">
+                        {[12, 24, 48].map((size) => <option key={size} value={size}>{size}</option>)}
+                      </select>
+                    </label>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
-        </main>
-      </div>
-    </SectionShell>
+              </>
+            ) : null}
+          </main>
+        </div>
+      </SectionShell>
+    </>
   );
 }
 
