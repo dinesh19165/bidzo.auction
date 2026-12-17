@@ -18,6 +18,7 @@ import {
   type LiveKitTokenData,
 } from '../../api/liveBroadcastApi';
 import { LiveBroadcastStatusIndicator } from './LiveBroadcastStatusIndicator';
+import { FloatingBidNotifications } from './FloatingBidNotifications';
 import {
   isViewerTokenEligible,
   viewerTokenErrorMessage,
@@ -88,8 +89,10 @@ function statusMessage(status: LiveBroadcastStatus): string {
 }
 
 function CustomerLiveRoom({
+  auctionId,
   onConnectionState,
 }: {
+  auctionId: number;
   onConnectionState: (state: ConnectionState) => void;
 }) {
   const connectionState = useConnectionState();
@@ -116,6 +119,7 @@ function CustomerLiveRoom({
                 : 'Connecting to the live stream…'}
         </div>
       )}
+      <FloatingBidNotifications auctionId={auctionId} />
       <RoomAudioRenderer />
     </div>
   );
@@ -367,7 +371,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
             }}
             className="overflow-hidden rounded-xl"
           >
-            <CustomerLiveRoom onConnectionState={setConnectionState} />
+            <CustomerLiveRoom auctionId={auctionId} onConnectionState={setConnectionState} />
           </LiveKitRoom>
         ) : (
           <div className="flex aspect-video items-center justify-center px-4 pb-12 text-center text-sm text-slate-300" aria-live="polite">

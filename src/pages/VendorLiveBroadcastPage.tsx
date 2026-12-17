@@ -16,6 +16,7 @@ import { Badge, PrimaryButton, SecondaryButton } from '../components/common/Butt
 import { ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
 import VendorSidebar from '../components/layout/VendorSidebar';
 import { VendorLiveBidActivity } from '../components/live/VendorLiveBidActivity';
+import { FloatingBidNotifications } from '../components/live/FloatingBidNotifications';
 import { LiveBroadcastStatusIndicator } from '../components/live/LiveBroadcastStatusIndicator';
 import { getAuctionById, type AuctionResponse } from '../api/auctionApi';
 import { useAuth } from '../context/AuthContext';
@@ -70,6 +71,7 @@ function mediaToggleFailureMessage(reason: unknown, device: 'Camera' | 'Micropho
 }
 
 function VendorRoomControls({
+  auctionId,
   busy,
   mediaErrors,
   onConnectionState,
@@ -77,6 +79,7 @@ function VendorRoomControls({
   onMediaState,
   onRoomReady,
 }: {
+  auctionId: number;
   busy: boolean;
   mediaErrors: { camera: string | null; microphone: string | null };
   onConnectionState: (state: ConnectionState) => void;
@@ -130,9 +133,10 @@ function VendorRoomControls({
             Camera preview unavailable
           </div>
         )}
-        <div className="absolute bottom-3 left-3 rounded-lg bg-slate-950/75 px-3 py-1.5 text-xs font-medium text-white">
+        <div className="absolute left-3 top-3 rounded-lg bg-slate-950/75 px-3 py-1.5 text-xs font-medium text-white">
           Your camera
         </div>
+        <FloatingBidNotifications auctionId={auctionId} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2" aria-live="polite">
         <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm">
@@ -568,6 +572,7 @@ export function VendorLiveBroadcastPage() {
                   className="space-y-4"
                 >
                   <VendorRoomControls
+                    auctionId={auction.id}
                     busy={action !== null}
                     mediaErrors={mediaErrors}
                     onConnectionState={onConnectionState}

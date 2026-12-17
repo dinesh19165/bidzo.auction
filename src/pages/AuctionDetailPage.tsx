@@ -21,6 +21,7 @@ import DeliveryAddressSelector from '../components/checkout/DeliveryAddressSelec
 import { getAddresses, type AddressResponse } from '../api/addressApi';
 import { CustomerLiveAuctionPlayer } from '../components/live/CustomerLiveAuctionPlayer';
 import { getCustomerDisplayName, getWinningBidDisplayName, isVerifiedAuctionWinner } from '../utils/customerDisplayName';
+import { observeAcceptedAuctionBids, publishAcceptedAuctionBid } from '../utils/auctionBidNotifications';
 
 function formatDateTime(value?: string) {
   if (!value) return 'N/A';
@@ -186,6 +187,7 @@ export function AuctionDetailPage() {
       }
       if (requestVersion !== auctionRequestVersion.current) return;
       setBids(sortBidsNewestFirst(auctionBids));
+      observeAcceptedAuctionBids(auctionId, auctionBids);
 
       if (loadWinner || auctionDetails.status === 'ENDED') {
         try {
@@ -230,6 +232,7 @@ export function AuctionDetailPage() {
 
         setAuction(auctionDetails);
         setBids(sortBidsNewestFirst(auctionBids));
+        observeAcceptedAuctionBids(auctionId, auctionBids);
 
         const status = getEffectiveAuctionStatus(auctionDetails.status, auctionDetails.startAt, auctionDetails.endAt);
         if (status === 'ENDED') {
@@ -413,6 +416,7 @@ export function AuctionDetailPage() {
     setPlacingBid(true);
     try {
       const acceptedBid = await placeBid(auctionId, amountValue);
+      publishAcceptedAuctionBid(auctionId, acceptedBid);
       setBids((currentBids) => sortBidsNewestFirst([
         ...currentBids.filter((bid) => (bid.bidId ?? bid.id) !== (acceptedBid.bidId ?? acceptedBid.id)),
         acceptedBid,

@@ -24,6 +24,7 @@ export interface BidRequest {
 
 export interface VendorAuctionBidActivityItem {
   bidId: number;
+  status?: string | null;
   bidderDisplayName?: string | null;
   customerId: number | null;
   amount: number | string;

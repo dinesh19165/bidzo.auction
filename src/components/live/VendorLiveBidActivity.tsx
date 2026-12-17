@@ -5,6 +5,7 @@ import {
   type VendorAuctionBidActivity,
 } from '../../api/bidApi';
 import { getCustomerDisplayName } from '../../utils/customerDisplayName';
+import { observeAcceptedAuctionBids } from '../../utils/auctionBidNotifications';
 
 const REFRESH_INTERVAL_MS = 5000;
 
@@ -69,6 +70,7 @@ export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
         const result = await getVendorAuctionBidActivity(auctionId);
         if (active) {
           setActivity(result);
+          observeAcceptedAuctionBids(auctionId, result.bids, result.highestBid);
           setError(null);
         }
       } catch (reason) {
