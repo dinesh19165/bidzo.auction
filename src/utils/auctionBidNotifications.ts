@@ -13,7 +13,8 @@ export interface AuctionBidNotificationRecord {
 
 export interface AuctionBidNotificationEvent {
   auctionId: number;
-  bid: AuctionBidNotificationRecord;
+  bid?: AuctionBidNotificationRecord;
+  highestBidId?: string | null;
 }
 
 const AUCTION_BID_NOTIFICATION_EVENT = 'bidzo:accepted-auction-bid';
@@ -21,6 +22,7 @@ const MAX_TRACKED_AUCTIONS = 50;
 const MAX_TRACKED_BIDS = 5000;
 const observedBidIds = new Map<number, Set<string>>();
 const publishedBidIds = new Map<number, Set<string>>();
+const confirmedHighestBidIds = new Map<number, string | null>();
 
 export function isAcceptedAuctionBid(bid: AuctionBidNotificationRecord): boolean {
   const status = String(bid.status ?? '').trim().toUpperCase();
@@ -68,7 +70,32 @@ function addTrackedId(ids: Set<string>, id: string): void {
   }
 }
 
-function publish(auctionId: number, bid: AuctionBidNotificationRecord): void {
+function rememberConfirmedHighest(auctionId: number, bidId: string | null): void {
+  confirmedHighestBidIds.delete(auctionId);
+  confirmedHighestBidIds.set(auctionId, bidId);
+  while (confirmedHighestBidIds.size > MAX_TRACKED_AUCTIONS) {
+    const oldestAuctionId = confirmedHighestBidIds.keys().next().value;
+    if (oldestAuctionId === undefined) break;
+    confirmedHighestBidIds.delete(oldestAuctionId);
+  }
+}
+
+function dispatchNotification(
+  auctionId: number,
+  bid?: AuctionBidNotificationRecord,
+  highestBidId?: string | null,
+): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<AuctionBidNotificationEvent>(AUCTION_BID_NOTIFICATION_EVENT, {
+    detail: { auctionId, bid, highestBidId },
+  }));
+}
+
+function publish(
+  auctionId: number,
+  bid: AuctionBidNotificationRecord,
+  highestBidId?: string | null,
+): void {
   if (typeof window === 'undefined' || !Number.isSafeInteger(auctionId) || auctionId <= 0 || !isAcceptedAuctionBid(bid)) return;
   const id = getBidId(bid);
   if (!id) return;
@@ -81,35 +108,60 @@ function publish(auctionId: number, bid: AuctionBidNotificationRecord): void {
   const observed = observedBidIds.get(auctionId);
   if (observed) addTrackedId(observed, id);
 
-  window.dispatchEvent(new CustomEvent<AuctionBidNotificationEvent>(AUCTION_BID_NOTIFICATION_EVENT, {
-    detail: { auctionId, bid },
-  }));
+  if (highestBidId !== undefined) {
+    rememberConfirmedHighest(auctionId, highestBidId);
+  }
+  dispatchNotification(auctionId, bid, highestBidId);
 }
 
 export function publishAcceptedAuctionBid(
   auctionId: number,
   bid: AuctionBidNotificationRecord,
 ): void {
-  publish(auctionId, bid);
+  const id = getBidId(bid);
+  const status = String(bid.status ?? '').trim().toUpperCase();
+  const highestBidId = bid.highestBidder === true || status === 'WINNING'
+    ? id
+    : bid.highestBidder === false
+      ? null
+      : undefined;
+  publish(auctionId, bid, highestBidId);
 }
 
 export function observeAcceptedAuctionBids(
   auctionId: number,
   bids: AuctionBidNotificationRecord[],
-  reportedHighestBid?: number | string | null,
 ): void {
   if (!Number.isSafeInteger(auctionId) || auctionId <= 0) return;
 
   const acceptedBids = bids.filter((bid) => isAcceptedAuctionBid(bid) && getBidId(bid));
+  const confirmedLeader = acceptedBids
+    .filter((bid) => bid.highestBidder === true || String(bid.status ?? '').trim().toUpperCase() === 'WINNING')
+    .sort((left, right) => {
+      const leftTimestamp = getTimestamp(left);
+      const rightTimestamp = getTimestamp(right);
+      if (Number.isFinite(leftTimestamp) && Number.isFinite(rightTimestamp) && leftTimestamp !== rightTimestamp) {
+        return rightTimestamp - leftTimestamp;
+      }
+      return Number(getBidId(right)) - Number(getBidId(left));
+    })[0];
+  const hasBackendHighestIndicator = acceptedBids.some((bid) =>
+    typeof bid.highestBidder === 'boolean' || Boolean(String(bid.status ?? '').trim()));
+  const highestBidId = confirmedLeader
+    ? getBidId(confirmedLeader)
+    : hasBackendHighestIndicator
+      ? null
+      : undefined;
   const knownIds = observedBidIds.get(auctionId);
   if (!knownIds) {
     rememberAuction(observedBidIds, auctionId, new Set(acceptedBids.map((bid) => getBidId(bid)!)));
+    if (highestBidId !== undefined) {
+      rememberConfirmedHighest(auctionId, highestBidId);
+      dispatchNotification(auctionId, undefined, highestBidId);
+    }
     return;
   }
 
-  const highestAmount = reportedHighestBid === null || reportedHighestBid === undefined
-    ? acceptedBids.reduce((highest, bid) => Math.max(highest, amountValue(bid.amount)), Number.NEGATIVE_INFINITY)
-    : amountValue(reportedHighestBid);
   const newBids = acceptedBids
     .filter((bid) => !knownIds.has(getBidId(bid)!))
     .sort((left, right) => {
@@ -125,26 +177,44 @@ export function observeAcceptedAuctionBids(
     const id = getBidId(bid);
     if (!id) continue;
     addTrackedId(knownIds, id);
-    publish(auctionId, {
-      ...bid,
-      highestBidder: bid.highestBidder === true
-        || String(bid.status ?? '').trim().toUpperCase() === 'WINNING'
-        || amountValue(bid.amount) === highestAmount,
-    });
+    const hasConfirmedHighest = typeof bid.highestBidder === 'boolean'
+      || String(bid.status ?? '').trim().toUpperCase() === 'WINNING';
+    const bidHighestId = highestBidId !== undefined
+      ? highestBidId
+      : hasConfirmedHighest
+        ? bid.highestBidder === true || String(bid.status ?? '').trim().toUpperCase() === 'WINNING'
+          ? id
+          : null
+        : undefined;
+    publish(auctionId, bid, bidHighestId);
+  }
+
+  const previousHighestBidId = confirmedHighestBidIds.get(auctionId);
+  const hadConfirmedHighest = confirmedHighestBidIds.has(auctionId);
+  const highestChanged = highestBidId !== undefined
+    && (!hadConfirmedHighest || highestBidId !== previousHighestBidId);
+  if (highestBidId !== undefined) {
+    rememberConfirmedHighest(auctionId, highestBidId);
+  }
+  if (highestChanged && newBids.length === 0) {
+    dispatchNotification(auctionId, undefined, highestBidId);
   }
   rememberAuction(observedBidIds, auctionId, knownIds);
 }
 
 export function subscribeToAuctionBidNotifications(
   auctionId: number,
-  listener: (bid: AuctionBidNotificationRecord) => void,
+  listener: (notification: AuctionBidNotificationEvent) => void,
 ): () => void {
   if (typeof window === 'undefined') return () => undefined;
 
   const handleEvent = (event: Event) => {
     const notification = (event as CustomEvent<AuctionBidNotificationEvent>).detail;
-    if (notification?.auctionId === auctionId && isAcceptedAuctionBid(notification.bid)) {
-      listener(notification.bid);
+    if (
+      notification?.auctionId === auctionId
+      && (notification.highestBidId !== undefined || notification.bid && isAcceptedAuctionBid(notification.bid))
+    ) {
+      listener(notification);
     }
   };
   window.addEventListener(AUCTION_BID_NOTIFICATION_EVENT, handleEvent);

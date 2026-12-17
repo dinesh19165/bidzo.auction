@@ -46,7 +46,7 @@ export async function getVendorAuctionBidActivity(
     { method: 'GET', cache: 'no-store' }
   );
 
-  if (!response?.success || !response.data) {
+  if (!response?.success || !response?.data) {
     throw new Error(response?.message || 'Failed to load live bid activity');
   }
 
@@ -61,7 +61,7 @@ export async function getAuctionBids(
     { method: 'GET' }
   );
 
-  if (!response?.data) {
+  if (!response?.success || !response?.data) {
     throw new Error(response?.message || 'Failed to load auction bids');
   }
 
@@ -108,7 +108,7 @@ export async function placeBid(
     }
   );
 
-  if (!response?.data) {
+  if (!response?.success || !response.data) {
     throw new Error(response?.message || 'Failed to place bid');
   }
 

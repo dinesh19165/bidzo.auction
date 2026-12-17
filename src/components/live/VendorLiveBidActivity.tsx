@@ -70,7 +70,7 @@ export function VendorLiveBidActivity({ auctionId }: { auctionId: number }) {
         const result = await getVendorAuctionBidActivity(auctionId);
         if (active) {
           setActivity(result);
-          observeAcceptedAuctionBids(auctionId, result.bids, result.highestBid);
+          observeAcceptedAuctionBids(auctionId, result.bids);
           setError(null);
         }
       } catch (reason) {
