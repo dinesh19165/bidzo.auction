@@ -4551,3 +4551,7 @@ html.theme-light .featured-products-section article.group:hover {
 .auction-card-divider {
   border-color: rgba(255, 255, 255, 0.35) !important;
 }
+
+.floating-bid-notification-name {
+  color: #fff !important;
+}

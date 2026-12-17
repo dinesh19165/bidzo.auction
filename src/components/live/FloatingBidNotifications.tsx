@@ -152,7 +152,7 @@ export function FloatingBidNotifications({ auctionId }: { auctionId: number }) {
                     <ArrowUpRight className="h-4 w-4" />
                   </span>
                   <span
-                    className="min-w-0 flex-1 whitespace-normal break-words text-[13px] font-bold leading-snug sm:text-base lg:text-lg [overflow-wrap:anywhere]"
+                    className="floating-bid-notification-name min-w-0 flex-1 whitespace-normal break-words text-[13px] font-bold leading-snug sm:text-base lg:text-lg [overflow-wrap:anywhere]"
                     style={{ color: '#FFFFFF' }}
                   >
                     {notification.bidder}
