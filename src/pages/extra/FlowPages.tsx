@@ -72,6 +72,47 @@ function normalizeSpecificationValue(value: unknown): string {
   return value === null || value === undefined ? '' : String(value).trim();
 }
 
+const vendorProductWizardDraftKey = 'bidzo.vendor.create-product-wizard.draft.v1';
+
+function readVendorProductWizardDraft(): { step: number; formData: Record<string, any> } | null {
+  try {
+    const raw = window.localStorage.getItem(vendorProductWizardDraftKey);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { step?: unknown; formData?: unknown };
+    if (!saved.formData || typeof saved.formData !== 'object' || Array.isArray(saved.formData)) return null;
+    const savedStep = Number(saved.step);
+    return {
+      step: Number.isInteger(savedStep) && savedStep >= 1 && savedStep <= 8 ? savedStep : 1,
+      formData: saved.formData as Record<string, any>,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function getCategoryIcon(name: string) {
+  const categoryName = name.toLowerCase();
+  if (/auction|collectible|art|antique/.test(categoryName)) return Gavel;
+  if (/electronic|mobile|computer|phone/.test(categoryName)) return Zap;
+  if (/fashion|clothing|beauty|jewell/.test(categoryName)) return Sparkles;
+  if (/vehicle|car|bike|motor/.test(categoryName)) return Truck;
+  if (/home|furniture|garden/.test(categoryName)) return PackageCheck;
+  return ShoppingBag;
+}
+
+function getCategoryDescendants(categories: CategoryRecord[], parentId: number | string, depth = 1, ancestors = new Set<string>()): Array<{ category: CategoryRecord; depth: number }> {
+  const parentKey = String(parentId);
+  if (ancestors.has(parentKey)) return [];
+  const nextAncestors = new Set(ancestors);
+  nextAncestors.add(parentKey);
+  return categories
+    .filter((category) => String(category.parentId ?? '') === parentKey)
+    .flatMap((category) => [
+      { category, depth },
+      ...getCategoryDescendants(categories, category.id, depth + 1, nextAncestors),
+    ]);
+}
+
 function normalizeSpecificationKey(value: unknown): string {
   return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -2127,11 +2168,13 @@ export function CustomerReviewPage() {
 export function VendorCreateProductWizardPage() {
   const navigate = useNavigate();
   const steps = ['Category', 'Basic info', 'Category fields', 'Images', 'Pricing', 'Shipping', 'Auction', 'Preview', 'Publish'];
-  const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState<any>({ title: '', category: '', price: '', quantity: '', fields: {}, description: '', sellingType: 'DIRECT_BUY', categoryId: null, status: 'PUBLISHED' });
+  const [savedDraft] = useState(readVendorProductWizardDraft);
+  const [step, setStep] = useState(() => savedDraft?.step ?? 1);
+  const [formData, setFormData] = useState<any>(() => savedDraft?.formData ?? { title: '', category: '', price: '', quantity: '', fields: {}, description: '', sellingType: 'DIRECT_BUY', categoryId: null, status: 'PUBLISHED' });
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [categorySearch, setCategorySearch] = useState('');
   const [categoryFields, setCategoryFields] = useState<CategoryFieldDefinition[]>([]);
   const [categoryFieldsLoading, setCategoryFieldsLoading] = useState(false);
   const [categoryFieldsError, setCategoryFieldsError] = useState<string | null>(null);
@@ -2145,6 +2188,51 @@ export function VendorCreateProductWizardPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [kycRestrictionOpen, setKycRestrictionOpen] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+
+  const saveDraft = (showConfirmation = false) => {
+    try {
+      const savedFields = Object.fromEntries(Object.entries(formData).filter(([key]) => key !== 'images'));
+      window.localStorage.setItem(vendorProductWizardDraftKey, JSON.stringify({ step, formData: savedFields }));
+      setAutosaveStatus('Saved on this device');
+      setDraftError(null);
+      if (showConfirmation) {
+        showToast('Draft saved', 'Your product details are saved on this device. Selected images and video must be added again when you return.', 'success');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to save this draft on your device.';
+      setAutosaveStatus('Draft save unavailable');
+      setDraftError(message);
+      if (showConfirmation) showToast('Draft could not be saved', message, 'warning');
+    }
+  };
+
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(vendorProductWizardDraftKey);
+    } catch {
+      showToast('Draft cleanup unavailable', 'The product was created, but the saved local draft could not be removed.', 'warning');
+    }
+  };
+
+  const rootCategories = categories.filter((category) => {
+    if (category.parentId === null || category.parentId === undefined || category.parentId === '') return true;
+    return !categories.some((candidate) => String(candidate.id) === String(category.parentId));
+  });
+  const visibleCategoryGroups = rootCategories.map((parent) => ({
+    parent,
+    children: getCategoryDescendants(categories, parent.id),
+  })).filter(({ parent, children }) => {
+    const query = categorySearch.trim().toLowerCase();
+    return !query || parent.name.toLowerCase().includes(query) || children.some(({ category }) => category.name.toLowerCase().includes(query));
+  });
+  const popularCategories = (rootCategories.filter((category) => category.featured).length
+    ? rootCategories.filter((category) => category.featured)
+    : rootCategories).slice(0, 4);
+
+  const chooseCategory = (category: CategoryRecord) => {
+    setFormData((previous: any) => ({ ...previous, category: category.name, categoryId: category.id }));
+  };
 
   useEffect(() => {
     getCategories().then((items) => {
@@ -2247,10 +2335,11 @@ export function VendorCreateProductWizardPage() {
         }
 
         if (productPayload.sellingType === 'AUCTION') {
+          clearDraft();
           navigate(`/vendor/create-auction-wizard?productId=${productId}`);
           return;
         }
-
+        clearDraft();
         setStep(9);
       } catch (error) {
         if (isVendorKycPublishRestrictionError(error)) {
@@ -2270,10 +2359,11 @@ export function VendorCreateProductWizardPage() {
   };
 
   useEffect(() => {
-    setAutosaveStatus('Autosaving...');
-    const t = setTimeout(() => setAutosaveStatus('Saved'), 700);
+    if (step === steps.length) return undefined;
+    setAutosaveStatus('Saving draft...');
+    const t = setTimeout(() => saveDraft(), 700);
     return () => clearTimeout(t);
-  }, [formData]);
+  }, [formData, step]);
 
   // compute whether the current step can continue
   let canContinue = true;
@@ -2305,123 +2395,161 @@ export function VendorCreateProductWizardPage() {
         }}
         onClose={() => setKycRestrictionOpen(false)}
       />
-      <SectionShell title="Create product" subtitle="Multi-step product wizard for a complete selling experience">
-      <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
+      <SectionShell title="Vendor workspace" subtitle="Create a New Product" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Create Product' }]}>
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div><p className="text-sm leading-6 text-slate-600">List your product on BIDZO and reach thousands of potential buyers.</p><p className="mt-1 text-xs text-slate-500">Complete the steps below to prepare your listing.</p></div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800"><PackageCheck aria-hidden="true" className="h-4 w-4" />Secure product listing</div>
+        </div>
+        {savedDraft && step < steps.length ? <div role="status" className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">Your saved product draft has been restored. Any selected images or video need to be added again.</div> : null}
+        {draftError ? <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">Draft saving is unavailable: {draftError}</p> : null}
         {step === steps.length && <KycPublishWarning onComplete={() => navigate('/kyc')} />}
         <Wizard
           steps={steps}
           step={step}
+          variant="marketplace"
+          nextLabel={step === 8 ? 'Publish product' : 'Continue'}
           canContinue={canContinue && !submitting}
           onPrev={() => setStep(Math.max(1, step - 1))}
           onNext={handleNext}
-          onSaveDraft={() => alert('Draft saved (UI only)')}
-          onPreview={() => alert('Preview (UI only)')}
+          onSaveDraft={() => saveDraft(true)}
+          onPreview={() => setStep(8)}
           autosaveStatus={submitting ? 'Submitting...' : autosaveStatus}
         >
           {step === 1 && (
-            <div className="space-y-4">
-              <p className="text-sm text-slate-400">Choose the category for the product.</p>
-              <div className="grid gap-3 md:grid-cols-2">
-                {categoriesLoading ? <p className="text-sm text-slate-400">Loading categories...</p> : categoriesError ? <p className="text-sm text-rose-300">Unable to load categories.</p> : categories.map((item) => (
-                  <button key={String(item.id)} onClick={() => setFormData((prev: any) => ({ ...prev, category: item.name, categoryId: item.id }))} className={`rounded-2xl border px-4 py-3 text-left text-sm ${formData.categoryId === item.id ? 'border-blue-500/40 bg-blue-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-300'}`}>{categoryLabel(item)}</button>
-                ))}
-              </div>
+            <div className="space-y-5">
+              <div><h2 className="text-lg font-bold text-slate-950">Choose a product category</h2><p className="mt-1 text-sm text-slate-600">Select the closest match so buyers can find your listing.</p></div>
+              {popularCategories.length > 0 ? <section aria-label="Popular categories"><div className="mb-2 flex items-center gap-2"><Sparkles aria-hidden="true" className="h-4 w-4 text-orange-500" /><h3 className="text-sm font-semibold text-slate-800">Popular categories</h3></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{popularCategories.map((category) => {
+                const Icon = getCategoryIcon(category.name);
+                const selected = String(formData.categoryId) === String(category.id);
+                return <button key={String(category.id)} type="button" onClick={() => chooseCategory(category)} aria-pressed={selected} className={`flex min-h-16 items-center gap-2 rounded-xl border p-3 text-left text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-sm ${selected ? 'border-[#155EEF] bg-blue-50 text-blue-800 ring-1 ring-blue-100' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-200'}`}><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-[#155EEF] text-white' : 'bg-slate-100 text-slate-600'}`}><Icon aria-hidden="true" className="h-4 w-4" /></span><span className="line-clamp-2">{category.name}</span></button>;
+              })}</div></section> : null}
+              <label className="relative block"><span className="sr-only">Search product categories</span><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} placeholder="Search categories..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
+              {categoriesLoading ? <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-600">Loading available categories...</div> : categoriesError ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">Unable to load categories: {categoriesError}</div> : visibleCategoryGroups.length === 0 ? <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">No categories match your search.</div> : (
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {visibleCategoryGroups.map(({ parent, children }) => {
+                    const Icon = getCategoryIcon(parent.name);
+                    const selectedParent = String(formData.categoryId) === String(parent.id);
+                    const visibleChildren = children.filter(({ category: child }) => !categorySearch.trim() || parent.name.toLowerCase().includes(categorySearch.trim().toLowerCase()) || child.name.toLowerCase().includes(categorySearch.trim().toLowerCase()));
+                    return <article key={String(parent.id)} className={`overflow-hidden rounded-xl border transition ${selectedParent ? 'border-[#155EEF] bg-blue-50/60 ring-1 ring-blue-100' : 'border-slate-200 bg-white hover:border-blue-200 hover:shadow-sm'}`}>
+                      <button type="button" onClick={() => chooseCategory(parent)} aria-pressed={selectedParent} className="flex min-h-[76px] w-full items-center gap-3 p-3 text-left">
+                        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${selectedParent ? 'bg-[#155EEF] text-white' : 'bg-blue-50 text-blue-700'}`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                        <span className="min-w-0 flex-1"><span className="block font-semibold text-slate-950">{parent.name}</span><span className="mt-0.5 block text-xs text-slate-500">{children.length ? `${children.length} subcategories` : 'Main category'}</span></span>
+                        {selectedParent ? <BadgeCheck aria-label="Selected category" className="h-5 w-5 shrink-0 text-[#155EEF]" /> : <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />}
+                      </button>
+                      {visibleChildren.length > 0 ? <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-3 pb-3 pt-2">{visibleChildren.map(({ category: child, depth }) => {
+                        const selected = String(formData.categoryId) === String(child.id);
+                        return <button key={String(child.id)} type="button" onClick={() => chooseCategory(child)} aria-pressed={selected} style={{ marginInlineStart: `${Math.min(depth - 1, 3) * 4}px` }} className={`min-h-8 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${selected ? 'border-[#155EEF] bg-blue-100 text-blue-800' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:text-blue-700'}`}>{child.name}</button>;
+                      })}</div> : null}
+                    </article>;
+                  })}
+                </div>
+              )}
+              {formData.category ? <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-sm text-blue-800"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" /><span>Selected category: <strong>{formData.category}</strong></span></div> : <p className="text-xs text-slate-500">Choose a category to continue.</p>}
             </div>
           )}
 
           {step === 2 && (
-            <div className="space-y-4">
-              <input className="w-full rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-white" value={formData.title} onChange={(e) => setFormData((prev: any) => ({ ...prev, title: e.target.value }))} placeholder="Listing title" />
-              <textarea className="min-h-24 w-full rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-white" value={formData.description} onChange={(e) => setFormData((prev: any) => ({ ...prev, description: e.target.value }))} placeholder="Short description" />
+            <div className="space-y-5">
+              <div><h2 className="text-lg font-bold text-slate-950">Basic product information</h2><p className="mt-1 text-sm text-slate-600">Give buyers a clear, accurate introduction to your product.</p></div>
+              <label className="block"><span className="text-sm font-medium text-slate-800">Listing title <span className="text-orange-600">*</span></span><input aria-label="Listing title" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" value={formData.title} onChange={(e) => setFormData((prev: any) => ({ ...prev, title: e.target.value }))} placeholder="Enter a clear product title" /><span className="mt-1 block text-xs text-slate-500">Include the brand, model or key product details where relevant.</span></label>
+              <label className="block"><span className="text-sm font-medium text-slate-800">Short description <span className="text-orange-600">*</span></span><textarea aria-label="Short description" className="mt-2 min-h-32 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" value={formData.description} onChange={(e) => setFormData((prev: any) => ({ ...prev, description: e.target.value }))} placeholder="Describe the product and its key benefits" /></label>
             </div>
           )}
 
           {step === 3 && (
             <div>
-                {categoryFieldsLoading ? <p className="text-sm text-slate-400">Loading category fields...</p> : categoryFieldsError ? <p className="text-sm text-rose-300">Unable to load category fields.</p> : <ProductForm initial={formData} categories={categories} categoryFields={categoryFields} onValidate={(v) => setProductFormValid(v)} onChange={(data) => setFormData((prev: any) => ({ ...prev, ...data }))} />}
+                {categoryFieldsLoading ? <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-800">Loading category fields...</p> : categoryFieldsError ? <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">Unable to load category fields: {categoryFieldsError}</p> : <ProductForm variant="marketplace" initial={formData} categories={categories} categoryFields={categoryFields} onValidate={(v) => setProductFormValid(v)} onChange={(data) => setFormData((prev: any) => ({ ...prev, ...data }))} />}
             </div>
           )}
 
           {step === 4 && (
-            <div>
-              <p className="text-sm text-slate-400">Select one or more images. The first image becomes primary.</p>
+            <div className="space-y-4">
+              <div><h2 className="text-lg font-bold text-slate-950">Product photos and video</h2><p className="mt-1 text-sm text-slate-600">Add clear images to help buyers understand your product. The first image is used as the primary photo.</p></div>
               <div className="mt-3">
-                <ImageGalleryField files={uploadedImages} onFilesChange={(files) => {
+                <ImageGalleryField variant="marketplace" files={uploadedImages} onFilesChange={(files) => {
                   setUploadedImages(files);
                   setUploadedCloudinaryImages((current) => current.filter((image) => files.some((file) => getProductFileKey(file) === image.fileKey)));
                   setFormData((prev: any) => ({ ...prev, images: files }));
                 }} />
               </div>
               <div className="mt-3">
-                <VideoUploadField file={productVideo} onChange={(file) => { setProductVideo(file); if (!file) setUploadedProductVideo(null); }} />
+                <VideoUploadField variant="marketplace" file={productVideo} onChange={(file) => { setProductVideo(file); if (!file) setUploadedProductVideo(null); }} />
               </div>
-              {imageUploadStatus && <p className="mt-3 text-sm text-blue-200">{imageUploadStatus}</p>}
+              {imageUploadStatus && <p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{imageUploadStatus}</p>}
             </div>
           )}
 
           {step === 5 && (
-            <div className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-[1.3fr_1fr_0.8fr]">
-                <input className="w-full rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-white" value={formData.price} onChange={(e) => setFormData((prev: any) => ({ ...prev, price: e.target.value }))} placeholder="Price" />
-                <input type="number" min="0" step="1" className="w-full rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-white" value={formData.quantity ?? ''} onChange={(e) => setFormData((prev: any) => ({ ...prev, quantity: e.target.value }))} placeholder="Quantity" />
-                <select className="w-full rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-white" value={formData.sellingType || 'DIRECT_BUY'} onChange={(e) => setFormData((prev: any) => ({ ...prev, sellingType: e.target.value }))}>
+            <div className="space-y-5">
+              <div><h2 className="text-lg font-bold text-slate-950">Pricing and availability</h2><p className="mt-1 text-sm text-slate-600">Set your product price, available quantity and selling format.</p></div>
+              <div className="grid gap-4 md:grid-cols-3">
+                <label className="block"><span className="text-sm font-medium text-slate-800">Price <span className="text-orange-600">*</span></span><input aria-label="Price" inputMode="decimal" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" value={formData.price} onChange={(e) => setFormData((prev: any) => ({ ...prev, price: e.target.value }))} placeholder="₹0.00" /></label>
+                <label className="block"><span className="text-sm font-medium text-slate-800">Quantity <span className="text-orange-600">*</span></span><input aria-label="Quantity" type="number" min="0" step="1" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" value={formData.quantity ?? ''} onChange={(e) => setFormData((prev: any) => ({ ...prev, quantity: e.target.value }))} placeholder="Available quantity" /></label>
+                <label className="block"><span className="text-sm font-medium text-slate-800">Selling type</span><select aria-label="Selling type" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" value={formData.sellingType || 'DIRECT_BUY'} onChange={(e) => setFormData((prev: any) => ({ ...prev, sellingType: e.target.value }))}>
                   <option value="DIRECT_BUY">Direct Buy</option>
                   <option value="AUCTION">Auction</option>
-                </select>
+                </select></label>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Set price, stock quantity, promotions, and installment options (UI only).</div>
+              <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900"><CircleDollarSign aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" /><p>Use a clear price and keep your available quantity up to date. Auction details are managed in the existing auction setup flow.</p></div>
             </div>
           )}
 
           {step === 6 && (
-            <div className="space-y-4">
-              <select className="w-full rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-white" value={formData.shipping || 'Express'} onChange={(e) => setFormData((prev: any) => ({ ...prev, shipping: e.target.value }))}>
+            <div className="space-y-5">
+              <div><h2 className="text-lg font-bold text-slate-950">Shipping preference</h2><p className="mt-1 text-sm text-slate-600">Choose the shipping option you currently support.</p></div>
+              <label className="block max-w-xl"><span className="text-sm font-medium text-slate-800">Shipping option</span><select aria-label="Shipping option" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" value={formData.shipping || 'Express'} onChange={(e) => setFormData((prev: any) => ({ ...prev, shipping: e.target.value }))}>
                 <option>Express</option>
                 <option>Standard</option>
                 <option>Pickup</option>
-              </select>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Choose dispatch times, packaging and returns policy.</div>
+              </select></label>
+              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700"><Truck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" /><p>Additional dispatch, packaging and returns settings are not part of this product wizard step.</p></div>
             </div>
           )}
 
           {step === 7 && (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">Auction settings: reserve price, duration and auto-bid rules.</div>
+              <div><h2 className="text-lg font-bold text-slate-950">Auction setup</h2><p className="mt-1 text-sm text-slate-600">This step is part of the existing nine-step listing flow.</p></div>
+              <div className="flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50 p-4 text-sm text-orange-900"><Gavel aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-orange-700" /><p>For auction products, BIDZO opens the existing auction wizard after this product is created. Auction rules and bidding options remain managed in that flow.</p></div>
             </div>
           )}
 
           {step === 8 && (
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-slate-300">
-              <p className="font-semibold text-white">Preview</p>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="mb-4"><h2 className="text-lg font-bold text-slate-950">Review your listing</h2><p className="mt-1 text-sm text-slate-600">Check the details before publishing your product.</p></div>
               {uploadedImages.length > 0 && (
                 <div className="mt-3">
-                  <div className="h-36 overflow-hidden rounded-xl border border-white/10 bg-slate-950/50">
+                  <div className="h-48 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:h-64">
                     <LocalFilePreview file={uploadedImages[0]} alt="Primary product preview" className="h-full w-full object-contain" />
                   </div>
                   <div className="mt-2 flex max-w-full gap-2 overflow-x-auto pb-1">
                     {uploadedImages.map((image, index) => {
-                      return <LocalFilePreview key={`${image.name}-${image.lastModified}`} file={image} alt={`Product preview ${index + 1}`} className={`h-14 w-14 shrink-0 rounded-lg border object-cover ${index === 0 ? 'border-amber-400' : 'border-white/10'}`} />;
+                      return <LocalFilePreview key={`${image.name}-${image.lastModified}`} file={image} alt={`Product preview ${index + 1}`} className={`h-14 w-14 shrink-0 rounded-lg border object-cover ${index === 0 ? 'border-orange-400' : 'border-slate-200'}`} />;
                     })}
                   </div>
                 </div>
               )}
-              <p className="mt-2">{formData.title}</p>
-              <p className="mt-2">Category: {formData.category}</p>
-              <p className="mt-2">Selling type: {formData.sellingType === 'AUCTION' ? 'Auction' : 'Direct Buy'}</p>
-              <p className="mt-2">Price: {formData.price}</p>
-              <p className="mt-2">Quantity: {formData.quantity}</p>
-              {submitError && <p className="mt-4 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{submitError}</p>}
-              {imageUploadStatus && <p className="mt-3 text-sm text-blue-200">{imageUploadStatus}</p>}
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Product name</p><p className="mt-1 font-semibold text-slate-950">{formData.title || 'Not provided'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Category</p><p className="mt-1 font-semibold text-slate-950">{formData.category || 'Not selected'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Selling type</p><p className="mt-1 font-semibold text-slate-950">{formData.sellingType === 'AUCTION' ? 'Auction' : 'Direct Buy'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Price</p><p className="mt-1 font-semibold text-slate-950">{formData.price ? `₹${formData.price}` : 'Not provided'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Quantity</p><p className="mt-1 font-semibold text-slate-950">{formData.quantity || 'Not provided'}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3 sm:col-span-2"><p className="text-xs text-slate-500">Description</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{formData.description || 'Not provided'}</p></div>
+              </div>
+              {submitError && <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{submitError}</p>}
+              {imageUploadStatus && <p role="status" className="mt-3 text-sm text-blue-700">{imageUploadStatus}</p>}
             </div>
           )}
 
           {step === 9 && (
-            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-6 text-sm text-slate-300">
-              <p className="text-lg font-semibold text-white">Product published</p>
-              <p className="mt-2">Your listing is visible to buyers and is now ready for auction or direct purchase.</p>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-sm text-slate-700">
+              <CheckCircle2 aria-hidden="true" className="h-10 w-10 text-emerald-600" />
+              <p className="mt-3 text-lg font-semibold text-slate-950">Product published</p>
+              <p className="mt-2">Your listing is ready for buyers. You can manage the product or continue to auction setup.</p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <Link to="/vendor/products" className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white">Manage products</Link>
-                <Link to="/vendor/create-auction-wizard" className="rounded-full border border-white/10 px-4 py-2 text-sm text-slate-200">Create auction</Link>
+                <Link to="/vendor/products" className="inline-flex min-h-11 items-center rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white">Manage products</Link>
+                <Link to="/vendor/create-auction-wizard" className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700">Create auction</Link>
               </div>
             </div>
           )}

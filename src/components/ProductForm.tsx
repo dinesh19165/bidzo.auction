@@ -18,9 +18,16 @@ interface Props {
   categories?: CategoryRecord[];
   onChange?: (data: ProductFormData) => void;
   onValidate?: (isValid: boolean) => void;
+  variant?: 'default' | 'marketplace';
 }
 
-export const ProductForm: React.FC<Props> = ({ initial, categoryFields, categories = [], onChange, onValidate }) => {
+export const ProductForm: React.FC<Props> = ({ initial, categoryFields, categories = [], onChange, onValidate, variant = 'default' }) => {
+  const marketplace = variant === 'marketplace';
+  const inputClass = marketplace
+    ? 'mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+    : 'mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white';
+  const labelClass = marketplace ? 'text-sm font-medium text-slate-800' : 'text-sm text-slate-400';
+
   const toInputString = (value: unknown): string => value === null || value === undefined ? '' : String(value);
   const initialFields = Object.fromEntries(Object.entries(initial?.fields || {}).map(([key, value]) => [key, toInputString(value)]));
   const [title, setTitle] = useState(toInputString(initial?.title));
@@ -73,64 +80,65 @@ export const ProductForm: React.FC<Props> = ({ initial, categoryFields, categori
 
   return (
     <div className="space-y-4">
+      {marketplace ? <div><h2 className="text-lg font-bold text-slate-950">Product details and specifications</h2><p className="mt-1 text-sm text-slate-600">Fields marked required must be completed before you continue.</p></div> : null}
       <div>
-        <label className="text-sm text-slate-400">Title</label>
-        <input aria-label="Product title" placeholder="e.g. MacBook Pro 16-inch (M1)" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white" />
+        <label className={labelClass}>Title{marketplace ? ' *' : ''}</label>
+        <input aria-label="Product title" placeholder="e.g. MacBook Pro 16-inch (M1)" value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
         <div className="mt-1 text-xs text-slate-500">Keep titles concise and include brand/model for discoverability.</div>
-        {errors.title && <div className="mt-1 text-sm text-rose-400">{errors.title}</div>}
+        {errors.title && <div className={`mt-1 text-sm ${marketplace ? 'text-rose-600' : 'text-rose-400'}`}>{errors.title}</div>}
       </div>
 
       <div>
-        <label className="text-sm text-slate-400">Category</label>
-        <select value={category} onChange={(e) => { const next = categories.find((item) => item.name === e.target.value); setCategory(e.target.value); setCategoryId(next?.id ?? null); setFields({}); }} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
+        <label className={labelClass}>Category</label>
+        <select value={category} onChange={(e) => { const next = categories.find((item) => item.name === e.target.value); setCategory(e.target.value); setCategoryId(next?.id ?? null); setFields({}); }} className={inputClass}>
           {categories.map((item) => <option key={String(item.id)} value={item.name}>{categoryLabel(item)}</option>)}
         </select>
       </div>
 
       <div>
-        <label className="text-sm text-slate-400">Price</label>
-        <input aria-label="Price" placeholder="₹0.00" value={price} onChange={(e) => setPrice(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white" />
+        <label className={labelClass}>Price{marketplace ? ' *' : ''}</label>
+        <input aria-label="Price" placeholder="₹0.00" value={price} onChange={(e) => setPrice(e.target.value)} className={inputClass} />
         <div className="mt-1 text-xs text-slate-500">Enter a numeric value. Use local currency formatting (UI-only).</div>
-        {errors.price && <div className="mt-1 text-sm text-rose-400">{errors.price}</div>}
+        {errors.price && <div className={`mt-1 text-sm ${marketplace ? 'text-rose-600' : 'text-rose-400'}`}>{errors.price}</div>}
       </div>
 
       <div>
-        <label className="text-sm text-slate-400">SKU</label>
-        <input aria-label="SKU" placeholder="e.g. BIDZO-MBP-001" value={sku} onChange={(e) => setSku(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white" />
+        <label className={labelClass}>SKU</label>
+        <input aria-label="SKU" placeholder="e.g. BIDZO-MBP-001" value={sku} onChange={(e) => setSku(e.target.value)} className={inputClass} />
       </div>
 
       <div>
-        <label className="text-sm text-slate-400">Quantity / Stock</label>
-        <input type="number" min="0" step="1" aria-label="Quantity" placeholder="e.g. 10" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white" />
+        <label className={labelClass}>Quantity / Stock{marketplace ? ' *' : ''}</label>
+        <input type="number" min="0" step="1" aria-label="Quantity" placeholder="e.g. 10" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass} />
         <div className="mt-1 text-xs text-slate-500">Number of pieces available for sale.</div>
-        {errors.quantity && <div className="mt-1 text-sm text-rose-400">{errors.quantity}</div>}
+        {errors.quantity && <div className="mt-1 text-sm text-rose-600">{errors.quantity}</div>}
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         {categoryFields.map((field) => {
           const value = fields[field.fieldKey] || '';
-          const commonClass = 'mt-2 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white';
+          const commonClass = inputClass;
           return <div key={String(field.id)}>
-            <label className="text-sm text-slate-400">{field.fieldName}{field.required ? ' *' : ''}</label>
-            {field.fieldType === 'TEXTAREA' ? <textarea aria-label={field.fieldName} value={value} onChange={(event) => updateField(field, event.target.value)} className={`${commonClass} min-h-24`} /> : field.fieldType === 'SELECT' ? <select aria-label={field.fieldName} value={value} onChange={(event) => updateField(field, event.target.value)} className={commonClass}><option value="">Select {field.fieldName}</option>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select> : field.fieldType === 'BOOLEAN' ? <label className="mt-3 flex items-center gap-2 text-sm text-white"><input type="checkbox" checked={value === 'true'} onChange={(event) => updateField(field, event.target.checked ? 'true' : 'false')} /> {field.fieldName}</label> : <input aria-label={field.fieldName} type={field.fieldType === 'NUMBER' ? 'number' : field.fieldType === 'DATE' ? 'date' : 'text'} placeholder={`Enter ${field.fieldName}`} value={value} onChange={(event) => updateField(field, event.target.value)} className={commonClass} />}
-            {errors[field.fieldKey] && <div className="mt-1 text-sm text-rose-400">{errors[field.fieldKey]}</div>}
+            <label className={labelClass}>{field.fieldName}{field.required ? ' *' : ''}</label>
+            {field.fieldType === 'TEXTAREA' ? <textarea aria-label={field.fieldName} value={value} onChange={(event) => updateField(field, event.target.value)} className={`${commonClass} min-h-24`} /> : field.fieldType === 'SELECT' ? <select aria-label={field.fieldName} value={value} onChange={(event) => updateField(field, event.target.value)} className={commonClass}><option value="">Select {field.fieldName}</option>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select> : field.fieldType === 'BOOLEAN' ? <label className={`mt-3 flex items-center gap-2 text-sm ${marketplace ? 'text-slate-800' : 'text-white'}`}><input type="checkbox" checked={value === 'true'} onChange={(event) => updateField(field, event.target.checked ? 'true' : 'false')} /> {field.fieldName}</label> : <input aria-label={field.fieldName} type={field.fieldType === 'NUMBER' ? 'number' : field.fieldType === 'DATE' ? 'date' : 'text'} placeholder={`Enter ${field.fieldName}`} value={value} onChange={(event) => updateField(field, event.target.value)} className={commonClass} />}
+            {errors[field.fieldKey] && <div className={`mt-1 text-sm ${marketplace ? 'text-rose-600' : 'text-rose-400'}`}>{errors[field.fieldKey]}</div>}
           </div>;
         })}
       </div>
 
       <div>
-        <label className="text-sm text-slate-400">Description</label>
-        <textarea maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-2 min-h-24 w-full rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white" />
+        <label className={labelClass}>Description</label>
+        <textarea maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} className={`${inputClass} min-h-24`} />
         <div className="mt-1 text-xs text-slate-500">{description.length}/1000 characters</div>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-        <div className="font-medium text-white">Preview</div>
+      <div className={`rounded-2xl border p-4 text-sm ${marketplace ? 'border-blue-100 bg-blue-50 text-slate-700' : 'border-white/10 bg-white/5 text-slate-300'}`}>
+        <div className={`font-medium ${marketplace ? 'text-slate-950' : 'text-white'}`}>Preview</div>
         <div className="mt-2">{title || 'Untitled product'} • {category} • {price}</div>
-        <div className="mt-2 text-sm text-slate-400">{description}</div>
+        <div className={`mt-2 text-sm ${marketplace ? 'text-slate-600' : 'text-slate-400'}`}>{description}</div>
       </div>
 
-      <div className="text-sm text-slate-400">Autosave status: {autosaveStatus}</div>
+      <div className={`text-sm ${marketplace ? 'text-slate-500' : 'text-slate-400'}`}>Autosave status: {autosaveStatus}</div>
     </div>
   );
 };
