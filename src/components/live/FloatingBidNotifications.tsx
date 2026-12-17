@@ -117,40 +117,65 @@ export function FloatingBidNotifications({ auctionId }: { auctionId: number }) {
       aria-label="Recent accepted bids"
       aria-live="polite"
       aria-relevant="additions"
-      className="pointer-events-none absolute bottom-4 left-4 z-20 flex w-[min(76%,22rem)] flex-col gap-1.5 sm:bottom-5 sm:left-5 sm:w-[min(88%,22rem)]"
+      className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex max-w-[460px] flex-col gap-2 sm:bottom-5 sm:left-5"
     >
       <AnimatePresence initial={false}>
-        {notifications.map((notification, index) => (
-          <motion.div
-            key={notification.id}
-            layout={!reduceMotion}
-            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 0.68 + (0.16 * index), y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-            transition={reduceMotion
-              ? { duration: 0.12 }
-              : { layout: { duration: 1.35, ease: 'easeInOut' }, opacity: { duration: 1.35, ease: 'easeInOut' }, y: { duration: 1.35, ease: 'easeInOut' } }}
-            className={`min-w-0 rounded-lg border px-2.5 py-1.5 text-white shadow-lg backdrop-blur-md sm:px-3 sm:py-2 ${
-              index === notifications.length - 1
-                ? 'border-[#FFC247]/55 bg-[#101C35]/95 shadow-[#FFC247]/10 ring-1 ring-[#FFC247]/25'
-                : 'border-white/15 bg-[#101C35]/95 shadow-black/30'
-            }`}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <span aria-hidden="true" className="shrink-0 text-[#FFC247]">
-                <ArrowUpRight className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-bold text-white sm:text-sm">{notification.bidder}</span>
-              <span className="shrink-0 text-base font-extrabold tabular-nums text-[#FFC247] sm:text-lg">{notification.amount}</span>
-            </div>
-            {notification.isHighest ? (
-              <span className="ml-6 mt-1 inline-flex items-center gap-1 rounded-full bg-[#F97316] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white sm:text-[11px]">
-                <Trophy aria-hidden="true" className="h-3 w-3" />
-                Highest Bid
-              </span>
-            ) : null}
-          </motion.div>
-        ))}
+        {notifications.map((notification, index) => {
+          return (
+            <motion.div
+              key={notification.id}
+              layout={!reduceMotion}
+              initial={reduceMotion ? false : { y: 24 }}
+              animate={{ y: 0 }}
+              exit={reduceMotion ? { y: -4 } : { y: -12 }}
+              transition={reduceMotion
+                ? { duration: 0.12 }
+                : { layout: { duration: 1.35, ease: 'easeInOut' }, y: { duration: 1.35, ease: 'easeInOut' } }}
+              className={`relative isolate flex min-h-[56px] min-w-0 items-center rounded-xl border px-3 py-2 shadow-xl sm:min-h-[76px] sm:px-4 sm:py-3 ${
+                index === notifications.length - 1 ? 'ring-1 ring-[#FFC247]/30' : ''
+              }`}
+              style={{ borderColor: '#344563' }}
+            >
+              <motion.span
+                aria-hidden="true"
+                className="absolute inset-0 z-0 rounded-[inherit]"
+                style={{ backgroundColor: 'rgba(16, 28, 53, 0.98)' }}
+                initial={reduceMotion ? false : { opacity: 1 }}
+                animate={{ opacity: 1 }}
+                exit={reduceMotion ? { opacity: 0.94 } : { opacity: 0.9 }}
+                transition={reduceMotion ? { duration: 0.12 } : { duration: 1.35, ease: 'easeInOut' }}
+              />
+              <div className="relative z-10 flex min-w-0 w-full flex-col justify-center gap-1">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span aria-hidden="true" className="mt-0.5 shrink-0 text-[#D7E3F5]">
+                    <ArrowUpRight className="h-4 w-4" />
+                  </span>
+                  <span
+                    className="min-w-0 flex-1 whitespace-normal break-words text-[13px] font-bold leading-snug text-white sm:text-base lg:text-lg [overflow-wrap:anywhere]"
+                    style={{ color: '#FFFFFF' }}
+                  >
+                    {notification.bidder}
+                  </span>
+                  <span
+                    className="shrink-0 whitespace-nowrap text-[17px] font-extrabold leading-tight tabular-nums text-[#FFC247] sm:text-xl lg:text-2xl"
+                    style={{ color: '#FFC247' }}
+                  >
+                    {notification.amount}
+                  </span>
+                </div>
+                {notification.isHighest ? (
+                  <span
+                    className="ml-[26px] inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide sm:text-xs"
+                    style={{ backgroundColor: '#F97316', color: '#FFFFFF' }}
+                  >
+                    <Trophy aria-hidden="true" className="h-3 w-3" />
+                    Highest Bid
+                  </span>
+                ) : null}
+              </div>
+            </motion.div>
+          );
+        })}
       </AnimatePresence>
     </div>
   );

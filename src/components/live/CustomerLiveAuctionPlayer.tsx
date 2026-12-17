@@ -397,7 +397,7 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
               setFullscreenError(viewerAccessError(error));
             });
           }}
-          className="absolute bottom-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white transition hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white transition hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <Maximize aria-hidden="true" className="h-5 w-5" />
         </button>
