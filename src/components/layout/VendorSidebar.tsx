@@ -69,7 +69,7 @@ export function VendorSidebar() {
         isActive
           ? 'bg-blue-100 text-blue-800'
           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-      } ${mobile ? 'min-h-11 gap-3 px-3 py-2 text-sm' : `min-h-7 gap-2.5 px-2.5 py-1 text-[13px] ${collapsed ? 'justify-center px-2' : ''}`}`}
+      } ${mobile ? 'min-h-11 gap-3 px-3 py-2 text-sm' : `vendor-sidebar-link min-h-10 gap-2.5 px-2.5 py-1.5 text-[13px] ${collapsed ? 'justify-center px-2' : ''}`}`}
     >
       <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${pathname.startsWith(to) ? 'text-blue-600' : 'text-slate-500'}`} />
       {!collapsed || mobile ? <span>{label}</span> : null}
@@ -107,9 +107,9 @@ export function VendorSidebar() {
 
       <aside
         data-vendor-sidebar-collapsed={collapsed}
-        className={`scrollbar-hidden sticky top-20 hidden h-[calc(100dvh-6rem)] shrink-0 self-start overflow-y-auto overscroll-contain scroll-smooth rounded-2xl border border-slate-200 bg-white shadow-sm transition-[width] duration-200 lg:block ${collapsed ? 'w-[4.5rem] p-2' : 'w-64 p-2.5'}`}
+        className={`vendor-sidebar-desktop sticky hidden shrink-0 self-start rounded-2xl border border-slate-200 bg-white shadow-sm transition-[width] duration-200 lg:block ${collapsed ? 'w-[4.5rem] p-2' : 'w-64 p-2.5'}`}
       >
-        <div className={`mb-1.5 flex items-center border-b border-slate-100 px-1.5 pb-2 pt-0.5 ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
+        <div className={`vendor-sidebar-profile mb-2 flex items-center border-b border-slate-100 px-1.5 pb-2.5 pt-1 ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
           <div title={collapsed ? user?.name || 'Vendor' : undefined} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">
             {(user?.name || 'V').trim().charAt(0).toUpperCase()}
           </div>
@@ -118,10 +118,10 @@ export function VendorSidebar() {
             <p className="text-[10px] text-slate-500">Seller workspace</p>
           </div> : null}
         </div>
-        <button type="button" onClick={() => setCollapsed((value) => !value)} title={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-label={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-expanded={!collapsed} className={`mb-1 flex min-h-7 w-full items-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 ${collapsed ? 'justify-center' : 'justify-end px-2.5'}`}>
+        <button type="button" onClick={() => setCollapsed((value) => !value)} title={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-label={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-expanded={!collapsed} className={`vendor-sidebar-collapse mb-1 flex min-h-7 w-full items-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 ${collapsed ? 'justify-center' : 'justify-end px-2.5'}`}>
           {collapsed ? <PanelLeftOpen aria-hidden="true" className="h-4 w-4" /> : <><span className="mr-2 text-xs font-medium">Collapse</span><PanelLeftClose aria-hidden="true" className="h-4 w-4" /></>}
         </button>
-        <nav aria-label="Vendor modules" className="space-y-0">{renderLinks()}</nav>
+        <nav aria-label="Vendor modules" className="vendor-sidebar-links flex flex-col gap-0.5">{renderLinks()}</nav>
       </aside>
     </>
   );
