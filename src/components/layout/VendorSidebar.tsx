@@ -65,7 +65,7 @@ export function VendorSidebar() {
       onClick={() => {
         if (mobile) setDrawerOpen(false);
       }}
-      className={({ isActive }) => `flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
+      className={({ isActive }) => `flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition ${
         isActive
           ? 'bg-blue-100 text-blue-800'
           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
@@ -92,7 +92,7 @@ export function VendorSidebar() {
       {drawerOpen ? (
         <div className="fixed inset-0 z-[60] lg:hidden">
           <button type="button" aria-label="Close vendor menu" onClick={() => setDrawerOpen(false)} className="absolute inset-0 bg-slate-950/40" />
-          <aside id="vendor-mobile-navigation" className="absolute bottom-0 left-0 top-16 w-[min(20rem,85vw)] overflow-y-auto rounded-r-2xl border-r border-slate-200 bg-white p-4 shadow-2xl">
+          <aside id="vendor-mobile-navigation" className="scrollbar-hidden absolute bottom-0 left-0 top-16 w-[min(20rem,85vw)] overflow-y-auto overscroll-contain rounded-r-2xl border-r border-slate-200 bg-white p-4 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-950">{user?.name || 'Vendor workspace'}</p>
@@ -105,20 +105,23 @@ export function VendorSidebar() {
         </div>
       ) : null}
 
-      <aside data-vendor-sidebar-collapsed={collapsed} className={`sticky top-24 hidden max-h-[calc(100vh-7rem)] shrink-0 self-start overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-[width] duration-200 lg:block ${collapsed ? 'w-[4.5rem] p-2' : 'w-56 p-3'}`}>
-        <div className={`mb-3 flex items-center border-b border-slate-100 px-2 pb-4 pt-1 ${collapsed ? 'justify-center' : 'gap-3'}`}>
-          <div title={collapsed ? user?.name || 'Vendor' : undefined} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
+      <aside
+        data-vendor-sidebar-collapsed={collapsed}
+        className={`scrollbar-hidden sticky top-[calc(env(safe-area-inset-top)+4rem)] hidden h-[calc(100dvh-env(safe-area-inset-top)-5rem)] shrink-0 self-start overflow-y-auto overscroll-contain scroll-smooth rounded-2xl border border-slate-200 bg-white shadow-sm transition-[width] duration-200 lg:block ${collapsed ? 'w-[4.5rem] p-2' : 'w-64 p-2.5'}`}
+      >
+        <div className={`mb-2 flex items-center border-b border-slate-100 px-1.5 pb-2.5 pt-1 ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
+          <div title={collapsed ? user?.name || 'Vendor' : undefined} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
             {(user?.name || 'V').trim().charAt(0).toUpperCase()}
           </div>
           {!collapsed ? <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-950">{user?.name || 'Vendor'}</p>
-            <p className="text-xs text-slate-500">Seller workspace</p>
+            <p className="truncate text-xs font-semibold text-slate-950">{user?.name || 'Vendor'}</p>
+            <p className="text-[11px] text-slate-500">Seller workspace</p>
           </div> : null}
         </div>
-        <button type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-expanded={!collapsed} className={`mb-2 flex min-h-10 w-full items-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 ${collapsed ? 'justify-center' : 'justify-end px-3'}`}>
+        <button type="button" onClick={() => setCollapsed((value) => !value)} title={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-label={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-expanded={!collapsed} className={`mb-1 flex min-h-8 w-full items-center rounded-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 ${collapsed ? 'justify-center' : 'justify-end px-2.5'}`}>
           {collapsed ? <PanelLeftOpen aria-hidden="true" className="h-4 w-4" /> : <><span className="mr-2 text-xs font-medium">Collapse</span><PanelLeftClose aria-hidden="true" className="h-4 w-4" /></>}
         </button>
-        <nav aria-label="Vendor modules" className="space-y-1">{renderLinks()}</nav>
+        <nav aria-label="Vendor modules" className="space-y-0.5">{renderLinks()}</nav>
       </aside>
     </>
   );

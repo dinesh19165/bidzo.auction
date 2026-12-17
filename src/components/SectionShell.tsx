@@ -9,7 +9,7 @@ export function SectionShell({ title, subtitle, children, breadcrumbs, compact =
 
   return (
     <section className={`mx-auto w-full max-w-[1440px] px-4 ${compact ? 'py-4' : 'py-6'} sm:px-6 lg:px-8 ${vendorPage ? 'vendor-page-shell' : ''}`}>
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }} className="w-full min-w-0 overflow-x-hidden">
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28 }} className={`w-full min-w-0 ${vendorPage ? 'overflow-x-clip' : 'overflow-x-hidden'}`}>
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav className={`mb-3 text-sm ${vendorPage ? 'text-slate-500' : 'text-slate-400'}`} aria-label="Breadcrumb">
             {breadcrumbs.map((b, i) => (
