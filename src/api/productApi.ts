@@ -6,6 +6,7 @@ export interface ProductApiImageResponse {
   url: string;
   altText?: string | null;
   productId?: number | null;
+  isPrimary?: boolean;
 }
 
 export interface CreateProductImageRequest {
@@ -143,7 +144,7 @@ function normalizeSellingType(value?: string | null): 'AUCTION' | 'DIRECT_BUY' |
   return 'UNKNOWN';
 }
 
-function resolveImageUrl(value?: string | null): string {
+export function resolveProductImageUrl(value?: string | null): string {
   if (!value) return DEFAULT_PRODUCT_IMAGE;
   if (/^https?:\/\//i.test(value)) return value;
   if (value.startsWith('/')) return `${API_BASE_URL}${value}`;
@@ -155,13 +156,13 @@ function findPrimaryProductImage(response: ProductApiResponse): string {
   if (Array.isArray(response.images)) {
     const firstImage = response.images.find((image) => typeof image !== 'string' && image?.isPrimary) || response.images[0];
     if (typeof firstImage === 'string') {
-      return resolveImageUrl(firstImage);
+      return resolveProductImageUrl(firstImage);
     }
     if (firstImage && (firstImage.url || firstImage.imageUrl)) {
-      return resolveImageUrl(firstImage.url || firstImage.imageUrl || null);
+      return resolveProductImageUrl(firstImage.url || firstImage.imageUrl || null);
     }
   }
-  return resolveImageUrl(directImage);
+  return resolveProductImageUrl(directImage);
 }
 
 function mapProductSpecifications(specs?: ProductSpecificationResponse[] | null): Array<{ label: string; value: string }> {
@@ -268,7 +269,7 @@ export async function getProducts(): Promise<ProductListItem[]> {
     try {
       const productImages = await getProductImages(product.id);
       const primary = productImages.find((image) => (image as ProductApiImageResponse & { isPrimary?: boolean }).isPrimary) || productImages[0];
-      const primaryImage = primary?.url ? resolveImageUrl(primary.url) : undefined;
+      const primaryImage = primary?.url ? resolveProductImageUrl(primary.url) : undefined;
       return mapProduct(product, primaryImage);
     } catch {
       return mapProduct(product);
@@ -289,9 +290,9 @@ export async function getProductById(id: number): Promise<ProductListItem> {
   try {
     const images = await getProductImages(id);
     const primary = images.find((image) => (image as ProductApiImageResponse & { isPrimary?: boolean }).isPrimary) || images[0];
-    const primaryImage = primary?.url ? resolveImageUrl(primary.url) : undefined;
+    const primaryImage = primary?.url ? resolveProductImageUrl(primary.url) : undefined;
     const mapped = mapProduct(response.data, primaryImage);
-    mapped.gallery = images.length > 0 ? images.map((image) => resolveImageUrl(image.url)) : [mapped.image];
+    mapped.gallery = images.length > 0 ? images.map((image) => resolveProductImageUrl(image.url)) : [mapped.image];
     return mapped;
   } catch {
     const mapped = mapProduct(response.data);

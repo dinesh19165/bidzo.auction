@@ -36,7 +36,7 @@ export interface VendorProductApiResponse extends VendorProduct {
     url?: string | null;
     imageUrl?: string | null;
     isPrimary?: boolean;
-  }>;
+  }> | string[];
 
   specifications?: Array<{
     name: string;
@@ -102,6 +102,7 @@ export function getProductImage(
     (primary && typeof primary === 'object' ? primary.url || primary.imageUrl : undefined) ||
     product.imageUrl ||
     product.image ||
+    (typeof first === 'string' ? first : undefined) ||
     (first && typeof first === 'object' ? first.url || first.imageUrl : undefined);
 
   return directImage || '/logo.png';

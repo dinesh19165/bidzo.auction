@@ -16,7 +16,7 @@ import DeliveryAddressSelector from '../../components/checkout/DeliveryAddressSe
 import type { AddressResponse } from '../../api/addressApi';
 import { createRazorpayPayment, getPaymentsForOrder, verifyRazorpayPayment } from '../../api/paymentApi';
 import { createVendorProduct, getVendorProducts, getProductImage, formatCurrency, updateVendorProduct, deleteProductImage, setProductPrimaryImage, type SellingType, type VendorProductApiResponse } from '../../api/vendorProductApi';
-import { createProductImage, createBuyNowOrder, getProducts, getProductById, getProductImages, type ProductListItem } from '../../api/productApi';
+import { createProductImage, createBuyNowOrder, getProducts, getProductById, getProductImages, resolveProductImageUrl, type ProductListItem } from '../../api/productApi';
 import { StockBadge } from '../../components/common/StockBadge';
 import { uploadToCloudinaryAsset } from '../../services/cloudinaryUpload';
 import { WishlistPage } from '../WishlistPage';
@@ -94,6 +94,20 @@ function readVendorAuctionWizardDraft(storageKey: string): VendorAuctionWizardDr
   } catch {
     return null;
   }
+}
+
+function AuctionProductImage({ product, className }: { product: VendorProductApiResponse; className: string }) {
+  const [failed, setFailed] = useState(false);
+  const image = getProductImage(product);
+  if (image === '/logo.png' || failed) {
+    return (
+      <div className={`${className} flex flex-col items-center justify-center gap-2 bg-slate-100 text-slate-400`} role="img" aria-label={`${product.name}: product image unavailable`}>
+        <ShoppingBag className="h-7 w-7" />
+        <span className="text-xs font-medium">Product image unavailable</span>
+      </div>
+    );
+  }
+  return <img src={resolveProductImageUrl(image)} alt={product.name} className={className} onError={() => setFailed(true)} />;
 }
 
 function getProductFileKey(file: File): string {
@@ -2979,6 +2993,10 @@ export function VendorCreateAuctionWizardPage() {
     ? 'Uncategorized'
     : categoryNameById.get(String(product.categoryId)) || `Category ${product.categoryId}`;
   const bikeEligibleProducts = products.filter((product) => /bike|motorcycle|motorbike|scooter|two.?wheeler/i.test(`${product.name} ${getProductCategoryName(product)}`));
+  const getAuctionProductImage = (product: VendorProductApiResponse) => {
+    const image = getProductImage(product);
+    return image === '/logo.png' ? image : resolveProductImageUrl(image);
+  };
   const visibleProducts = (isBikeAuction ? bikeEligibleProducts : products).filter((product) => {
     const query = productSearch.trim().toLowerCase();
     const matchesSearch = !query || `${product.name} ${product.sku || ''} ${getProductCategoryName(product)}`.toLowerCase().includes(query);
@@ -2996,13 +3014,35 @@ export function VendorCreateAuctionWizardPage() {
         getCategories(),
       ]);
       if (!active) return;
+      let availableProducts: VendorProductApiResponse[] = [];
       if (productsResult.status === 'rejected') {
         setProductLoadError(productsResult.reason instanceof Error ? productsResult.reason.message : 'Unable to load vendor products.');
         setProducts([]);
       } else {
         setProductLoadError(null);
-        const auctionProducts = productsResult.value.filter((product) => String(product.sellingType || '').toUpperCase() === 'AUCTION');
-        setProducts(auctionProducts.length > 0 ? auctionProducts : productsResult.value);
+        const productsWithImages = await Promise.all(productsResult.value.map(async (product) => {
+          if (getProductImage(product) !== '/logo.png') return product;
+          try {
+            const images = await getProductImages(product.id);
+            if (images.length === 0) return product;
+            const primary = images.find((image) => image.isPrimary) || images[0];
+            return {
+              ...product,
+              imageUrl: resolveProductImageUrl(primary.url),
+              images: images.map((image) => ({
+                id: image.id,
+                url: resolveProductImageUrl(image.url),
+                isPrimary: image.id === primary.id,
+              })),
+            };
+          } catch {
+            return product;
+          }
+        }));
+        const auctionProducts = productsWithImages.filter((product) => String(product.sellingType || '').toUpperCase() === 'AUCTION');
+        availableProducts = auctionProducts.length > 0 ? auctionProducts : productsWithImages;
+        if (!active) return;
+        setProducts(availableProducts);
       }
       if (categoriesResult.status === 'fulfilled') {
         setCategories(categoriesResult.value);
@@ -3015,15 +3055,10 @@ export function VendorCreateAuctionWizardPage() {
         setProductLoading(false);
         return;
       }
-      const allowedProducts = productsResult.status === 'fulfilled'
-        ? (() => {
-          const auctionProducts = productsResult.value.filter((product) => String(product.sellingType || '').toUpperCase() === 'AUCTION');
-          const eligibleProducts = auctionProducts.length > 0 ? auctionProducts : productsResult.value;
-          if (!isBikeAuction) return eligibleProducts;
-          const categoriesById = new Map((categoriesResult.status === 'fulfilled' ? categoriesResult.value : []).map((category) => [String(category.id), category.name]));
-          return eligibleProducts.filter((product) => /bike|motorcycle|motorbike|scooter|two.?wheeler/i.test(`${product.name} ${product.categoryId == null ? '' : categoriesById.get(String(product.categoryId)) || ''}`));
-        })()
-        : [];
+      const categoriesById = new Map((categoriesResult.status === 'fulfilled' ? categoriesResult.value : []).map((category) => [String(category.id), category.name]));
+      const allowedProducts = isBikeAuction
+        ? availableProducts.filter((product) => /bike|motorcycle|motorbike|scooter|two.?wheeler/i.test(`${product.name} ${product.categoryId == null ? '' : categoriesById.get(String(product.categoryId)) || ''}`))
+        : availableProducts;
       const restoredProduct = allowedProducts.find((product) => product.id === restoredDraft?.selectedProductId);
       const requestedProduct = allowedProducts.find((product) => product.id === requestedProductId);
       const firstProduct = restoredProduct || requestedProduct || allowedProducts[0];
@@ -3299,7 +3334,7 @@ export function VendorCreateAuctionWizardPage() {
                           className={`group relative min-w-0 overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#155EEF] ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200'}`}
                         >
                           <div className="relative aspect-[16/9] overflow-hidden bg-slate-100">
-                            <img src={getProductImage(product)} alt={product.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                            <AuctionProductImage product={product} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                             <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.sellingType === 'AUCTION' ? 'bg-blue-50 text-blue-800' : 'bg-white/95 text-slate-700'}`}>{product.sellingType === 'AUCTION' ? 'Auction eligible' : 'Direct Buy'}</span>
                             {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#155EEF] px-2.5 py-1 text-[11px] font-semibold text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Selected</span>}
                           </div>
@@ -3329,7 +3364,7 @@ export function VendorCreateAuctionWizardPage() {
               <div className="grid gap-4 xl:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.6fr)]">
                 {selectedProduct && (
                   <aside className="h-fit overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <img src={getProductImage(selectedProduct)} alt={selectedProduct.name} className="aspect-[16/10] w-full bg-slate-100 object-cover" />
+                    <AuctionProductImage product={selectedProduct} className="aspect-[16/10] w-full bg-slate-100 object-cover" />
                     <div className="p-4">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Selected product</p>
                       <h2 className="mt-1 font-bold text-[#101B45]">{selectedProduct.name}</h2>
@@ -3394,7 +3429,7 @@ export function VendorCreateAuctionWizardPage() {
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.55fr)]">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <div className="flex flex-col gap-4 sm:flex-row">
-                      {selectedProduct && <img src={getProductImage(selectedProduct)} alt={selectedProduct.name} className="aspect-[4/3] w-full rounded-xl bg-slate-100 object-cover sm:w-40" />}
+                      {selectedProduct && <AuctionProductImage product={selectedProduct} className="aspect-[4/3] w-full rounded-xl bg-slate-100 object-cover sm:w-40" />}
                       <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Auction listing</p>
                         <h3 className="mt-1 text-lg font-bold text-[#101B45]">{data.title || 'Untitled auction'}</h3>
