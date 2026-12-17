@@ -160,7 +160,7 @@ function getAccountDashboardPath(user: User): string {
   return '/dashboards/customer';
 }
 
-function CustomerLocationPicker({ value, onSelect, mobile = false }: { value: CustomerLocation | null; onSelect: (location: CustomerLocation | null) => void; mobile?: boolean }) {
+function CustomerLocationPicker({ value, onSelect, mobile = false, vendorMode = false }: { value: CustomerLocation | null; onSelect: (location: CustomerLocation | null) => void; mobile?: boolean; vendorMode?: boolean }) {
   const { theme } = useThemeContext();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -243,10 +243,10 @@ function CustomerLocationPicker({ value, onSelect, mobile = false }: { value: Cu
   const controlClass = mobile ? 'h-10 w-[clamp(120px,38vw,200px)] lg:h-12 lg:w-[200px]' : 'h-12 w-[200px]';
 
   return <div ref={pickerRef} className={`customer-location-picker relative shrink-0 ${mobile ? 'mobile-location-picker min-w-0 flex-1' : ''}`}>
-    <button type="button" aria-label={`Deliver to ${locationSummary}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => { setOpen((current) => !current); setError(''); }} className={`customer-location-control inline-flex ${controlClass} min-w-0 items-center gap-2 rounded-2xl border border-blue-100 bg-white px-3 text-sm text-slate-800 shadow-[0_2px_5px_rgba(59,130,246,0.16)] transition hover:border-blue-200 ${mobile ? 'rounded-xl lg:rounded-2xl' : ''}`}>
+    <button type="button" aria-label={`${vendorMode ? 'Location' : 'Deliver to'} ${locationSummary}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => { setOpen((current) => !current); setError(''); }} className={`customer-location-control inline-flex ${controlClass} min-w-0 items-center gap-2 rounded-2xl border border-blue-100 bg-white px-3 text-sm text-slate-800 shadow-[0_2px_5px_rgba(59,130,246,0.16)] transition hover:border-blue-200 ${mobile ? 'rounded-xl lg:rounded-2xl' : ''}`}>
       <MapPin className="h-4 w-4 shrink-0 text-blue-500" />
       <span className="customer-location-current min-w-0 flex-1 truncate text-left">{displayName}</span>
-      <span className="customer-location-delivery min-w-0 flex-1 truncate text-left"><span>Deliver to </span><strong>{locationSummary}</strong></span>
+      <span className="customer-location-delivery min-w-0 flex-1 truncate text-left"><span>{vendorMode ? 'Location ' : 'Deliver to '}</span><strong>{locationSummary}</strong></span>
       <ChevronDown className={`h-4 w-4 shrink-0 text-slate-700 transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
     {open ? <div role="dialog" aria-label="Choose your location" className={`absolute left-0 top-full z-[80] mt-2 w-[min(22rem,calc(100vw-24px))] overflow-hidden rounded-2xl border p-3 shadow-2xl ${theme === 'dark' ? 'border-white/10 bg-slate-900' : 'border-slate-200 bg-white'}`}>
@@ -328,9 +328,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isCustomerUser = Boolean(user && (user.type === 'customer' || user.role === 'CUSTOMER'));
   const isAdminLikeUser = Boolean(user && (user.type === 'admin' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'FRANCHISE_ADMIN'));
   const isVendorUser = Boolean(user && (user.type === 'vendor' || user.role === 'VENDOR'));
-  const showLocationPicker = !user || (isCustomerUser && !isAdminLikeUser && !isVendorUser);
+  const showLocationPicker = !user || ((isCustomerUser || isVendorUser) && !isAdminLikeUser);
   const showMarketplaceControls = !user || isCustomerUser;
+  const showGlobalSearch = !user || isCustomerUser || isVendorUser;
   const showCustomerHeaderItems = isCustomerUser;
+  const showLiveAuctionLink = isCustomerUser || isVendorUser;
   const mainCategories = marketplaceCategories.filter((category) => category.parentId === undefined || category.parentId === null || category.parentId === '');
   const selectedMainCategory = mainCategories.find((category) => String(category.id) === String(selectedMainCategoryId));
   const selectedSubcategories = selectedMainCategory
@@ -698,10 +700,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {/* Slightly smaller logo on mobile to avoid horizontal overflow */}
               <Logo className="w-[104px] sm:w-[150px] h-auto object-contain" />
            </Link>
-            {showLocationPicker ? <CustomerLocationPicker mobile value={headerLocation} onSelect={setHeaderLocation} /> : null}
+            {showLocationPicker ? <CustomerLocationPicker mobile value={headerLocation} onSelect={setHeaderLocation} vendorMode={isVendorUser} /> : null}
           </div>
 
-          {showMarketplaceControls ? <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
+          {showGlobalSearch ? <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
             <div data-header-search className={`relative flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border px-3 transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white shadow-sm'}`}>
               <button type="button" aria-label="Search marketplace" onClick={submitHeaderSearch} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 transition ${theme === 'dark' ? 'bg-white/5 text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-900 hover:bg-slate-200'}`}>
                 <Search className="h-4 w-4" />
@@ -724,7 +726,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div> : null}
 
           <div className="hidden items-center gap-2 md:flex">
-            {showCustomerHeaderItems ? (
+            {showLiveAuctionLink ? (
               <>
                 <Link to="/auctions" className="home-header-live-auction inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"><Gavel className="h-4 w-4" />Live Auction</Link>
                 <MainHeaderActions />
@@ -751,10 +753,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 ) : null}
               </>
             ) : null}
+            {isVendorUser ? (
+              <>
+                <Link to="/auctions" aria-label="Live auctions" className="mobile-header-icon-control inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-200 bg-blue-50 text-blue-700">
+                  <Gavel aria-hidden="true" className="h-4 w-4" />
+                </Link>
+                <button type="button" aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} onClick={() => navigate('/vendor/notifications')} className="mobile-header-icon-control relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-slate-100 text-slate-800">
+                  <Bell aria-hidden="true" className="h-4 w-4" />
+                  {unreadCount > 0 ? <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
+                </button>
+              </>
+            ) : null}
           </div>
         </div>
 
-        {showMarketplaceControls && isHomePage ? (
+        {showGlobalSearch && (isHomePage || isVendorUser) ? (
           <div className={`mobile-header-search-row border-t px-3 py-1 lg:hidden transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
             <div data-header-search className={`relative flex h-[46px] items-center gap-1.5 rounded-full border px-2 ${theme === 'dark' ? 'border-white/10 bg-slate-950/70' : 'border-slate-200 bg-white'}`}>
               {mobileSearchOpen ? <button type="button" aria-label="Exit search" onClick={() => setMobileSearchOpen(false)} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><ArrowLeft className="h-4 w-4" /></button> : <button type="button" aria-label="Open search" onClick={focusMobileSearch} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><Search className="h-4 w-4" /></button>}

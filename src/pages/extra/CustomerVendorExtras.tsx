@@ -3657,6 +3657,8 @@ export function VendorSalesAnalyticsPage() {
 }
 
 export function VendorOrdersPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [orders, setOrders] = useState<VendorOrderApiResponse[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -3686,6 +3688,7 @@ export function VendorOrdersPage() {
   const [revokeLoading, setRevokeLoading] = useState(false);
   const [statusUpdatingOrderId, setStatusUpdatingOrderId] = useState<number | null>(null);
   const [statusError, setStatusError] = useState('');
+  const openingOrderId = useRef<number | null>(null);
 
   useEffect(() => () => {
     scheduleFeedbackTimers.current.forEach((timer) => clearTimeout(timer));
@@ -3764,6 +3767,17 @@ export function VendorOrdersPage() {
       setDetailLoading(false);
     }
   };
+
+  useEffect(() => {
+    const state = location.state as { orderId?: number } | null;
+    const requestedOrderId = state?.orderId;
+    if (!requestedOrderId || !orders.length || openingOrderId.current === requestedOrderId) return;
+    const order = orders.find((item) => item.id === requestedOrderId);
+    if (!order) return;
+    openingOrderId.current = requestedOrderId;
+    navigate(location.pathname, { replace: true, state: null });
+    void loadOrderDetail(order);
+  }, [location.pathname, location.state, navigate, orders]);
 
   const scheduleSelectedOrder = async () => {
     const order = selectedOrder;

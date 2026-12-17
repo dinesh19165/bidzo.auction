@@ -146,6 +146,15 @@ body {
   overflow-x: clip;
 }
 
+.vendor-dashboard-heading > div > p {
+  color: #2563eb;
+}
+
+.vendor-dashboard-heading h1 {
+  color: #0f172a;
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+}
+
 @keyframes category-marquee-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(calc(-1 * var(--category-marquee-distance, 0px))); }
