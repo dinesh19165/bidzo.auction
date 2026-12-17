@@ -12,9 +12,10 @@ interface WizardProps {
   canContinue?: boolean;
   variant?: 'default' | 'marketplace';
   nextLabel?: string;
+  showFinalAction?: boolean;
 }
 
-export const Wizard: React.FC<WizardProps> = ({ steps, step, onPrev, onNext, onSaveDraft, onPreview, children, autosaveStatus, canContinue = true, variant = 'default', nextLabel = 'Continue' }) => {
+export const Wizard: React.FC<WizardProps> = ({ steps, step, onPrev, onNext, onSaveDraft, onPreview, children, autosaveStatus, canContinue = true, variant = 'default', nextLabel = 'Continue', showFinalAction = false }) => {
   const progress = Math.round(((step - 1) / Math.max(1, steps.length - 1)) * 100);
   const marketplace = variant === 'marketplace';
 
@@ -70,7 +71,7 @@ export const Wizard: React.FC<WizardProps> = ({ steps, step, onPrev, onNext, onS
 
       <div className={`mt-6 flex gap-3 ${marketplace ? 'justify-between border-t border-slate-100 pt-4' : 'justify-between'}`}>
         <button type="button" onClick={onPrev} disabled={marketplace && step === 1} className={marketplace ? 'min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40' : 'rounded-full border border-white/10 px-4 py-2 text-sm text-slate-200'}>Back</button>
-        {marketplace && step === steps.length ? null : <button type="button" onClick={onNext} disabled={!canContinue} className={marketplace ? `min-h-11 flex-1 rounded-xl px-5 text-sm font-semibold transition sm:flex-none ${canContinue ? 'bg-[#155EEF] text-white hover:bg-blue-700' : 'cursor-not-allowed bg-slate-100 text-slate-400'}` : `rounded-full px-4 py-2 text-sm font-medium ${canContinue ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-400 cursor-not-allowed'}`}>{nextLabel}</button>}
+        {marketplace && step === steps.length && !showFinalAction ? null : <button type="button" onClick={onNext} disabled={!canContinue} className={marketplace ? `min-h-11 flex-1 rounded-xl px-5 text-sm font-semibold transition sm:flex-none ${canContinue ? 'bg-[#155EEF] text-white hover:bg-blue-700' : 'cursor-not-allowed bg-slate-100 text-slate-400'}` : `rounded-full px-4 py-2 text-sm font-medium ${canContinue ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-400 cursor-not-allowed'}`}>{nextLabel}</button>}
       </div>
     </div>
   );

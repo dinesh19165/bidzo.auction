@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, BadgeCheck, CheckCircle2, Clock3, CreditCard, Gavel, Heart, Loader2, MapPin, PackageCheck, Search, Share2, ShieldCheck, ShoppingBag, Sparkles, Truck, Wallet, Zap, CircleDollarSign, BadgeAlert, Radio, ChevronRight } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CheckCircle2, Clock3, CreditCard, Gavel, Heart, Loader2, MapPin, PackageCheck, Search, Share2, ShieldCheck, ShoppingBag, Sparkles, Truck, Wallet, Zap, CircleDollarSign, BadgeAlert, Radio, ChevronRight, Filter, Bike, CalendarDays } from 'lucide-react';
 import { SectionShell } from '../../components/SectionShell';
 import { categoryLabel, getCategories, getCategoryFields, type CategoryFieldDefinition, type CategoryRecord } from '../../api/categoryApi';
 import ProductForm from '../../components/ProductForm';
@@ -15,7 +15,7 @@ import { createReview, getReviewEligibility } from '../../api/reviewApi';
 import DeliveryAddressSelector from '../../components/checkout/DeliveryAddressSelector';
 import type { AddressResponse } from '../../api/addressApi';
 import { createRazorpayPayment, getPaymentsForOrder, verifyRazorpayPayment } from '../../api/paymentApi';
-import { createVendorProduct, getVendorProducts, updateVendorProduct, deleteProductImage, setProductPrimaryImage, type SellingType } from '../../api/vendorProductApi';
+import { createVendorProduct, getVendorProducts, getProductImage, formatCurrency, updateVendorProduct, deleteProductImage, setProductPrimaryImage, type SellingType, type VendorProductApiResponse } from '../../api/vendorProductApi';
 import { createProductImage, createBuyNowOrder, getProducts, getProductById, getProductImages, type ProductListItem } from '../../api/productApi';
 import { StockBadge } from '../../components/common/StockBadge';
 import { uploadToCloudinaryAsset } from '../../services/cloudinaryUpload';
@@ -63,6 +63,38 @@ interface UploadedProductImage {
   publicId: string;
 }
 type UploadedAuctionImage = UploadedProductImage;
+
+const vendorAuctionWizardDraftPrefix = 'bidzo.vendor.create-auction-wizard.draft.v1';
+
+interface VendorAuctionWizardDraft {
+  step: number;
+  data: Record<string, any>;
+  selectedProductId: number | null;
+  uploadedAuctionImages: UploadedAuctionImage[];
+  uploadedAuctionVideo: { secureUrl: string; publicId: string } | null;
+}
+
+function readVendorAuctionWizardDraft(storageKey: string): VendorAuctionWizardDraft | null {
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as Partial<VendorAuctionWizardDraft>;
+    if (!draft.data || typeof draft.data !== 'object' || Array.isArray(draft.data)) return null;
+    return {
+      step: Number.isInteger(draft.step) && Number(draft.step) >= 1 && Number(draft.step) <= 4 ? Number(draft.step) : 1,
+      data: draft.data,
+      selectedProductId: Number.isSafeInteger(draft.selectedProductId) ? Number(draft.selectedProductId) : null,
+      uploadedAuctionImages: Array.isArray(draft.uploadedAuctionImages)
+        ? draft.uploadedAuctionImages.filter((image): image is UploadedAuctionImage => Boolean(image && image.secureUrl && image.publicId))
+        : [],
+      uploadedAuctionVideo: draft.uploadedAuctionVideo && typeof draft.uploadedAuctionVideo.secureUrl === 'string'
+        ? draft.uploadedAuctionVideo
+        : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function getProductFileKey(file: File): string {
   return `${file.name}:${file.size}:${file.lastModified}`;
@@ -2863,9 +2895,11 @@ export function VendorCreateAuctionWizardPage() {
   const requestedProductId = Number(searchParams.get('productId') || 0);
   const isBikeAuction = typeParam === 'bike';
 
-  const steps = ['Settings', 'Details', 'Images', 'Preview', 'Publish'];
-  const [step, setStep] = useState(1);
-  const [data, setData] = useState<any>({
+  const steps = ['Select Product', 'Auction Details', 'Media', 'Preview', 'Publish'];
+  const draftStorageKey = `${vendorAuctionWizardDraftPrefix}.${isBikeAuction ? 'bike' : 'standard'}`;
+  const [restoredDraft] = useState(() => readVendorAuctionWizardDraft(draftStorageKey));
+  const [step, setStep] = useState(() => restoredDraft?.step ?? 1);
+  const [data, setData] = useState<any>(() => restoredDraft?.data ?? {
     title: '',
     description: '',
     reserve: '',
@@ -2880,20 +2914,28 @@ export function VendorCreateAuctionWizardPage() {
   });
   const [autosaveStatus, setAutosaveStatus] = useState('Saved');
   const [auctionFormValid, setAuctionFormValid] = useState(false);
-  const [products, setProducts] = useState<Array<{ id: number; name: string; price: number | string; sellingType?: string | null }>>([]);
-  const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
+  const [products, setProducts] = useState<VendorProductApiResponse[]>([]);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
+  const [productSearch, setProductSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [productLoading, setProductLoading] = useState(true);
+  const [productLoadError, setProductLoadError] = useState<string | null>(null);
+  const [categoryLoadWarning, setCategoryLoadWarning] = useState<string | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(() => restoredDraft?.selectedProductId ?? null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
   const [kycRestrictionOpen, setKycRestrictionOpen] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<File[]>([]);
-  const [uploadedAuctionImages, setUploadedAuctionImages] = useState<UploadedAuctionImage[]>([]);
+  const [uploadedAuctionImages, setUploadedAuctionImages] = useState<UploadedAuctionImage[]>(() => restoredDraft?.uploadedAuctionImages ?? []);
+  const [savedAuctionImages, setSavedAuctionImages] = useState<UploadedAuctionImage[]>(() => restoredDraft?.uploadedAuctionImages ?? []);
   const [auctionImageUploadStatus, setAuctionImageUploadStatus] = useState('');
   const [auctionImageUploadError, setAuctionImageUploadError] = useState<string | null>(null);
   const auctionImageUploadCache = useRef<Record<string, UploadedAuctionImage>>({});
   const auctionImageUploadPromises = useRef<Record<string, Promise<UploadedAuctionImage>>>({});
   const [auctionVideo, setAuctionVideo] = useState<File | null>(null);
-  const [uploadedAuctionVideo, setUploadedAuctionVideo] = useState<{ secureUrl: string; publicId: string } | null>(null);
+  const [uploadedAuctionVideo, setUploadedAuctionVideo] = useState<{ secureUrl: string; publicId: string } | null>(() => restoredDraft?.uploadedAuctionVideo ?? null);
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const applyProductToAuction = (product: { id: number; name: string; description?: string | null; price: number | string; categoryId?: number | null }) => {
     const productPrice = String(product.price ?? '').trim();
@@ -2909,51 +2951,105 @@ export function VendorCreateAuctionWizardPage() {
     }));
   };
 
+  const saveDraft = (showConfirmation = false) => {
+    try {
+      const draft: VendorAuctionWizardDraft = { step: Math.min(step, 4), data, selectedProductId, uploadedAuctionImages, uploadedAuctionVideo };
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(draft));
+      setAutosaveStatus('Saved on this device');
+      setDraftError(null);
+      if (showConfirmation) showToast('Auction draft saved', 'Your auction details can be resumed on this device.', 'success');
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'Unable to save this auction draft on your device.';
+      setAutosaveStatus('Draft save unavailable');
+      setDraftError(message);
+      if (showConfirmation) showToast('Draft could not be saved', message, 'warning');
+    }
+  };
+
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(draftStorageKey);
+    } catch {
+      showToast('Draft cleanup unavailable', 'The auction was created, but the saved local draft could not be removed.', 'warning');
+    }
+  };
+
+  const categoryNameById = new Map(categories.map((category) => [String(category.id), category.name]));
+  const getProductCategoryName = (product: VendorProductApiResponse) => product.categoryId == null
+    ? 'Uncategorized'
+    : categoryNameById.get(String(product.categoryId)) || `Category ${product.categoryId}`;
+  const bikeEligibleProducts = products.filter((product) => /bike|motorcycle|motorbike|scooter|two.?wheeler/i.test(`${product.name} ${getProductCategoryName(product)}`));
+  const visibleProducts = (isBikeAuction ? bikeEligibleProducts : products).filter((product) => {
+    const query = productSearch.trim().toLowerCase();
+    const matchesSearch = !query || `${product.name} ${product.sku || ''} ${getProductCategoryName(product)}`.toLowerCase().includes(query);
+    return matchesSearch && (categoryFilter === 'All' || String(product.categoryId ?? '') === categoryFilter);
+  });
+  const selectedProduct = products.find((product) => product.id === selectedProductId) ?? null;
+
   useEffect(() => {
     let active = true;
 
     const loadVendorAuctionOptions = async () => {
-      try {
-        const [vendorProducts, vendorProfile] = await Promise.all([
-          getVendorProducts(),
-          getVendorProfile(),
-        ]);
-
-        if (!active) return;
-
-        const auctionProducts = vendorProducts.filter((product: { sellingType?: string | null }) => String(product.sellingType || '').toUpperCase() === 'AUCTION');
-        const availableProducts = auctionProducts.length > 0 ? auctionProducts : vendorProducts;
-
-        setProducts(availableProducts);
-
-        const requestedProduct = availableProducts.find((product) => product.id === requestedProductId);
-        const firstProductId = requestedProduct?.id ?? availableProducts[0]?.id ?? null;
-        const selectedProduct = availableProducts.find((product) => product.id === firstProductId);
-        setData((prev: any) => ({ ...prev, vendorId: vendorProfile?.id ?? prev.vendorId }));
-        if (selectedProduct) {
-          applyProductToAuction(selectedProduct);
-        } else {
-          setSelectedProductId(null);
-        }
-      } catch {
-        if (active) {
-          setProducts([]);
-          setSelectedProductId(null);
-        }
+      const [productsResult, profileResult, categoriesResult] = await Promise.allSettled([
+        getVendorProducts(),
+        getVendorProfile(),
+        getCategories(),
+      ]);
+      if (!active) return;
+      if (productsResult.status === 'rejected') {
+        setProductLoadError(productsResult.reason instanceof Error ? productsResult.reason.message : 'Unable to load vendor products.');
+        setProducts([]);
+      } else {
+        setProductLoadError(null);
+        const auctionProducts = productsResult.value.filter((product) => String(product.sellingType || '').toUpperCase() === 'AUCTION');
+        setProducts(auctionProducts.length > 0 ? auctionProducts : productsResult.value);
       }
+      if (categoriesResult.status === 'fulfilled') {
+        setCategories(categoriesResult.value);
+        setCategoryLoadWarning(null);
+      } else {
+        setCategoryLoadWarning(categoriesResult.reason instanceof Error ? categoriesResult.reason.message : 'Category names are unavailable.');
+      }
+      if (profileResult.status === 'rejected') {
+        setProductLoadError((current) => current || (profileResult.reason instanceof Error ? profileResult.reason.message : 'Unable to load vendor profile.'));
+        setProductLoading(false);
+        return;
+      }
+      const allowedProducts = productsResult.status === 'fulfilled'
+        ? (() => {
+          const auctionProducts = productsResult.value.filter((product) => String(product.sellingType || '').toUpperCase() === 'AUCTION');
+          const eligibleProducts = auctionProducts.length > 0 ? auctionProducts : productsResult.value;
+          if (!isBikeAuction) return eligibleProducts;
+          const categoriesById = new Map((categoriesResult.status === 'fulfilled' ? categoriesResult.value : []).map((category) => [String(category.id), category.name]));
+          return eligibleProducts.filter((product) => /bike|motorcycle|motorbike|scooter|two.?wheeler/i.test(`${product.name} ${product.categoryId == null ? '' : categoriesById.get(String(product.categoryId)) || ''}`));
+        })()
+        : [];
+      const restoredProduct = allowedProducts.find((product) => product.id === restoredDraft?.selectedProductId);
+      const requestedProduct = allowedProducts.find((product) => product.id === requestedProductId);
+      const firstProduct = restoredProduct || requestedProduct || allowedProducts[0];
+      setData((previous: any) => ({ ...previous, vendorId: profileResult.value?.id ?? previous.vendorId }));
+      if (restoredProduct) {
+        setSelectedProductId(restoredProduct.id);
+      } else if (firstProduct) {
+        applyProductToAuction(firstProduct);
+      } else {
+        setSelectedProductId(null);
+      }
+      setProductLoading(false);
     };
 
-    loadVendorAuctionOptions();
+    void loadVendorAuctionOptions();
     return () => {
       active = false;
     };
-  }, []);
+  }, [requestedProductId, isBikeAuction]);
 
   useEffect(() => {
-    setAutosaveStatus('Autosaving...');
-    const t = setTimeout(() => setAutosaveStatus('Saved'), 700);
+    if (step >= steps.length) return undefined;
+    setAutosaveStatus('Saving draft...');
+    const t = setTimeout(() => saveDraft(), 700);
     return () => clearTimeout(t);
-  }, [data]);
+  }, [data, step, selectedProductId, uploadedAuctionImages, uploadedAuctionVideo]);
 
   const formatLocalDateTime = (value: string) => {
     if (!value) return '';
@@ -2973,7 +3069,7 @@ export function VendorCreateAuctionWizardPage() {
     });
 
     if (files.length === 0) {
-      setUploadedAuctionImages([]);
+      setUploadedAuctionImages(savedAuctionImages);
       setAuctionImageUploadStatus('');
       return;
     }
@@ -2997,7 +3093,7 @@ export function VendorCreateAuctionWizardPage() {
         setAuctionImageUploadStatus(`Uploading images ${index + 1}/${files.length}...`);
         return image;
       }));
-      setUploadedAuctionImages(uploaded);
+      setUploadedAuctionImages([...savedAuctionImages, ...uploaded]);
       setAuctionImageUploadStatus('Images uploaded successfully');
     } catch (error) {
       setAuctionImageUploadError(error instanceof Error ? error.message : 'Unable to upload auction images.');
@@ -3042,7 +3138,7 @@ export function VendorCreateAuctionWizardPage() {
         vendorId,
       };
 
-      if (uploadedImages.length === 0 || uploadedAuctionImages.length !== uploadedImages.length) {
+      if (uploadedAuctionImages.length === 0 || uploadedAuctionImages.length !== savedAuctionImages.length + uploadedImages.length) {
         throw new Error('Add at least one auction image before publishing.');
       }
 
@@ -3060,6 +3156,7 @@ export function VendorCreateAuctionWizardPage() {
         videoPublicId: videoResult?.publicId || null,
       });
       setSubmitSuccess(`Auction created successfully: ${createdAuction.title} (${createdAuction.status || 'LIVE'})`);
+      clearDraft();
       navigate(`/auctions/${createdAuction.id}`, { replace: true });
     } catch (error) {
       if (isVendorKycPublishRestrictionError(error)) {
@@ -3080,9 +3177,9 @@ export function VendorCreateAuctionWizardPage() {
   } else if (step === 2) {
     canContinueAuction = auctionFormValid;
   } else if (step === 3) {
-    canContinueAuction = uploadedImages.length > 0 && uploadedAuctionImages.length === uploadedImages.length && !auctionImageUploadError;
+    canContinueAuction = uploadedAuctionImages.length > 0 && uploadedAuctionImages.length === savedAuctionImages.length + uploadedImages.length && !auctionImageUploadError;
   } else if (step === 4) {
-    canContinueAuction = !!(selectedProductId || data.productId);
+    canContinueAuction = auctionFormValid && uploadedAuctionImages.length > 0;
   }
 
   return (
@@ -3096,13 +3193,33 @@ export function VendorCreateAuctionWizardPage() {
         }}
         onClose={() => setKycRestrictionOpen(false)}
       />
-      <SectionShell title="Create auction" subtitle="Guide your auction from setup to launch">
-        <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
+      <SectionShell
+        title="Vendor workspace"
+        subtitle="Create Your Auction"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/vendor' }, { label: 'Create Auction' }]}
+      >
+        <div className="rounded-[24px] border border-slate-200 bg-[#F4F7FC] p-4 shadow-sm sm:p-6">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-slate-600">Set up your auction, configure bidding and reach potential buyers.</p>
+              {isBikeAuction && <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-800"><Bike className="h-3.5 w-3.5" /> Bike auction</span>}
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-right shadow-sm">
+              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Draft status</p>
+              <p className="mt-0.5 text-xs font-semibold text-slate-800">{autosaveStatus}</p>
+            </div>
+          </div>
+          {draftError && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">Draft saving failed: {draftError}</p>}
+          {restoredDraft && <p className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800">Your saved auction draft was restored from this device.</p>}
+          {categoryLoadWarning && <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Category names could not be loaded: {categoryLoadWarning}</p>}
           {step === steps.length && <KycPublishWarning onComplete={() => navigate('/kyc')} />}
           <Wizard
             steps={steps}
             step={step}
             canContinue={canContinueAuction && !isSubmitting}
+            variant="marketplace"
+            showFinalAction
+            nextLabel={step === steps.length ? (isSubmitting ? 'Publishing...' : 'Publish auction') : 'Continue'}
             onPrev={() => setStep(Math.max(1, step - 1))}
             onNext={() => {
               if (step === steps.length) {
@@ -3111,39 +3228,137 @@ export function VendorCreateAuctionWizardPage() {
               }
               setStep(Math.min(steps.length, step + 1));
             }}
-            onSaveDraft={() => alert('Auction draft saved (UI only)')}
-            onPreview={() => alert('Auction preview (UI only)')}
+            onSaveDraft={() => saveDraft(true)}
+            onPreview={() => {
+              saveDraft();
+              setStep(4);
+            }}
             autosaveStatus={isSubmitting ? 'Submitting...' : autosaveStatus}
           >
             {step === 1 && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-                  <p className="font-medium text-white">Choose your product</p>
-                  <div className="mt-3 space-y-2">
-                    {products.length === 0 ? (
-                      <p className="text-slate-400">No vendor products were returned by the authenticated vendor profile.</p>
-                    ) : (
-                      products.map((product) => (
+              <div className="space-y-5">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#155EEF]"><ShoppingBag className="h-5 w-5" /></span>
+                  <div>
+                    <h2 className="text-lg font-bold text-[#101B45]">Select a product</h2>
+                    <p className="mt-1 text-sm text-slate-600">Choose an eligible product from your inventory to list in this auction.</p>
+                  </div>
+                </div>
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_240px]">
+                  <label className="relative block">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Search products by name or SKU" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <label className="relative block">
+                    <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="min-h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-800 outline-none focus:border-[#155EEF] focus:ring-2 focus:ring-blue-100">
+                      <option value="All">All categories</option>
+                      {Array.from(new Set((isBikeAuction ? bikeEligibleProducts : products).map((product) => product.categoryId).filter((id): id is number => id != null))).map((categoryId) => (
+                        <option key={categoryId} value={String(categoryId)}>{categoryNameById.get(String(categoryId)) || `Category ${categoryId}`}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {categories.some((category) => category.featured) && (
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Popular categories</p>
+                    <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
+                      <button type="button" onClick={() => setCategoryFilter('All')} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${categoryFilter === 'All' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-600'}`}>All</button>
+                      {categories.filter((category) => category.featured && (isBikeAuction ? bikeEligibleProducts : products).some((product) => String(product.categoryId) === String(category.id))).slice(0, 5).map((category) => (
+                        <button key={category.id} type="button" onClick={() => setCategoryFilter(String(category.id))} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${categoryFilter === String(category.id) ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-600'}`}>{category.name}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {productLoading ? (
+                  <div role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Loading your products...</div>
+                ) : productLoadError ? (
+                  <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Unable to load auction products: {productLoadError}</p>
+                ) : products.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+                    <ShoppingBag className="mx-auto h-8 w-8 text-slate-400" />
+                    <p className="mt-3 font-semibold text-slate-900">No products available</p>
+                    <p className="mt-1 text-sm text-slate-600">Add a product to your vendor inventory before creating an auction.</p>
+                    <Link to="/vendor/products" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white">Manage products</Link>
+                  </div>
+                ) : isBikeAuction && bikeEligibleProducts.length === 0 ? (
+                  <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5 text-sm text-orange-900">No bike or motorcycle products were found in your auction-eligible inventory.</div>
+                ) : visibleProducts.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No products match these filters. Try another search or category.</div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {visibleProducts.map((product) => {
+                      const selected = selectedProductId === product.id;
+                      const stock = product.availableQuantity ?? product.stockQuantity ?? product.stock ?? product.quantity;
+                      return (
                         <button
                           key={product.id}
                           type="button"
-                          onClick={() => {
-                            applyProductToAuction(product);
-                          }}
-                          className={`w-full rounded-2xl border px-4 py-3 text-left text-sm ${selectedProductId === product.id ? 'border-blue-500/40 bg-blue-500/10 text-white' : 'border-white/10 bg-white/5 text-slate-300'}`}
+                          onClick={() => applyProductToAuction(product)}
+                          aria-pressed={selected}
+                          className={`group relative min-w-0 overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${selected ? 'border-[#155EEF] ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200'}`}
                         >
-                          {product.name} • ₹{Number(product.price ?? 0).toLocaleString()} • {product.sellingType === 'AUCTION' ? 'Auction' : 'Direct Buy'}
+                          <div className="relative aspect-[16/9] overflow-hidden bg-slate-100">
+                            <img src={getProductImage(product)} alt={product.name} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                            <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.sellingType === 'AUCTION' ? 'bg-blue-50 text-blue-800' : 'bg-white/95 text-slate-700'}`}>{product.sellingType === 'AUCTION' ? 'Auction eligible' : 'Direct Buy'}</span>
+                            {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#155EEF] px-2.5 py-1 text-[11px] font-semibold text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Selected</span>}
+                          </div>
+                          <div className="p-4">
+                            <div className="flex items-start gap-3">
+                              <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${/bike|motorcycle|motorbike|scooter/i.test(`${product.name} ${getProductCategoryName(product)}`) ? 'bg-orange-50 text-orange-700' : 'bg-blue-50 text-[#155EEF]'}`}>
+                                {/bike|motorcycle|motorbike|scooter/i.test(`${product.name} ${getProductCategoryName(product)}`) ? <Bike className="h-4 w-4" /> : <Gavel className="h-4 w-4" />}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="truncate text-sm font-bold text-[#101B45]">{product.name}</h3>
+                                <p className="mt-1 truncate text-xs text-slate-500">{getProductCategoryName(product)}{product.sku ? ` · SKU ${product.sku}` : ''}</p>
+                              </div>
+                            </div>
+                            <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                              <span className="font-bold text-slate-900">{formatCurrency(product.price)}</span>
+                              <span className="text-xs text-slate-500">{stock == null ? 'Stock not listed' : `${stock} in stock`}</span>
+                            </div>
+                          </div>
                         </button>
-                      ))
-                    )}
+                      );
+                    })}
                   </div>
-                </div>
+                )}
               </div>
             )}
-            {step === 2 && <AuctionForm initial={data} onValidate={(v) => setAuctionFormValid(v)} onChange={(d) => setData((prev: any) => ({ ...prev, ...d }))} />}
+            {step === 2 && (
+              <div className="grid gap-4 xl:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.6fr)]">
+                {selectedProduct && (
+                  <aside className="h-fit overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <img src={getProductImage(selectedProduct)} alt={selectedProduct.name} className="aspect-[16/10] w-full bg-slate-100 object-cover" />
+                    <div className="p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Selected product</p>
+                      <h2 className="mt-1 font-bold text-[#101B45]">{selectedProduct.name}</h2>
+                      <p className="mt-1 text-sm text-slate-600">{getProductCategoryName(selectedProduct)}</p>
+                      <p className="mt-3 text-lg font-bold text-slate-900">{formatCurrency(selectedProduct.price)}</p>
+                      {selectedProduct.sku && <p className="mt-1 text-xs text-slate-500">SKU {selectedProduct.sku}</p>}
+                    </div>
+                  </aside>
+                )}
+                <AuctionForm variant="marketplace" initial={{ ...data, categoryId: selectedProduct ? getProductCategoryName(selectedProduct) : data.categoryId }} onValidate={(valid) => setAuctionFormValid(valid)} onChange={(formData) => setData((previous: any) => ({ ...previous, ...formData }))} />
+              </div>
+            )}
             {step === 3 && (
-              <div className="space-y-3">
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#155EEF]"><PackageCheck className="h-5 w-5" /></span>
+                  <div>
+                    <h2 className="text-lg font-bold text-[#101B45]">Add auction media</h2>
+                    <p className="mt-1 text-sm text-slate-600">Upload at least one clear product image. A video is optional.</p>
+                  </div>
+                </div>
                 <ImageGalleryField
+                  variant="marketplace"
+                  existingImages={savedAuctionImages.map((image) => ({ id: image.publicId, url: image.secureUrl, altText: 'Auction product image' }))}
+                  onRemoveExisting={(image) => {
+                    const remaining = savedAuctionImages.filter((saved) => saved.publicId !== image.id);
+                    setSavedAuctionImages(remaining);
+                    setUploadedAuctionImages((current) => current.filter((uploaded) => uploaded.publicId !== image.id));
+                  }}
                   files={uploadedImages}
                   onFilesChange={(files) => {
                     setUploadedImages(files);
@@ -3152,28 +3367,54 @@ export function VendorCreateAuctionWizardPage() {
                   label="Auction images"
                   disabled={isSubmitting}
                 />
-                {auctionImageUploadStatus && <p className="text-sm text-blue-200">{auctionImageUploadStatus}</p>}
-                {auctionImageUploadError && <p className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{auctionImageUploadError}</p>}
+                {auctionImageUploadStatus && <p role="status" className="text-sm text-blue-800">{auctionImageUploadStatus}</p>}
+                {auctionImageUploadError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{auctionImageUploadError}</p>}
+                <VideoUploadField
+                  variant="marketplace"
+                  file={auctionVideo}
+                  existingUrl={uploadedAuctionVideo?.secureUrl}
+                  onChange={(file) => {
+                    setAuctionVideo(file);
+                    setUploadedAuctionVideo(null);
+                  }}
+                  label="Auction video (optional)"
+                  disabled={isSubmitting}
+                />
               </div>
             )}
-            {step === 3 && <div className="mt-3"><VideoUploadField file={auctionVideo} onChange={(file) => { setAuctionVideo(file); if (!file) setUploadedAuctionVideo(null); }} label="Auction video (optional)" /></div>}
             {step === 4 && (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-                <p className="text-lg font-semibold text-white">Preview</p>
-                {uploadedAuctionImages.length > 0 && (
-                  <div className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-1">
-                    {uploadedAuctionImages.map((image, index) => <img key={image.publicId} src={image.secureUrl} alt={`Auction preview ${index + 1}`} className="h-20 w-20 shrink-0 rounded-lg border border-white/10 object-cover" />)}
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><CalendarDays className="h-5 w-5" /></span>
+                  <div>
+                    <h2 className="text-lg font-bold text-[#101B45]">Review your auction</h2>
+                    <p className="mt-1 text-sm text-slate-600">Check the product, bidding settings and schedule before publishing.</p>
                   </div>
-                )}
-                <p className="mt-2">Title: {data.title}</p>
-                <p className="mt-2">Product price: ₹{String(data.productPrice || '').replace(/[^\d.]/g, '') || '0'}</p>
-                <p className="mt-2">Category ID: {data.categoryId ?? 'Not available'}</p>
-                <p className="mt-2">Description: {data.description}</p>
-                <p className="mt-2">Start: {data.startAt || 'Not set'}</p>
-                <p className="mt-2">End: {data.endAt || 'Not set'}</p>
-                <p className="mt-2">Starting price: ₹{String(data.reserve || '').replace(/[^\d.]/g, '') || '0'}</p>
-                <p className="mt-2">Product ID: {selectedProductId ?? data.productId ?? 'Not selected'}</p>
-                <p className="mt-2">Vendor ID: {data.vendorId ?? 'Not resolved'}</p>
+                </div>
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.55fr)]">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <div className="flex flex-col gap-4 sm:flex-row">
+                      {selectedProduct && <img src={getProductImage(selectedProduct)} alt={selectedProduct.name} className="aspect-[4/3] w-full rounded-xl bg-slate-100 object-cover sm:w-40" />}
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Auction listing</p>
+                        <h3 className="mt-1 text-lg font-bold text-[#101B45]">{data.title || 'Untitled auction'}</h3>
+                        {selectedProduct && <p className="mt-1 text-sm text-slate-600">{selectedProduct.name} · {getProductCategoryName(selectedProduct)}</p>}
+                        <p className="mt-3 text-sm leading-6 text-slate-600">{data.description || 'No description provided.'}</p>
+                      </div>
+                    </div>
+                    {uploadedAuctionImages.length > 0 && <div className="mt-4 flex max-w-full gap-2 overflow-x-auto border-t border-slate-100 pt-4">{uploadedAuctionImages.map((image, index) => <img key={image.publicId} src={image.secureUrl} alt={`Auction image ${index + 1}`} className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />)}</div>}
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                    <h3 className="font-bold text-[#101B45]">Auction settings</h3>
+                    <dl className="mt-3 space-y-3 text-sm">
+                      <div className="flex justify-between gap-3"><dt className="text-slate-500">Starting price</dt><dd className="font-semibold text-slate-900">{formatCurrency(String(data.reserve || '').replace(/[^\d.]/g, '') || '0')}</dd></div>
+                      <div className="flex justify-between gap-3"><dt className="text-slate-500">Duration</dt><dd className="font-semibold text-slate-900">{data.durationDays} days</dd></div>
+                      <div className="flex justify-between gap-3"><dt className="text-slate-500">Bid increment</dt><dd className="font-semibold text-slate-900">{data.bidIncrement || 'Not set'}</dd></div>
+                      <div className="flex justify-between gap-3"><dt className="text-slate-500">Start</dt><dd className="text-right font-medium text-slate-800">{data.startAt || 'Not set'}</dd></div>
+                      <div className="flex justify-between gap-3"><dt className="text-slate-500">End</dt><dd className="text-right font-medium text-slate-800">{data.endAt || 'Not set'}</dd></div>
+                    </dl>
+                  </div>
+                </div>
               </div>
             )}
             {step === 5 && submitSuccess && (
@@ -3183,7 +3424,7 @@ export function VendorCreateAuctionWizardPage() {
                 <Link to="/vendor/auction-analytics" className="mt-4 inline-flex rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white">Manage auctions</Link>
               </div>
             )}
-            {step === 5 && submitError && !submitSuccess && <p className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">{submitError}</p>}
+            {step === 5 && submitError && !submitSuccess && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{submitError}</p>}
           </Wizard>
         </div>
       </SectionShell>
