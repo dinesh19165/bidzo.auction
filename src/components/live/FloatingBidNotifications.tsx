@@ -117,7 +117,8 @@ export function FloatingBidNotifications({ auctionId }: { auctionId: number }) {
       aria-label="Recent accepted bids"
       aria-live="polite"
       aria-relevant="additions"
-      className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex max-w-[460px] flex-col gap-2 sm:bottom-5 sm:left-5"
+      className="pointer-events-none absolute bottom-3 left-3 z-30 flex flex-col gap-2 sm:bottom-5 sm:left-5"
+      style={{ width: 'min(460px, calc(100% - 24px))' }}
     >
       <AnimatePresence initial={false}>
         {notifications.map((notification, index) => {
@@ -151,7 +152,7 @@ export function FloatingBidNotifications({ auctionId }: { auctionId: number }) {
                     <ArrowUpRight className="h-4 w-4" />
                   </span>
                   <span
-                    className="min-w-0 flex-1 whitespace-normal break-words text-[13px] font-bold leading-snug text-white sm:text-base lg:text-lg [overflow-wrap:anywhere]"
+                    className="min-w-0 flex-1 whitespace-normal break-words text-[13px] font-bold leading-snug sm:text-base lg:text-lg [overflow-wrap:anywhere]"
                     style={{ color: '#FFFFFF' }}
                   >
                     {notification.bidder}
