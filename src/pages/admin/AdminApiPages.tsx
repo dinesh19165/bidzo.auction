@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, BadgeCheck, CircleDollarSign, ClipboardCheck, Clock3, Gavel, Package, RefreshCw, ShoppingCart, Store, Users, type LucideIcon } from 'lucide-react';
 import { AdminShell } from '../../components/admin/AdminShell';
-import { AdminStatCard } from '../../components/admin/AdminStatCard';
 import { Card } from '../../components/common/Card';
 import { PrimaryButton, SecondaryButton } from '../../components/common/Buttons';
 import { EmptyState, ErrorState, SkeletonTable } from '../../components/loading/LoadingComponents';
@@ -355,27 +353,8 @@ export function AdminResourceDetailPage({ resource }: { resource: Resource }) {
 }
 
 export function AdminDashboardApiPage() {
-  const [data, setData] = useState<AdminRecord | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const load = async (refresh = false) => {
-    if (refresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      setData(await getAdminDashboard());
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Unable to load dashboard.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => { void load(); }, []);
-
+  const [data, setData] = useState<AdminRecord | null>(null); const [error, setError] = useState<string | null>(null); const [loading, setLoading] = useState(true);
+  useEffect(() => { getAdminDashboard().then(setData).catch((err) => setError(err instanceof Error ? err.message : 'Unable to load dashboard.')).finally(() => setLoading(false)); }, []);
   const getMetricRoute = (key: string) => {
     const normalized = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
     if (normalized.includes('pendingapproval')) return '/admin/approvals';
@@ -389,90 +368,7 @@ export function AdminDashboardApiPage() {
     if (normalized.includes('customer') || normalized === 'users' || normalized.includes('user')) return '/admin/customers';
     return null;
   };
-
-  const normalizeKey = (key: string) => key.replace(/[^a-z0-9]/gi, '').toLowerCase();
-  const scalarEntries = Object.entries(data || {}).filter(([, item]) => item !== null && item !== undefined && !['object', 'function'].includes(typeof item));
-  const matchedKeys = new Set<string>();
-  const metricSpecs: Array<{ label: string; aliases: string[]; icon: LucideIcon }> = [
-    { label: 'Total Customers', aliases: ['totalcustomers', 'customercount', 'customerscount'], icon: Users },
-    { label: 'Total Vendors', aliases: ['totalvendors', 'vendorcount', 'vendorscount'], icon: Store },
-    { label: 'Total Auctions', aliases: ['totalauctions', 'auctioncount', 'auctionscount'], icon: Gavel },
-    { label: 'Active Auctions', aliases: ['activeauctions', 'liveauctions', 'runningauctions'], icon: Activity },
-    { label: 'Completed Auctions', aliases: ['completedauctions', 'endedauctions'], icon: BadgeCheck },
-    { label: 'Total Orders', aliases: ['totalorders', 'ordercount', 'orderscount'], icon: ShoppingCart },
-    { label: 'Pending Orders', aliases: ['pendingorders', 'pendingordercount', 'orderspending'], icon: Clock3 },
-    { label: 'Total Revenue', aliases: ['totalrevenue', 'revenue', 'totalsales'], icon: CircleDollarSign },
-    { label: 'Pending Approvals', aliases: ['pendingapprovals', 'pendingapprovalcount', 'approvalspending'], icon: ClipboardCheck },
-  ];
-  const knownMetrics = metricSpecs.flatMap((spec) => {
-    const entry = scalarEntries.find(([key]) => spec.aliases.includes(normalizeKey(key)) && !matchedKeys.has(key));
-    if (!entry) return [];
-    matchedKeys.add(entry[0]);
-    return [{ key: entry[0], label: spec.label, value: entry[1], icon: spec.icon, to: getMetricRoute(entry[0]) }];
-  });
-  const additionalMetrics = scalarEntries
-    .filter(([key]) => !matchedKeys.has(key))
-    .map(([key, value]) => {
-      const normalized = normalizeKey(key);
-      const icon = normalized.includes('auction') ? Gavel
-        : normalized.includes('order') ? ShoppingCart
-          : normalized.includes('vendor') ? Store
-            : normalized.includes('customer') || normalized.includes('user') ? Users
-              : normalized.includes('product') ? Package
-                : normalized.includes('approval') ? ClipboardCheck
-                  : normalized.includes('revenue') || normalized.includes('payment') ? CircleDollarSign
-                    : Activity;
-      return { key, label: key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase()), value, icon, to: getMetricRoute(key) };
-    });
-  const metrics = [...knownMetrics, ...additionalMetrics].map((metric) => ({
-    ...metric,
-    displayValue: typeof metric.value === 'number' && /revenue|sales/i.test(metric.label)
-      ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(metric.value)
-      : String(metric.value),
-  }));
-  const activityLists = Object.entries(data || {}).filter(([, item]) => Array.isArray(item) && item.length > 0) as Array<[string, AdminRecord[]]>;
-
-  return (
-    <AdminShell
-      title="Overview"
-      subtitle="Admin Dashboard"
-      breadcrumbs={[{ label: 'Admin' }, { label: 'Dashboard' }]}
-      activePath="/admin/super-dashboard"
-      actions={<button type="button" disabled={refreshing} onClick={() => void load(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />Refresh</button>}
-    >
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-[#101B45]">Marketplace overview</h2>
-            <p className="mt-1 text-sm text-slate-600">Monitor and manage the BIDZO marketplace using current backend data.</p>
-          </div>
-          {data ? <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Live dashboard data</span> : null}
-        </div>
-
-        {error ? <ErrorState title="Unable to load dashboard" description={error} /> : loading ? <SkeletonTable /> : !data ? <EmptyState title="No dashboard data" description="The backend returned no dashboard metrics." /> : (
-          <>
-            {metrics.length > 0 ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{metrics.map((metric) => <AdminStatCard key={metric.key} label={metric.label} value={metric.displayValue} icon={metric.icon} to={metric.to} />)}</div> : <Card><EmptyState title="No summary metrics available" description="The dashboard endpoint did not return scalar KPI values." /></Card>}
-            {activityLists.length > 0 ? (
-              <div className="grid gap-4 xl:grid-cols-2">
-                {activityLists.map(([key, records]) => (
-                  <Card key={key} className="p-0">
-                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                      <h3 className="font-semibold text-slate-900">{key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase())}</h3>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{records.length}</span>
-                    </div>
-                    <div className="divide-y divide-slate-100">
-                      {records.slice(0, 5).map((record, index) => <div key={String(record.id ?? index)} className="px-4 py-3"><p className="text-sm font-medium text-slate-800">{value(record, ['title', 'name', 'orderNumber', 'transactionId', 'reference', 'id'])}</p><p className="mt-1 text-xs text-slate-500">{value(record, ['status', 'type', 'createdAt', 'date', 'amount'])}</p></div>)}
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            ) : null}
-            {metrics.length === 0 && activityLists.length === 0 ? <Card className="p-5"><p className="text-sm text-slate-600">Analytics charts and recent activity are not included in the current dashboard API response.</p></Card> : null}
-          </>
-        )}
-      </div>
-    </AdminShell>
-  );
+  return <AdminShell title="Enterprise admin" subtitle="Admin dashboard" breadcrumbs={[{ label: 'Admin' }, { label: 'Dashboard' }]} activePath="/admin/dashboard"><Card className="p-6">{error ? <ErrorState title="Unable to load dashboard" description={error} /> : loading ? <SkeletonTable /> : data ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{Object.entries(data).filter(([, item]) => typeof item !== 'object').map(([key, item]) => { const route = getMetricRoute(key); const content = <><p className="text-sm text-slate-400">{titleCase(key)}</p><p className="mt-2 text-2xl font-semibold text-white">{String(item ?? '-')}</p></>; return route ? <Link key={key} to={route} className="block rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:-translate-y-0.5 hover:border-blue-400/40 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 cursor-pointer">{content}</Link> : <div key={key} className="rounded-2xl border border-white/10 bg-white/5 p-4">{content}</div>; })}</div> : <EmptyState title="No dashboard data" description="The backend returned no dashboard metrics." />}</Card></AdminShell>;
 }
 
 export function AdminReportApiPage({ report }: { report: 'revenue' | 'orders' | 'auctions' | 'users' | 'payments' }) {
