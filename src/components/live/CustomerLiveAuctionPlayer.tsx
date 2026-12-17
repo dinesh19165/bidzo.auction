@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Maximize } from 'lucide-react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -133,6 +134,8 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState(ConnectionState.Disconnected);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const playerFrameRef = useRef<HTMLDivElement | null>(null);
   const retryRef = useRef<(() => Promise<void>) | null>(null);
   const returnTo = `${location.pathname}${location.search}`;
   const roomOptions = useMemo(() => ({ adaptiveStream: true, dynacast: true }), []);
@@ -340,40 +343,62 @@ export function CustomerLiveAuctionPlayer({ auctionId }: { auctionId: number }) 
         <LiveBroadcastStatusIndicator status={broadcastStatus} isLoading={statusLoading} />
       </div>
 
-      {broadcastStatus && isViewerTokenEligible(broadcastStatus) && credentials && credentialsAuctionId === auctionId ? (
-        <LiveKitRoom
-          key={`${auctionId}-${credentialsVersion}`}
-          serverUrl={credentials.serverUrl}
-          token={credentials.token}
-          connect
-          audio={false}
-          video={false}
-          screen={false}
-          options={roomOptions}
-          onConnected={() => {
-            setConnectionState(ConnectionState.Connected);
-            setConnectionError(null);
+      <div ref={playerFrameRef} className="auction-live-player-frame relative overflow-hidden rounded-xl bg-slate-950">
+        {broadcastStatus && isViewerTokenEligible(broadcastStatus) && credentials && credentialsAuctionId === auctionId ? (
+          <LiveKitRoom
+            key={`${auctionId}-${credentialsVersion}`}
+            serverUrl={credentials.serverUrl}
+            token={credentials.token}
+            connect
+            audio={false}
+            video={false}
+            screen={false}
+            options={roomOptions}
+            onConnected={() => {
+              setConnectionState(ConnectionState.Connected);
+              setConnectionError(null);
+            }}
+            onDisconnected={() => {
+              setConnectionState(ConnectionState.Disconnected);
+            }}
+            onError={(error) => {
+              setConnectionState(ConnectionState.Disconnected);
+              setConnectionError(viewerAccessError(error));
+            }}
+            className="overflow-hidden rounded-xl"
+          >
+            <CustomerLiveRoom onConnectionState={setConnectionState} />
+          </LiveKitRoom>
+        ) : (
+          <div className="flex aspect-video items-center justify-center px-4 pb-12 text-center text-sm text-slate-300" aria-live="polite">
+            {statusError || tokenError || connectionError || (tokenLoading
+              ? 'Requesting secure viewer access…'
+              : statusLoading && !broadcastStatus
+                ? message
+                : message)}
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label="View live auction fullscreen"
+          title="View fullscreen"
+          onClick={() => {
+            setFullscreenError(null);
+            const requestFullscreen = playerFrameRef.current?.requestFullscreen;
+            if (!requestFullscreen) {
+              setFullscreenError('Fullscreen is not available in this browser.');
+              return;
+            }
+            void requestFullscreen.call(playerFrameRef.current).catch((error: unknown) => {
+              setFullscreenError(viewerAccessError(error));
+            });
           }}
-          onDisconnected={() => {
-            setConnectionState(ConnectionState.Disconnected);
-          }}
-          onError={(error) => {
-            setConnectionState(ConnectionState.Disconnected);
-            setConnectionError(viewerAccessError(error));
-          }}
-          className="overflow-hidden rounded-xl"
+          className="absolute bottom-3 right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white transition hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <CustomerLiveRoom onConnectionState={setConnectionState} />
-        </LiveKitRoom>
-      ) : (
-        <div className="flex aspect-video items-center justify-center rounded-xl bg-slate-950 px-4 text-center text-sm text-slate-300" aria-live="polite">
-          {statusError || tokenError || connectionError || (tokenLoading
-            ? 'Requesting secure viewer access…'
-            : statusLoading && !broadcastStatus
-              ? message
-              : message)}
-        </div>
-      )}
+          <Maximize aria-hidden="true" className="h-5 w-5" />
+        </button>
+      </div>
+      {fullscreenError ? <p className="mt-2 text-sm text-rose-200" role="status">{fullscreenError}</p> : null}
 
       {broadcastStatus === 'RECONNECTING' && !connectionError ? (
         <p className="mt-3 text-sm text-amber-200" role="status">Reconnecting to the broadcast…</p>

@@ -12,7 +12,7 @@ export function BidHistory({ bids }: { bids: Array<{ id: number; bidder: string;
       {bids.map((bid, index) => (
         <li key={bid.id} className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-3 text-sm ${
           index === 0
-            ? 'border-amber-400/40 bg-amber-50/70 text-[var(--text-primary)]'
+            ? 'border-orange-300 bg-orange-50 text-[var(--text-primary)]'
             : 'border-[var(--border-color)] bg-[var(--surface)] text-[var(--text-secondary)]'
         }`}>
           <div className="flex min-w-0 items-start gap-2">
@@ -23,7 +23,7 @@ export function BidHistory({ bids }: { bids: Array<{ id: number; bidder: string;
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
-            {index === 0 ? <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">Latest bid</span> : null}
+            {index === 0 ? <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Latest bid</span> : null}
             <span className="font-semibold text-[var(--text-primary)]">{bid.amount}</span>
           </div>
         </li>
