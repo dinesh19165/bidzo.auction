@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, ArrowUpDown, BadgeCheck, BarChart3, BellRing, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Check, CheckCircle2, CircleHelp, Clock, CreditCard, Eye, Filter, Gavel, Grid2X2, Heart, List, LoaderCircle, MapPin, MessageCircleMore, PackageCheck, Plus, ReceiptText, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, Trophy, Wallet2, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, BadgeCheck, BarChart3, BellRing, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Check, CheckCircle2, Clock, CreditCard, Eye, Filter, Gavel, Grid2X2, Heart, List, LoaderCircle, MapPin, MessageCircleMore, PackageCheck, Plus, Radio, ReceiptText, Search, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, Trophy, Wallet2, X } from 'lucide-react';
 import { SectionShell } from '../../components/SectionShell';
 import { Card } from '../../components/common/Card';
 import { Table } from '../../components/common/Table';
@@ -10,7 +10,7 @@ import VendorSidebar from '../../components/layout/VendorSidebar';
 import { getCustomerProfile, saveCustomerProfile } from '../../api/customerApi';
 import { getAuctionPaymentState, getAuctionPaymentStates, getOrderById, getOrders, isConfirmedOrderStatus, isPaidStatus, type AuctionPaymentState } from '../../api/orderApi';
 import { getAuctionById, getAuctionImages, getAuctionRegistrationStatus, getAuctionWinner, getEffectiveAuctionStatus, getProductImages, updateAuction } from '../../api/auctionApi';
-import { getAuctionBids, placeBid } from '../../api/bidApi';
+import { getAuctionBids, getVendorAuctionBidActivity, placeBid, type VendorAuctionBidActivity } from '../../api/bidApi';
 import { buildAddressPayload, getAddresses, createAddress, updateAddress, deleteAddress, type AddressResponse, type AddressRequest } from '../../api/addressApi';
 import { useAuth } from '../../context/AuthContext';
 import type { OrderResponseDto } from '../../types';
@@ -104,18 +104,37 @@ function VendorAuctionBroadcastControl({ auctionId }: { auctionId: number }) {
     };
   }, [auctionId]);
 
+  const statusLabel = status
+    ? ({
+      NOT_STARTED: 'Not Started',
+      STARTING: 'Starting',
+      LIVE: 'Live',
+      RECONNECTING: 'Reconnecting',
+      STOPPING: 'Stopping',
+      STOPPED: 'Stopped',
+      STOP_FAILED: 'Stop Failed',
+      FAILED: 'Failed',
+    } as const)[status]
+    : 'Checking';
+  const canStart = status === 'NOT_STARTED' || status === 'FAILED' || status === 'STOPPED';
+  const canManage = status !== null && status !== 'STOPPING';
+
   return (
     <div className="flex flex-col items-start gap-2 lg:items-end">
       {error ? (
-        <p role="status" className="text-xs text-rose-300">{error}</p>
+        <p role="status" className="text-xs text-rose-700">{error}</p>
       ) : (
-        <Badge className={status === 'LIVE' ? 'bg-rose-500/15 text-rose-200' : 'bg-slate-500/10 text-slate-300'}>
-          Broadcast: {status ? status.replace(/_/g, ' ').toLowerCase() : 'checking'}
+        <Badge className={status === 'LIVE' ? 'bg-rose-50 text-rose-700' : status === 'STARTING' || status === 'RECONNECTING' || status === 'STOPPING' ? 'bg-orange-50 text-orange-700' : status === 'FAILED' || status === 'STOP_FAILED' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'}>
+          Broadcast: {statusLabel}
         </Badge>
       )}
-      <Link to={`/vendor/auctions/${auctionId}/live-broadcast`} className="inline-flex min-h-10 items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">
-        {status === 'LIVE' || status === 'RECONNECTING' || status === 'STARTING' ? 'Manage live broadcast' : 'Go Live'}
-      </Link>
+      {canManage && !error ? (
+        <Link to={`/vendor/auctions/${auctionId}/live-broadcast`} className={`inline-flex min-h-10 items-center rounded-lg px-4 py-2 text-sm font-semibold ${
+          canStart ? 'bg-orange-500 text-white hover:bg-orange-600' : 'border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+        }`}>
+          {canStart ? 'Go Live' : 'Manage Broadcast'}
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -4906,7 +4925,19 @@ export function VendorEditAuctionPage() {
 
 export function VendorAuctionAnalyticsPage() {
   const [auctions, setAuctions] = useState<VendorAuctionApiResponse[]>([]);
+  const [products, setProducts] = useState<VendorProductApiResponse[]>([]);
+  const [productWarning, setProductWarning] = useState<string | null>(null);
   const [tab, setTab] = useState<'Live' | 'Scheduled' | 'Ended'>('Live');
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [bidActivityByAuction, setBidActivityByAuction] = useState<Record<number, VendorAuctionBidActivity>>({});
+  const [bidActivityErrors, setBidActivityErrors] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -4920,6 +4951,12 @@ export function VendorAuctionAnalyticsPage() {
         if (active) {
           setAuctions(data);
         }
+        try {
+          const vendorProducts = await getVendorProducts();
+          if (active) setProducts(vendorProducts);
+        } catch (productError) {
+          if (active) setProductWarning(productError instanceof Error ? productError.message : 'Product metadata is unavailable.');
+        }
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : 'Unable to load vendor auctions.');
@@ -4931,105 +4968,288 @@ export function VendorAuctionAnalyticsPage() {
       }
     };
 
-    loadAuctions();
+    void loadAuctions();
     return () => {
       active = false;
     };
   }, []);
 
-  const normalizedAuctions = auctions.map((auction) => {
+  const productById = useMemo(() => new Map(products.map((product) => [String(product.id), product])), [products]);
+  const normalizedAuctions = useMemo(() => auctions.map((auction) => {
+    const product = auction.productId == null ? undefined : productById.get(String(auction.productId));
     const effectiveStatus = getEffectiveAuctionStatus(auction.status, auction.startAt, auction.endAt);
-    const normalizedStatus = effectiveStatus === 'RUNNING' ? 'Live' : effectiveStatus === 'SCHEDULED' ? 'Scheduled' : effectiveStatus === 'ENDED' ? 'Ended' : effectiveStatus === 'CANCELLED' ? 'Cancelled' : String(auction.status || 'SCHEDULED');
+    const normalizedStatus = effectiveStatus === 'RUNNING' ? 'Live'
+      : effectiveStatus === 'SCHEDULED' ? 'Scheduled'
+        : effectiveStatus === 'ENDED' ? 'Ended'
+          : effectiveStatus === 'CANCELLED' ? 'Cancelled'
+            : String(auction.status || 'Scheduled');
+    const categoryId = auction.categoryId ?? product?.categoryId;
     return {
-      id: auction.id,
+      ...auction,
+      id: Number(auction.id),
       title: auction.title,
+      productName: auction.productName || product?.name || auction.title,
+      productSku: auction.productSku || product?.sku || '',
+      category: auction.categoryName || (categoryId != null ? `Category ${categoryId}` : 'General'),
+      categoryKey: categoryId == null ? 'General' : String(categoryId),
+      image: auction.imageUrl || auction.image || (product ? getProductImage(product) : '/logo.png'),
       status: normalizedStatus,
-      currentBid: toMoney(auction.startingPrice ?? 0),
-      highestBid: toMoney(auction.startingPrice ?? 0),
-      remaining: auction.endAt ? new Date(auction.endAt).toLocaleString() : '—',
-      type: 'Auction',
+      effectiveStatus,
+      startingPrice: Number(auction.startingPrice) || 0,
+      currentBid: auction.currentBid == null ? null : Number(auction.currentBid),
+      bidCount: auction.bidCount == null ? null : Number(auction.bidCount),
+      endsAt: auction.endAt || '',
     };
-  });
+  }), [auctions, productById]);
 
-  const liveAuctions = normalizedAuctions.filter((auction) => auction.status === 'Live');
-  const scheduledAuctions = normalizedAuctions.filter((auction) => auction.status === 'Scheduled');
-  const endedAuctions = normalizedAuctions.filter((auction) => auction.status === 'Ended');
+  const liveAuctions = normalizedAuctions.filter((auction) => auction.effectiveStatus === 'RUNNING');
+  const scheduledAuctions = normalizedAuctions.filter((auction) => auction.effectiveStatus === 'SCHEDULED');
+  const endedAuctions = normalizedAuctions.filter((auction) => auction.effectiveStatus === 'ENDED' || auction.effectiveStatus === 'CANCELLED');
   const tabs = [
     { label: 'Live', count: liveAuctions.length },
     { label: 'Scheduled', count: scheduledAuctions.length },
     { label: 'Ended', count: endedAuctions.length },
   ];
 
-  const current = tab === 'Live' ? liveAuctions : tab === 'Scheduled' ? scheduledAuctions : endedAuctions;
+  const categories = Array.from(new Map(normalizedAuctions.map((auction) => [auction.categoryKey, auction.category])).entries());
+  const filteredAuctions = (tab === 'Live' ? liveAuctions : tab === 'Scheduled' ? scheduledAuctions : endedAuctions)
+    .filter((auction) => {
+      const query = search.trim().toLowerCase();
+      const auctionCode = `AUC-${String(auction.id).padStart(5, '0')}`;
+      const matchesSearch = !query || `${auction.title} ${auction.id} ${auctionCode} ${auction.productSku}`.toLowerCase().includes(query);
+      const matchesCategory = categoryFilter === 'All' || auction.categoryKey === categoryFilter;
+      const matchesStatus = statusFilter === 'All' || auction.status === statusFilter;
+      const auctionEndDate = auction.endsAt.slice(0, 10);
+      const matchesStartDate = !startDate || auctionEndDate >= startDate;
+      const matchesEndDate = !endDate || auctionEndDate <= endDate;
+      return matchesSearch && matchesCategory && matchesStatus && matchesStartDate && matchesEndDate;
+    });
+  const pageCount = Math.max(1, Math.ceil(filteredAuctions.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const current = filteredAuctions.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const pageAuctionKey = current.map((auction) => auction.id).join(',');
+
+  useEffect(() => {
+    if (!pageAuctionKey) return undefined;
+    let active = true;
+    let requestInFlight = false;
+    const ids = pageAuctionKey.split(',').map(Number).filter(Number.isSafeInteger);
+    const refreshBidActivity = async () => {
+      if (requestInFlight || !active) return;
+      requestInFlight = true;
+      const results = await Promise.allSettled(ids.map((auctionId) => getVendorAuctionBidActivity(auctionId)));
+      if (active) {
+        const nextActivity: Record<number, VendorAuctionBidActivity> = {};
+        const nextErrors: Record<number, string> = {};
+        results.forEach((result, index) => {
+          const auctionId = ids[index];
+          if (result.status === 'fulfilled') nextActivity[auctionId] = result.value;
+          else nextErrors[auctionId] = result.reason instanceof Error ? result.reason.message : 'Unable to load bid activity.';
+        });
+        setBidActivityByAuction((previous) => ({ ...previous, ...nextActivity }));
+        setBidActivityErrors((previous) => {
+          const updated = { ...previous };
+          ids.forEach((auctionId) => {
+            if (nextActivity[auctionId]) delete updated[auctionId];
+          });
+          return { ...updated, ...nextErrors };
+        });
+      }
+      requestInFlight = false;
+    };
+    void refreshBidActivity();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshBidActivity();
+    }, 10000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [pageAuctionKey]);
+
+  const resetFilters = () => {
+    setSearch('');
+    setCategoryFilter('All');
+    setStatusFilter('All');
+    setStartDate('');
+    setEndDate('');
+    setPage(1);
+  };
+
+  const auctionActions = (auction: (typeof normalizedAuctions)[number]) => (
+    <div className="flex flex-wrap gap-2">
+      {auction.effectiveStatus === 'SCHEDULED' ? (
+        <>
+          <Link to={`/auctions/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View auction</Link>
+          <Link to={`/vendor/edit-auction?id=${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Edit</Link>
+          <Link to={`/auction/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Details</Link>
+        </>
+      ) : auction.effectiveStatus === 'RUNNING' ? (
+        <>
+          <Link to={`/auctions/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View auction</Link>
+          <Link to={`/auctions/${auction.id}#auction-bid-history-heading`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Bid history</Link>
+          <Link to={`/auction/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Details</Link>
+          <VendorAuctionBroadcastControl auctionId={auction.id} />
+        </>
+      ) : (
+        <>
+          <Link to={`/auctions/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View results</Link>
+          <Link to={`/auction/${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Winning bid</Link>
+          <Link to={`/auctions/${auction.id}#auction-bid-history-heading`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Bid history</Link>
+          <Link to={`/auction/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Details</Link>
+        </>
+      )}
+    </div>
+  );
 
   return (
-    <SectionShell title="Auction analytics" subtitle="Bid velocity and conversion insights" breadcrumbs={[{ label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Auction analytics' }]}>
-      <div className="lg:flex lg:gap-6">
+    <SectionShell title="Manage Your Auctions" subtitle="Create, track and manage live, scheduled and completed auctions." headingClassName="vendor-dashboard-heading" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Auctions' }]}>
+      <div className="min-w-0 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <VendorSidebar />
-        <main className="flex-1">
-          <div className="rounded-[24px] border border-white/10 bg-slate-900/70 p-6">
-            {loading ? (
-              <SkeletonTable />
-            ) : error ? (
-              <ErrorState title="Auction error" description={error} />
-            ) : (
-              <>
-                <div className="mb-6 flex flex-wrap items-center gap-3">
-                  {tabs.map((item) => (
-                    <button key={item.label} onClick={() => setTab(item.label as 'Live' | 'Scheduled' | 'Ended')} className={`rounded-full px-4 py-2 text-sm ${tab === item.label ? 'bg-emerald-500/10 text-emerald-200' : 'bg-white/5 text-slate-300'}`}>
-                      {item.label} <span className="text-slate-400">({item.count})</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <p className="text-sm text-slate-400">Total auctions</p>
-                    <p className="mt-2 text-2xl font-semibold text-white">{normalizedAuctions.length}</p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <p className="text-sm text-slate-400">Live auctions</p>
-                    <p className="mt-2 text-2xl font-semibold text-white">{liveAuctions.length}</p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <p className="text-sm text-slate-400">Average start price</p>
-                    <p className="mt-2 text-2xl font-semibold text-white">{toMoney(normalizedAuctions.reduce((sum, auction) => sum + Number(String(auction.currentBid).replace(/[^0-9]/g, '')) || 0, 0) / Math.max(1, normalizedAuctions.length))}</p>
-                  </div>
-                </div>
-
-                <div className="mt-6 space-y-4">
-                  {current.length === 0 ? (
-                    <EmptyState title="No auctions found" description="The backend returned no auctions for this vendor." />
-                  ) : (
-                    current.map((auction) => (
-                      <Card key={auction.id} className="group transition hover:shadow-xl hover:shadow-slate-950/30">
-                        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                          <div>
-                            <p className="text-lg font-semibold text-white">{auction.title}</p>
-                            <div className="mt-2 flex flex-wrap gap-2 text-sm text-slate-400">
-                              <Badge className={auction.status === 'Live' ? 'bg-emerald-500/10 text-emerald-200' : auction.status === 'Scheduled' ? 'bg-blue-500/10 text-blue-200' : 'bg-slate-500/10 text-slate-200'}>{auction.status}</Badge>
-                              <span>{auction.type}</span>
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-300">
-                            <div>
-                              <p className="text-sm text-slate-400">Starting price</p>
-                              <p className="text-white">{auction.currentBid}</p>
-                            </div>
-                            <div>
-                              <p className="text-sm text-slate-400">Ends</p>
-                              <p className="text-white">{auction.remaining}</p>
-                            </div>
-                          </div>
-                          <VendorAuctionBroadcastControl auctionId={auction.id} />
-                        </div>
-                      </Card>
-                    ))
-                  )}
-                </div>
-              </>
-            )}
+        <main className="min-w-0">
+          <div className="mb-4 flex justify-end">
+            <Link to="/vendor/create-auction-wizard" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"><Plus aria-hidden="true" className="h-4 w-4" />Create Auction</Link>
           </div>
+
+          <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Auction status">
+            {tabs.map((item) => (
+              <button key={item.label} type="button" role="tab" aria-selected={tab === item.label} onClick={() => { setTab(item.label as 'Live' | 'Scheduled' | 'Ended'); setPage(1); }} className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${tab === item.label ? 'bg-blue-600 text-white shadow-sm' : 'bg-blue-50 text-slate-700 hover:bg-blue-100'}`}>
+                {item.label}<span className={tab === item.label ? 'text-blue-100' : 'text-slate-500'}>({item.count})</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              { label: 'Total Auctions', value: auctions.length, icon: Gavel, tone: 'orange' },
+              { label: 'Live Auctions', value: liveAuctions.length, icon: Radio, tone: 'emerald' },
+              { label: 'Scheduled', value: scheduledAuctions.length, icon: CalendarDays, tone: 'blue' },
+              { label: 'Ended', value: endedAuctions.length, icon: CheckCircle2, tone: 'slate' },
+            ].map((metric) => {
+              const Icon = metric.icon;
+              return (
+                <Card key={metric.label} className="flex min-h-[92px] items-center gap-3 p-3 sm:p-4">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    metric.tone === 'orange' ? 'bg-orange-50 text-orange-600' :
+                      metric.tone === 'emerald' ? 'bg-emerald-50 text-emerald-600' :
+                        metric.tone === 'blue' ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-600'
+                  }`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                  <div><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className="text-xl font-bold text-slate-950">{metric.value}</p></div>
+                </Card>
+              );
+            })}
+          </div>
+
+          <Card className="p-3 sm:p-4">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(190px,1.4fr)_repeat(3,minmax(130px,1fr))_auto]">
+              <label className="relative min-w-0">
+                <span className="sr-only">Search auctions</span>
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search title, ID or SKU..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-blue-500" />
+              </label>
+              <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">
+                <option value="All">All Categories</option>
+                {categories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+              <select aria-label="Filter by auction status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">
+                {['All', 'Live', 'Scheduled', 'Ended', 'Cancelled'].map((status) => <option key={status} value={status}>{status === 'All' ? 'All Status' : status}</option>)}
+              </select>
+              <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold ${filtersOpen ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}><Filter aria-hidden="true" className="h-4 w-4" /><span className="xl:hidden">Date filter</span></button>
+              <button type="button" onClick={resetFilters} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">Reset filters</button>
+            </div>
+            {filtersOpen ? (
+              <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                <label className="space-y-1 text-xs font-medium text-slate-600">Ending date from<input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setPage(1); }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800" /></label>
+                <label className="space-y-1 text-xs font-medium text-slate-600">Ending date to<input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); setPage(1); }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800" /></label>
+              </div>
+            ) : null}
+          </Card>
+
+          {productWarning ? <p role="status" className="mt-3 rounded-xl bg-orange-50 p-3 text-sm text-orange-800">Some product details are unavailable: {productWarning}</p> : null}
+          {loading ? (
+            <div className="mt-4"><SkeletonTable /></div>
+          ) : error ? (
+            <div role="alert" className="mt-4"><ErrorState title="Auction error" description={error} /></div>
+          ) : filteredAuctions.length === 0 ? (
+            <div className="mt-4"><EmptyState title="No auctions found" description="No auctions match this status and filter selection." /></div>
+          ) : (
+            <>
+              <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+                <table className="w-full min-w-[1120px] text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>{['Auction ID', 'Auction', 'Category', 'Starting Price', 'Current Bid', 'Bids', 'Status', 'Ends At', 'Actions'].map((heading) => <th key={heading} className="px-3 py-3 font-semibold">{heading}</th>)}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {current.map((auction) => {
+                      const activity = bidActivityByAuction[auction.id];
+                      const bidError = bidActivityErrors[auction.id];
+                      const currentBid = activity ? (activity.highestBid ?? auction.startingPrice) : auction.currentBid ?? auction.startingPrice;
+                      const bidCount = activity?.totalBids ?? auction.bidCount;
+                      return (
+                        <tr key={auction.id} className="hover:bg-blue-50/30">
+                          <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-800">AUC-{String(auction.id).padStart(5, '0')}</td>
+                          <td className="px-3 py-3">
+                            <div className="flex min-w-52 items-center gap-3">
+                              <img src={auction.image} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-slate-50 object-cover" />
+                              <div className="min-w-0"><Link to={`/auctions/${auction.id}`} className="line-clamp-2 font-semibold text-slate-950 hover:text-blue-700">{auction.title}</Link><span className="text-[11px] text-slate-500">{auction.productName}{auction.productSku ? ` · SKU ${auction.productSku}` : ''}</span></div>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3">{auction.category}</td>
+                          <td className="whitespace-nowrap px-3 py-3 font-semibold text-slate-900">{formatCurrencyValue(auction.startingPrice)}</td>
+                          <td className="whitespace-nowrap px-3 py-3 text-sm font-bold text-emerald-700">{bidError ? 'Unavailable' : activity ? formatCurrencyValue(currentBid) : <span className="text-slate-500">Loading…</span>}</td>
+                          <td className="px-3 py-3">{bidError ? <span title={bidError}>Unavailable</span> : bidCount ?? <span className="text-slate-500">Loading…</span>}</td>
+                          <td className="whitespace-nowrap px-3 py-3"><span className={`rounded-full px-2 py-1 font-semibold ${auction.status === 'Live' ? 'bg-emerald-50 text-emerald-700' : auction.status === 'Scheduled' ? 'bg-blue-50 text-blue-700' : auction.status === 'Cancelled' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>{auction.status}</span></td>
+                          <td className="whitespace-nowrap px-3 py-3">{auction.endsAt ? new Date(auction.endsAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</td>
+                          <td className="max-w-[300px] px-3 py-3">{auctionActions(auction)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mt-4 grid gap-3 md:hidden">
+                {current.map((auction) => {
+                  const activity = bidActivityByAuction[auction.id];
+                  const currentBid = activity ? (activity.highestBid ?? auction.startingPrice) : auction.currentBid ?? auction.startingPrice;
+                  return (
+                    <Card key={auction.id} className="p-3">
+                      <div className="flex items-start gap-3">
+                        <img src={auction.image} alt="" className="h-16 w-16 shrink-0 rounded-xl bg-slate-50 object-cover" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-slate-500">AUC-{String(auction.id).padStart(5, '0')}</span>
+                            <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${auction.status === 'Live' ? 'bg-emerald-50 text-emerald-700' : auction.status === 'Scheduled' ? 'bg-blue-50 text-blue-700' : auction.status === 'Cancelled' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>{auction.status}</span>
+                          </div>
+                          <h2 className="mt-1 line-clamp-2 text-sm font-bold text-slate-950">{auction.title}</h2>
+                          <p className="mt-1 truncate text-xs text-slate-600">{auction.category} · {auction.productSku ? `SKU ${auction.productSku}` : auction.productName}</p>
+                        </div>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+                        <div><p className="text-slate-500">Starting price</p><p className="mt-0.5 font-semibold text-slate-900">{formatCurrencyValue(auction.startingPrice)}</p></div>
+                        <div><p className="text-slate-500">Current highest bid</p><p className="mt-0.5 font-bold text-emerald-700">{bidActivityErrors[auction.id] ? 'Unavailable' : bidActivityByAuction[auction.id] ? formatCurrencyValue(currentBid) : 'Loading…'}</p></div>
+                        <div><p className="text-slate-500">Bids</p><p className="mt-0.5 font-semibold text-slate-900">{bidActivityErrors[auction.id] ? 'Unavailable' : bidActivityByAuction[auction.id]?.totalBids ?? auction.bidCount ?? 'Loading…'}</p></div>
+                        <div><p className="text-slate-500">Ends at</p><p className="mt-0.5 font-semibold text-slate-900">{auction.endsAt ? new Date(auction.endsAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</p></div>
+                      </div>
+                      <div className="mt-3">{auctionActions(auction)}</div>
+                    </Card>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
+                <p className="text-slate-600">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredAuctions.length)} of {filteredAuctions.length} auctions</p>
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setPage((value) => Math.max(1, currentPage - 1))} disabled={currentPage === 1} className="min-h-9 rounded-lg border border-slate-200 px-3 font-medium text-slate-700 disabled:opacity-40">Previous</button>
+                    <span className="text-slate-600">{currentPage} / {pageCount}</span>
+                    <button type="button" onClick={() => setPage((value) => Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} className="min-h-9 rounded-lg border border-slate-200 px-3 font-medium text-slate-700 disabled:opacity-40">Next</button>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-slate-600">Per page<select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800">{[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+                </div>
+              </div>
+            </>
+          )}
         </main>
       </div>
     </SectionShell>

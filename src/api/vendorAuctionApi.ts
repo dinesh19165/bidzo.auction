@@ -11,6 +11,15 @@ export interface VendorAuctionApiResponse {
   status?: string | null;
   productId?: number | null;
   vendorId?: number | null;
+  productName?: string | null;
+  productSku?: string | null;
+  categoryId?: number | string | null;
+  categoryName?: string | null;
+  image?: string | null;
+  imageUrl?: string | null;
+  currentBid?: number | string | null;
+  bidCount?: number | null;
+  winningAmount?: number | string | null;
 }
 
 export async function getVendorAuctions(): Promise<VendorAuctionApiResponse[]> {
