@@ -3,6 +3,34 @@ import type { AuctionResponse } from '../api/homeApi';
 
 export type HomeAuctionStatus = 'SCHEDULED' | 'RUNNING';
 
+function isUsableAuctionImage(value?: string | null): boolean {
+  const normalized = value?.trim().toLowerCase() || '';
+  return Boolean(normalized) && !normalized.endsWith('/logo.png') && !normalized.includes('logo.png');
+}
+
+export function mergeHomeAuctions(auctions: AuctionResponse[], additionalAuctions: AuctionResponse[]): AuctionResponse[] {
+  const merged = new Map<string, AuctionResponse>();
+  for (const auction of [...auctions, ...additionalAuctions]) {
+    const key = String(auction.id);
+    const existing = merged.get(key);
+    if (!existing) {
+      merged.set(key, auction);
+      continue;
+    }
+
+    merged.set(key, {
+      ...existing,
+      ...auction,
+      productName: auction.productName || existing.productName,
+      vendorName: auction.vendorName || existing.vendorName,
+      seller: auction.seller || existing.seller,
+      image: isUsableAuctionImage(auction.image) ? auction.image : existing.image,
+      imageUrl: isUsableAuctionImage(auction.imageUrl) ? auction.imageUrl : existing.imageUrl,
+    });
+  }
+  return [...merged.values()];
+}
+
 export function getHomeAuctionStatus(auction: AuctionResponse, now = Date.now()): HomeAuctionStatus | null {
   const backendStatus = String(auction.status ?? '').trim().toUpperCase();
   const end = auction.endAt ? new Date(auction.endAt).getTime() : Number.NaN;

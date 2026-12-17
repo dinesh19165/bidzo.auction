@@ -12,7 +12,7 @@ import { CategoryIcon } from '../components/categories/CategoryIcon';
 import { API_BASE_URL } from '../api/apiClient';
 import { ProductCard, ReviewCard } from '../components/cards/MarketplaceCards';
 import { EmptyState, ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
-import { filterHomeAuctions } from '../utils/homeAuctions';
+import { filterHomeAuctions, mergeHomeAuctions } from '../utils/homeAuctions';
 import { useWishlist } from '../context/WishlistContext';
 import { showToast } from '../components/ui/toast';
 import { StockBadge } from '../components/common/StockBadge';
@@ -530,20 +530,6 @@ function toHomeAuction(item: AuctionListItem): AuctionResponse {
   };
 }
 
-function isUsableAuctionImage(value?: string | null): boolean {
-  const normalized = value?.trim().toLowerCase() || '';
-  return Boolean(normalized) && !normalized.endsWith('/logo.png') && !normalized.includes('logo.png');
-}
-
-function mergeHomeAuctionImages(auctions: AuctionResponse[], enrichedAuctions: AuctionResponse[]): AuctionResponse[] {
-  const enrichedById = new Map(enrichedAuctions.map((auction) => [String(auction.id), auction]));
-  return auctions.map((auction) => {
-    if (isUsableAuctionImage(auction.image) || isUsableAuctionImage(auction.imageUrl)) return auction;
-    const enriched = enrichedById.get(String(auction.id));
-    return enriched?.image ? { ...auction, image: enriched.image, imageUrl: enriched.imageUrl } : auction;
-  });
-}
-
 function HomeSkeleton() {
   return <div className="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">{Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={index} />)}</div>;
 }
@@ -829,9 +815,9 @@ export function HomePage() {
       );
       const homeAuctions = auctionItems.map(toHomeAuction);
       setAuctionRecords(homeAuctions);
-      const liveAuctions = data.liveAuctions?.length ? mergeHomeAuctionImages(data.liveAuctions, homeAuctions) : homeAuctions;
-      const upcomingAuctions = data.upcomingAuctions?.length ? mergeHomeAuctionImages(data.upcomingAuctions, homeAuctions) : homeAuctions;
-      const endingSoonAuctions = data.endingSoonAuctions?.length ? mergeHomeAuctionImages(data.endingSoonAuctions, homeAuctions) : homeAuctions;
+      const liveAuctions = mergeHomeAuctions(data.liveAuctions || [], homeAuctions);
+      const upcomingAuctions = mergeHomeAuctions(data.upcomingAuctions || [], homeAuctions);
+      const endingSoonAuctions = mergeHomeAuctions(data.endingSoonAuctions || [], homeAuctions);
       setHomeData({
         ...data,
         featuredProducts,
