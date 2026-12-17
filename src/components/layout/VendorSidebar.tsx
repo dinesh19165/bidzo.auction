@@ -9,6 +9,8 @@ import {
   Mail,
   Megaphone,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Package,
   Percent,
   Plus,
@@ -30,7 +32,7 @@ const items = [
   { label: 'Wallet', to: '/vendor/wallet', icon: Wallet },
   { label: 'Messages', to: '/vendor/messages', icon: Mail },
   { label: 'Reports', to: '/vendor/reports', icon: BarChart3 },
-  { label: 'Sales analytics', to: '/vendor/analytics', icon: BarChart3 },
+  { label: 'Sales analytics', to: '/vendor/sales-analytics', icon: BarChart3 },
   { label: 'Support', to: '/vendor/support', icon: CircleHelp },
 ];
 
@@ -38,6 +40,7 @@ export function VendorSidebar() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -57,6 +60,8 @@ export function VendorSidebar() {
       key={label}
       to={to}
       end={end}
+      title={!mobile && collapsed ? label : undefined}
+      aria-label={!mobile && collapsed ? label : undefined}
       onClick={() => {
         if (mobile) setDrawerOpen(false);
       }}
@@ -64,10 +69,10 @@ export function VendorSidebar() {
         isActive
           ? 'bg-blue-100 text-blue-800'
           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-      }`}
+      } ${!mobile && collapsed ? 'justify-center px-2' : ''}`}
     >
       <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${pathname.startsWith(to) ? 'text-blue-600' : 'text-slate-500'}`} />
-      <span>{label}</span>
+      {!collapsed || mobile ? <span>{label}</span> : null}
     </NavLink>
   ));
 
@@ -100,16 +105,19 @@ export function VendorSidebar() {
         </div>
       ) : null}
 
-      <aside className="sticky top-24 hidden max-h-[calc(100vh-7rem)] w-full self-start overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:block">
-        <div className="mb-3 flex items-center gap-3 border-b border-slate-100 px-2 pb-4 pt-1">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
+      <aside data-vendor-sidebar-collapsed={collapsed} className={`sticky top-24 hidden max-h-[calc(100vh-7rem)] shrink-0 self-start overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-sm transition-[width] duration-200 lg:block ${collapsed ? 'w-[4.5rem] p-2' : 'w-56 p-3'}`}>
+        <div className={`mb-3 flex items-center border-b border-slate-100 px-2 pb-4 pt-1 ${collapsed ? 'justify-center' : 'gap-3'}`}>
+          <div title={collapsed ? user?.name || 'Vendor' : undefined} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
             {(user?.name || 'V').trim().charAt(0).toUpperCase()}
           </div>
-          <div className="min-w-0">
+          {!collapsed ? <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-950">{user?.name || 'Vendor'}</p>
             <p className="text-xs text-slate-500">Seller workspace</p>
-          </div>
+          </div> : null}
         </div>
+        <button type="button" onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? 'Expand vendor navigation' : 'Collapse vendor navigation'} aria-expanded={!collapsed} className={`mb-2 flex min-h-10 w-full items-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 ${collapsed ? 'justify-center' : 'justify-end px-3'}`}>
+          {collapsed ? <PanelLeftOpen aria-hidden="true" className="h-4 w-4" /> : <><span className="mr-2 text-xs font-medium">Collapse</span><PanelLeftClose aria-hidden="true" className="h-4 w-4" /></>}
+        </button>
         <nav aria-label="Vendor modules" className="space-y-1">{renderLinks()}</nav>
       </aside>
     </>

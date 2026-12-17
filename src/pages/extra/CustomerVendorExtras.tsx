@@ -5,6 +5,7 @@ import { SectionShell } from '../../components/SectionShell';
 import { Card } from '../../components/common/Card';
 import { Table } from '../../components/common/Table';
 import { Badge, PrimaryButton, SecondaryButton } from '../../components/common/Buttons';
+import SalesChart from '../../components/common/SalesChart';
 import { EmptyState, ErrorState, SkeletonCard, SkeletonTable } from '../../components/loading/LoadingComponents';
 import VendorSidebar from '../../components/layout/VendorSidebar';
 import { getCustomerProfile, saveCustomerProfile } from '../../api/customerApi';
@@ -27,6 +28,7 @@ import DeliveryAddressViewer from '../../components/orders/DeliveryAddressViewer
 import DeliveryLocationPicker from '../../components/checkout/DeliveryLocationPicker';
 import { VendorPackingSlipActions } from '../../components/vendor/VendorPackingSlipActions';
 import { getVendorRevenue } from '../../api/vendorRevenueApi';
+import { getVendorDashboard, type VendorDashboardResponse } from '../../api/vendorDashboardApi';
 import { getVendorVerificationStatus } from '../../api/vendorVerificationApi';
 import { updateVendorProfile, getVendorProfile, getVendorBankRecord, saveVendorBankRecord, type VendorProfileResponse, type VendorBankRecord } from '../../api/vendorApi';
 import { createVendorWithdrawal, getVendorWithdrawalBalance, getVendorWithdrawals, type WithdrawalBalance, type WithdrawalRecord } from '../../api/withdrawalApi';
@@ -143,7 +145,7 @@ type ScheduleUpdateFeedback = { type: 'success' | 'error'; message: string };
 
 export function DeliveryInlineFeedback({ feedback }: { feedback?: ScheduleUpdateFeedback }) {
   if (!feedback) return null;
-  return <div role={feedback.type === 'success' ? 'status' : 'alert'} className={`mt-3 flex items-start gap-2 rounded-xl border p-3 text-sm ${feedback.type === 'success' ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-200' : 'border-rose-400/20 bg-rose-500/10 text-rose-200'}`}>
+  return <div role={feedback.type === 'success' ? 'status' : 'alert'} className={`mt-3 flex items-start gap-2 rounded-xl border p-3 text-sm ${feedback.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
     {feedback.type === 'success' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
     <span>{feedback.message}</span>
   </div>;
@@ -161,7 +163,7 @@ export function DeliveryShareControl({
   onShare: () => void;
 }) {
   return <div>
-    <button type="button" onClick={onShare} disabled={disabled || loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-emerald-400/30 px-4 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50">
+    <button type="button" onClick={onShare} disabled={disabled || loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">
       {loading ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />Sharing…</> : 'Share Delivery'}
     </button>
     <DeliveryInlineFeedback feedback={feedback} />
@@ -251,15 +253,15 @@ export function DeliveryScheduleControl({
   onSubmit: () => void;
 }) {
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-      <label className="block text-sm font-medium text-slate-200" htmlFor={inputId}>{scheduledDate ? 'Update delivery date' : 'Schedule delivery date'}</label>
+    <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <label className="block text-sm font-medium text-slate-800" htmlFor={inputId}>{scheduledDate ? 'Update delivery date' : 'Schedule delivery date'}</label>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input id={inputId} type="date" value={selectedDate} onChange={(event) => onDateChange(event.target.value)} disabled={!eligible} className="min-h-11 rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white disabled:opacity-50" />
+        <input id={inputId} type="date" value={selectedDate} onChange={(event) => onDateChange(event.target.value)} disabled={!eligible} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 disabled:opacity-50" />
         <button type="button" onClick={onSubmit} disabled={!eligible || loading || !selectedDate} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />Updating…</> : scheduledDate ? 'Update schedule' : 'Schedule delivery'}
         </button>
       </div>
-      {!eligible ? <p className="mt-2 text-xs text-slate-400">The current order status is not eligible for scheduling.</p> : null}
+      {!eligible ? <p className="mt-2 text-xs text-slate-500">The current order status is not eligible for scheduling.</p> : null}
       <DeliveryInlineFeedback feedback={feedback} />
     </section>
   );
@@ -3382,93 +3384,82 @@ export function VendorSubscriptionPage() {
 export function VendorWalletPage() {
   const [balance, setBalance] = useState<WithdrawalBalance | null>(null);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRecord[]>([]);
+  const [revenue, setRevenue] = useState<Awaited<ReturnType<typeof getVendorRevenue>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revenueError, setRevenueError] = useState<string | null>(null);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       setLoading(true);
       setError(null);
-      try {
-        const [balanceResponse, withdrawalsResponse] = await Promise.all([getVendorWithdrawalBalance(), getVendorWithdrawals()]);
-        if (active) {
-          setBalance(balanceResponse);
-          setWithdrawals(withdrawalsResponse);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Unable to load withdrawal details.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+      const [balanceResult, withdrawalResult, revenueResult] = await Promise.allSettled([
+        getVendorWithdrawalBalance(),
+        getVendorWithdrawals(),
+        getVendorRevenue(),
+      ]);
+      if (active) {
+        if (balanceResult.status === 'fulfilled') setBalance(balanceResult.value);
+        else setError(balanceResult.reason instanceof Error ? balanceResult.reason.message : 'Unable to load vendor balance.');
+        if (withdrawalResult.status === 'fulfilled') setWithdrawals(withdrawalResult.value);
+        else setError((current) => current || (withdrawalResult.reason instanceof Error ? withdrawalResult.reason.message : 'Unable to load withdrawal history.'));
+        if (revenueResult.status === 'fulfilled') setRevenue(revenueResult.value);
+        else setRevenueError(revenueResult.reason instanceof Error ? revenueResult.reason.message : 'Revenue data is unavailable.');
+      }
+      if (active) {
+        setLoading(false);
       }
     };
 
-    load();
+    void load();
     return () => {
       active = false;
     };
   }, []);
 
-  const availableBalance = balance?.availableBalance ?? balance?.balance ?? 0;
+  const availableBalance = balance?.availableBalance ?? balance?.balance;
+  const withdrawnStatuses = new Set(['PAID', 'COMPLETED', 'SUCCESS', 'SETTLED']);
+  const withdrawnAmount = withdrawals
+    .filter((withdrawal) => withdrawnStatuses.has(String(withdrawal.status || '').toUpperCase()))
+    .reduce((sum, withdrawal) => sum + (Number(withdrawal.amount) || 0), 0);
+  const visibleWithdrawals = withdrawals.filter((withdrawal) => {
+    const date = String(withdrawal.requestedAt || withdrawal.createdAt || '').slice(0, 10);
+    return (!fromDate || !date || date >= fromDate) && (!toDate || !date || date <= toDate);
+  });
 
   return (
-    <SectionShell title="Vendor wallet" subtitle="Payout balance and settlement insights" breadcrumbs={[{ label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Wallet' }]}>
+    <SectionShell title="Wallet" subtitle="Balance, earnings and payout requests" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Wallet' }]}>
       <div className="lg:flex lg:gap-6">
         <VendorSidebar />
-        <main className="flex-1">
-          <Card>
-            {error ? <ErrorState title="Unable to load withdrawals" description={error} /> : null}
-            {loading ? <SkeletonCard /> : (
-            <div className="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
-              <div>
-                <p className="text-sm text-slate-400">Available balance</p>
-                <p className="mt-2 text-3xl font-semibold text-white">{toMoney(availableBalance)}</p>
-                <p className="mt-1 text-sm text-slate-400">Settled: {toMoney(balance?.settledBalance)} • Pending: {toMoney(balance?.pendingBalance)}</p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Link to="/vendor/withdraw" className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white">Withdraw</Link>
-                <Link to="/vendor/transactions" className="rounded-full border border-white/10 px-4 py-2 text-sm text-slate-200">View transactions</Link>
-              </div>
-            </div>
-            )}
-          </Card>
+        <main className="min-w-0 flex-1 space-y-4">
+          <div className="flex justify-end"><Link to="/vendor/withdraw" className="inline-flex min-h-11 items-center rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white hover:bg-blue-700">Request withdrawal</Link></div>
+          {error ? <div role="alert"><ErrorState title="Wallet data unavailable" description={error} /></div> : null}
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              { label: 'Available balance', value: availableBalance == null ? '—' : toMoney(availableBalance), tone: 'blue' },
+              { label: 'Pending balance', value: balance?.pendingBalance == null ? '—' : toMoney(balance.pendingBalance), tone: 'orange' },
+              { label: 'Total earnings', value: revenue ? toMoney(revenue.totalRevenue) : '—', tone: 'green' },
+              { label: 'Withdrawn', value: loading ? '—' : toMoney(withdrawnAmount), tone: 'slate' },
+            ].map((metric) => <Card key={metric.label} className="p-4"><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className={`mt-1 text-xl font-bold ${metric.tone === 'blue' ? 'text-blue-700' : metric.tone === 'orange' ? 'text-orange-700' : metric.tone === 'green' ? 'text-emerald-700' : 'text-[#101B45]'}`}>{loading ? '—' : metric.value}</p></Card>)}
+          </div>
 
-          <div className="mt-6 grid gap-4 xl:grid-cols-2">
-            <Card>
-              <h3 className="text-lg font-semibold text-white">Recent activity</h3>
-              <div className="mt-4">
-                <EmptyState title="Wallet activity unavailable" description="Recent vendor wallet activity is not currently provided by the API." />
-              </div>
-            </Card>
+          {revenueError ? <p role="status" className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">Earnings summary unavailable: {revenueError}</p> : null}
 
-            <Card>
-              <h3 className="text-lg font-semibold text-white">Recent withdrawals</h3>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[420px] table-auto text-sm">
-                  <thead>
-                    <tr className="text-left text-slate-400">
-                      <th className="px-3 py-3">Request</th>
-                      <th className="px-3 py-3">Amount</th>
-                      <th className="px-3 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-slate-300">
-                    {withdrawals.map((withdrawal) => (
-                      <tr key={withdrawal.id} className="border-t border-white/6 hover:bg-white/5">
-                        <td className="px-3 py-3">{withdrawal.id}</td>
-                        <td className="px-3 py-3">{toMoney(withdrawal.amount)}</td>
-                        <td className="px-3 py-3"><Badge className={withdrawal.status?.toLowerCase() === 'pending' ? 'bg-amber-500/10 text-amber-200' : 'bg-emerald-500/10 text-emerald-200'}>{withdrawal.status || 'Unknown'}</Badge></td>
-                      </tr>
-                    ))}
-                  </tbody>
+          <Card className="space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-slate-950">Withdrawal history</h2><p className="text-xs text-slate-600">Payout statuses and amounts are supplied by the vendor withdrawals service.</p></div><div className="flex flex-wrap gap-2"><label className="text-xs text-slate-600">From<input aria-label="Filter withdrawals from date" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="mt-1 min-h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800" /></label><label className="text-xs text-slate-600">To<input aria-label="Filter withdrawals to date" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className="mt-1 min-h-10 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-800" /></label></div></div>
+            {loading ? <SkeletonTable /> : visibleWithdrawals.length === 0 ? <EmptyState title={withdrawals.length === 0 ? 'No withdrawal requests yet' : 'No withdrawals match these dates'} description={withdrawals.length === 0 ? 'Withdrawal requests and their statuses will appear here.' : 'Adjust the date range to view other requests.'} /> : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600"><tr>{['Request', 'Date', 'Amount', 'Status'].map((heading) => <th key={heading} className="px-3 py-3">{heading}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">{visibleWithdrawals.map((withdrawal) => <tr key={withdrawal.id}><td className="px-3 py-3 font-semibold text-slate-900">#{withdrawal.id}</td><td className="px-3 py-3">{withdrawal.requestedAt || withdrawal.createdAt ? new Date(String(withdrawal.requestedAt || withdrawal.createdAt)).toLocaleDateString('en-IN') : '—'}</td><td className="px-3 py-3 font-semibold text-slate-900">{withdrawal.amount == null ? '—' : toMoney(withdrawal.amount)}</td><td className="px-3 py-3"><Badge className={String(withdrawal.status || '').toLowerCase() === 'pending' ? 'bg-orange-50 text-orange-700' : 'bg-blue-50 text-blue-700'}>{withdrawal.status || 'Unknown'}</Badge></td></tr>)}</tbody>
                 </table>
               </div>
-            </Card>
-          </div>
+            )}
+          </Card>
+          <Card className="border-orange-100 bg-orange-50/60 p-4"><h2 className="font-semibold text-slate-900">Transaction statements</h2><p className="mt-1 text-sm text-slate-700">A vendor-specific transaction and statement endpoint is not available in the current frontend APIs. Customer wallet records are intentionally not shown here.</p></Card>
         </main>
       </div>
     </SectionShell>
@@ -3615,62 +3606,74 @@ export function VendorWithdrawPage() {
 }
 
 export function VendorSalesAnalyticsPage() {
-  const [revenue, setRevenue] = useState<{ totalRevenue?: number; completedRevenue?: number; pendingRevenue?: number; availableBalance?: number; totalOrders?: number; completedOrders?: number; dailyRevenue?: number; weeklyRevenue?: number; monthlyRevenue?: number; lastUpdated?: string } | null>(null);
+  const [revenue, setRevenue] = useState<Awaited<ReturnType<typeof getVendorRevenue>> | null>(null);
+  const [dashboard, setDashboard] = useState<VendorDashboardResponse | null>(null);
+  const [selectedPeriod, setSelectedPeriod] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dashboardWarning, setDashboardWarning] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       setLoading(true);
       setError(null);
-      try {
-        const response = await getVendorRevenue();
-        if (active) {
-          setRevenue(response);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Unable to load vendor revenue.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
+      const [revenueResult, dashboardResult] = await Promise.allSettled([getVendorRevenue(), getVendorDashboard()]);
+      if (!active) return;
+      if (revenueResult.status === 'fulfilled') setRevenue(revenueResult.value);
+      else setError(revenueResult.reason instanceof Error ? revenueResult.reason.message : 'Unable to load vendor revenue.');
+      if (dashboardResult.status === 'fulfilled') setDashboard(dashboardResult.value);
+      else setDashboardWarning(dashboardResult.reason instanceof Error ? dashboardResult.reason.message : 'Repeat-customer data is unavailable.');
+      setLoading(false);
     };
 
-    load();
+    void load();
     return () => {
       active = false;
     };
   }, []);
 
+  const chartData = [
+    { name: 'Daily', value: Number(revenue?.dailyRevenue) || 0 },
+    { name: 'Weekly', value: Number(revenue?.weeklyRevenue) || 0 },
+    { name: 'Monthly', value: Number(revenue?.monthlyRevenue) || 0 },
+  ];
+  const averageOrderValue = revenue && revenue.completedOrders > 0
+    ? revenue.completedRevenue / revenue.completedOrders
+    : null;
   const metrics = [
-    { label: 'Total revenue', value: toMoney(revenue?.totalRevenue) },
-    { label: 'Completed revenue', value: toMoney(revenue?.completedRevenue) },
-    { label: 'Pending revenue', value: toMoney(revenue?.pendingRevenue) },
-    { label: 'Available balance', value: toMoney(revenue?.availableBalance) },
-    { label: 'Daily revenue', value: toMoney(revenue?.dailyRevenue) },
-    { label: 'Monthly revenue', value: toMoney(revenue?.monthlyRevenue) },
+    { label: 'Total revenue', value: revenue ? toMoney(revenue.totalRevenue) : '—' },
+    { label: 'Daily revenue', value: revenue ? toMoney(revenue.dailyRevenue) : '—' },
+    { label: 'Weekly revenue', value: revenue ? toMoney(revenue.weeklyRevenue) : '—' },
+    { label: 'Monthly revenue', value: revenue ? toMoney(revenue.monthlyRevenue) : '—' },
+    { label: 'Total orders', value: revenue ? String(revenue.totalOrders) : '—' },
+    { label: 'Average order value', value: averageOrderValue === null ? '—' : toMoney(averageOrderValue) },
+    { label: 'Repeat customers', value: dashboard ? String(dashboard.repeatCustomers) : '—' },
+    { label: 'Conversion rate', value: 'Not provided by analytics API' },
   ];
 
   return (
-    <SectionShell title="Sales analytics" subtitle="Revenue, conversion and repeat buyer trends">
-      {loading ? <SkeletonTable /> : error ? <ErrorState title="Revenue error" description={error} /> : (
-        <div className="grid gap-4 md:grid-cols-3">
-          {metrics.map((report) => (
-            <div key={report.label} className="rounded-[20px] border border-white/10 bg-slate-900/70 p-4">
-              <p className="text-sm text-slate-400">{report.label}</p>
-              <p className="mt-2 text-xl font-semibold text-white">{report.value}</p>
-            </div>
-          ))}
-          <div className="rounded-[20px] border border-white/10 bg-slate-900/70 p-4 md:col-span-3">
-            <p className="text-sm text-slate-400">Last updated</p>
-            <p className="mt-2 text-lg font-semibold text-white">{revenue?.lastUpdated ?? 'Not available'}</p>
-          </div>
-        </div>
-      )}
+    <SectionShell title="Sales analytics" subtitle="Revenue trends and business performance" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Sales analytics' }]}>
+      <div className="lg:flex lg:gap-6">
+        <VendorSidebar />
+        <main className="min-w-0 flex-1 space-y-4">
+          {error ? <div role="alert"><ErrorState title="Revenue error" description={error} /></div> : null}
+          {loading ? <SkeletonTable /> : (
+            <>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {metrics.map((metric, index) => <Card key={metric.label} className="p-4"><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className={`mt-1 break-words text-xl font-bold ${index < 4 ? 'text-blue-700' : 'text-[#101B45]'}`}>{metric.value}</p></Card>)}
+              </div>
+              <Card className="p-4 sm:p-5">
+                <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold text-slate-950">Revenue overview</h2><p className="text-sm text-slate-600">Daily, weekly and monthly totals from the vendor revenue service.</p></div><p className="text-xs text-slate-500">Updated {revenue?.lastUpdated ? new Date(revenue.lastUpdated).toLocaleString('en-IN') : '—'}</p></div>
+                <SalesChart data={chartData} activeIndex={selectedPeriod} onSelect={setSelectedPeriod} />
+                <div className="mt-4 grid grid-cols-3 gap-2">{chartData.map((item, index) => <button key={item.name} type="button" onClick={() => setSelectedPeriod(index)} className={`rounded-xl border p-3 text-left ${selectedPeriod === index ? 'border-blue-200 bg-blue-50' : 'border-slate-200 bg-white'}`}><span className="text-xs text-slate-600">{item.name}</span><span className="mt-1 block font-bold text-slate-950">{toMoney(item.value)}</span></button>)}</div>
+              </Card>
+              {dashboardWarning ? <p role="status" className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">Repeat-customer metric unavailable: {dashboardWarning}</p> : null}
+              <Card className="border-orange-100 bg-orange-50/60 p-4"><h2 className="font-semibold text-slate-900">Analytics coverage</h2><p className="mt-1 text-sm text-slate-700">The current APIs provide revenue totals and order counts, but not date-range comparisons, product/category breakdowns, conversion rate, order time series or export data. Those values are not estimated or fabricated.</p></Card>
+            </>
+          )}
+        </main>
+      </div>
     </SectionShell>
   );
 }
@@ -3681,6 +3684,9 @@ export function VendorOrdersPage() {
   const [orders, setOrders] = useState<VendorOrderApiResponse[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [paymentFilter, setPaymentFilter] = useState('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(0);
   const [pageInfo, setPageInfo] = useState<VendorOrdersPageResult>({ orders: [], page: 0, size: 20, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -3757,12 +3763,26 @@ export function VendorOrdersPage() {
     const query = search.toLowerCase().trim();
     return orders.filter((order) => {
       const orderId = String(order.orderNumber || order.id).toLowerCase();
-      const status = String(order.orderStatus || order.status || 'pending').toLowerCase();
-      const matchesSearch = orderId.includes(query);
-      const matchesStatus = statusFilter === 'All' || status === statusFilter.toLowerCase();
-      return matchesSearch && matchesStatus;
+      const status = String(order.orderStatus || order.status || '').toUpperCase();
+      const payment = order.payment && typeof order.payment === 'object' ? order.payment as Record<string, unknown> : {};
+      const paymentStatus = String(order.paymentStatus ?? order.paymentStatusName ?? payment.status ?? 'UNKNOWN').toUpperCase();
+      const productName = getOrderProductName(order).toLowerCase();
+      const customerName = getOrderCustomer(order).toLowerCase();
+      const timestamp = String(order.orderDate || order.createdAt || '').slice(0, 10);
+      const matchesSearch = !query || `${orderId} ${productName} ${customerName}`.includes(query);
+      const matchesStatus = statusFilter === 'All' || status === statusFilter;
+      const matchesPayment = paymentFilter === 'All' || paymentStatus === paymentFilter;
+      const matchesDate = (!dateFrom || Boolean(timestamp && timestamp >= dateFrom)) && (!dateTo || Boolean(timestamp && timestamp <= dateTo));
+      return matchesSearch && matchesStatus && matchesPayment && matchesDate;
     });
-  }, [orders, search, statusFilter]);
+  }, [dateFrom, dateTo, orders, paymentFilter, search, statusFilter]);
+
+  const loadedOrderStats = {
+    processing: orders.filter((order) => ['PACKING', 'PROCESSING'].includes(String(order.orderStatus || order.status || '').toUpperCase())).length,
+    shipped: orders.filter((order) => ['SHIPPED', 'OUT_FOR_DELIVERY'].includes(String(order.orderStatus || order.status || '').toUpperCase())).length,
+    delivered: orders.filter((order) => String(order.orderStatus || order.status || '').toUpperCase() === 'DELIVERED').length,
+    cancelled: orders.filter((order) => String(order.orderStatus || order.status || '').toUpperCase() === 'CANCELLED').length,
+  };
 
   const loadOrderDetail = async (order: VendorOrderApiResponse) => {
     if (selectedOrder?.id === order.id) {
@@ -3988,26 +4008,33 @@ export function VendorOrdersPage() {
   };
 
   return (
-    <SectionShell title="Orders" subtitle="Manage eligible delivery schedules and share authorized destinations" breadcrumbs={[{ label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Orders' }]}>
+    <SectionShell title="Orders" subtitle="Order lifecycle, payments and delivery management" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Orders' }]}>
       <div className="lg:flex lg:gap-6">
         <VendorSidebar />
-        <main className="flex-1">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search order number" className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-2 text-sm text-white" />
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                <option>Processing</option>
-                <option>Shipped</option>
-                <option>Delivered</option>
-                <option>Pending</option>
-              </select>
-            </div>
+        <main className="min-w-0 flex-1 space-y-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+            {[
+              { label: 'Orders loaded', value: orders.length },
+              { label: 'Processing', value: loadedOrderStats.processing },
+              { label: 'Shipped / in transit', value: loadedOrderStats.shipped },
+              { label: 'Delivered', value: loadedOrderStats.delivered },
+              { label: 'Cancelled', value: loadedOrderStats.cancelled },
+            ].map((metric) => <Card key={metric.label} className="p-3 sm:p-4"><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className="mt-1 text-xl font-bold text-[#101B45]">{loading ? '—' : metric.value}</p></Card>)}
           </div>
+          <p className="text-xs text-slate-500">Order totals are paginated by the existing API; status totals above cover the currently loaded page.</p>
+          <Card className="space-y-3 p-4">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(190px,1fr)_170px_170px_auto]">
+              <label className="relative min-w-0"><span className="sr-only">Search orders, products or customers</span><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, product or buyer..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500" /></label>
+              <select aria-label="Filter by order status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">{[['All', 'All statuses'], ['CONFIRMED', 'Confirmed'], ['PACKING', 'Processing'], ['SHIPPED', 'Shipped'], ['OUT_FOR_DELIVERY', 'Out for delivery'], ['DELIVERED', 'Delivered'], ['CANCELLED', 'Cancelled']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              <select aria-label="Filter by payment status" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">{['All', 'PAID', 'PENDING', 'FAILED', 'REFUNDED', 'UNKNOWN'].map((status) => <option key={status} value={status}>{status === 'All' ? 'All payments' : status === 'UNKNOWN' ? 'Unknown payment' : status}</option>)}</select>
+              <button type="button" onClick={() => { setSearch(''); setStatusFilter('All'); setPaymentFilter('All'); setDateFrom(''); setDateTo(''); }} className="min-h-11 rounded-xl px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">Reset</button>
+            </div>
+            <div className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2"><label className="text-xs font-medium text-slate-600">Order date from<input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900" /></label><label className="text-xs font-medium text-slate-600">Order date to<input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900" /></label></div>
+          </Card>
 
-          {feedback ? <div role="status" className="mb-4 rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-sm text-emerald-200">{feedback}</div> : null}
-          {statusError ? <div role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-200">{statusError}</div> : null}
-          {error ? <div role="alert" className="mb-4"><ErrorState title="Delivery action failed" description={error} /></div> : null}
+          {feedback ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{feedback}</div> : null}
+          {statusError ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{statusError}</div> : null}
+          {error ? <div role="alert"><ErrorState title="Delivery action failed" description={error} /></div> : null}
           <div className="space-y-4">
             {loading ? <SkeletonTable /> : filteredOrders.length === 0
               ? <EmptyState title={orders.length === 0 ? 'No vendor orders' : 'No matching orders'} description={orders.length === 0 ? 'Orders assigned to your vendor account will appear here.' : 'Try another order number or status filter.'} />
@@ -4018,31 +4045,31 @@ export function VendorOrdersPage() {
                 const scheduledDate = detail.scheduledDeliveryDate ?? detail.expectedDeliveryDate;
                 const eligible = isDeliveryEligible(detail);
                 const hasCoordinates = hasVerifiedCoordinates(address?.latitude, address?.longitude);
-                return <Card key={order.id} className="p-4 sm:p-5">
+                return                 <Card key={order.id} className="p-4 sm:p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
-                      <p className="font-semibold text-white">{formatOrderNumber(order)}</p>
-                      <p className="mt-1 text-sm text-slate-300">{getOrderProductName(order)}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2"><Badge className={eligible ? 'bg-emerald-500/10 text-emerald-200' : 'bg-slate-500/10 text-slate-300'}>{getOrderStatus(order)}</Badge><span className="text-xs text-slate-400">{eligible ? 'Delivery eligible' : 'Delivered'}</span></div>
+                      <p className="font-semibold text-slate-950">{formatOrderNumber(order)}</p>
+                      <p className="mt-1 text-sm text-slate-600">{getOrderProductName(order)}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2"><Badge className={eligible ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}>{getOrderStatus(order)}</Badge><span className="text-xs text-slate-500">{eligible ? 'Delivery eligible' : 'Delivered'}</span></div>
                     </div>
-                    <button type="button" disabled={detailLoading || statusUpdatingOrderId !== null} onClick={() => { void loadOrderDetail(order); }} className="min-h-11 shrink-0 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/5 disabled:opacity-50">{detailLoading && expanded ? 'Loading...' : expanded ? 'Hide delivery details' : 'Delivery details'}</button>
+                    <button type="button" disabled={detailLoading || statusUpdatingOrderId !== null} onClick={() => { void loadOrderDetail(order); }} className="min-h-11 shrink-0 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">{detailLoading && expanded ? 'Loading...' : expanded ? 'Hide delivery details' : 'Delivery details'}</button>
                     {nextVendorOrderStatus(detail) ? <button type="button" disabled={statusUpdatingOrderId !== null} onClick={() => { void updateOrderStatus(detail); }} className="min-h-11 shrink-0 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">{statusUpdatingOrderId === order.id ? 'Updating...' : `Mark ${nextVendorOrderStatus(detail)?.replaceAll('_', ' ')}`}</button> : null}
                   </div>
                   <div className="mt-3">
                     <VendorPackingSlipActions orderId={order.id} orderNumber={formatOrderNumber(order)} />
                   </div>
-                  {scheduledDate ? <p className="mt-3 text-sm text-slate-300">Scheduled delivery: <span className="font-medium text-white">{scheduledDate}</span></p> : <p className="mt-3 text-sm text-amber-200">Delivery not scheduled</p>}
-                  {expanded ? <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
+                  {scheduledDate ? <p className="mt-3 text-sm text-slate-600">Scheduled delivery: <span className="font-medium text-slate-900">{scheduledDate}</span></p> : <p className="mt-3 text-sm text-orange-700">Delivery not scheduled</p>}
+                  {expanded ? <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
                     <section className="space-y-2">
-                      <h3 className="text-sm font-semibold text-white">Delivery address</h3>
-                      {typeof detail.deliveryAddress === 'string' ? <div className="space-y-1"><p className="whitespace-pre-wrap text-sm text-slate-300">{detail.deliveryAddress}</p><p className="text-xs text-amber-200">Map directions are unavailable for this address.</p></div>
-                        : address ? <div className="space-y-1 text-sm text-slate-300">
+                      <h3 className="text-sm font-semibold text-slate-950">Delivery address</h3>
+                      {typeof detail.deliveryAddress === 'string' ? <div className="space-y-1"><p className="whitespace-pre-wrap text-sm text-slate-700">{detail.deliveryAddress}</p><p className="text-xs text-orange-700">Map directions are unavailable for this address.</p></div>
+                        : address ? <div className="space-y-1 text-sm text-slate-700">
                           <p>{[address.addressLine1, address.addressLine2].filter(Boolean).join(', ') || 'Street address unavailable'}</p>
                           <p>{[address.city, address.state, address.postalCode].filter(Boolean).join(', ') || 'City, state, and postal code unavailable'}</p>
                           {address.country ? <p>{address.country}</p> : null}
-                          {hasCoordinates ? <p className="break-all text-xs text-slate-400">Latitude {address.latitude}, longitude {address.longitude}</p> : <p className="text-xs text-amber-200">Map directions are unavailable for this address.</p>}
-                          {hasCoordinates ? <DirectionsLink latitude={address.latitude} longitude={address.longitude} className="inline-flex min-h-11 items-center font-medium text-blue-300 underline" /> : null}
-                        </div> : <p className="text-sm text-amber-200">Delivery address unavailable.</p>}
+                          {hasCoordinates ? <p className="break-all text-xs text-slate-500">Latitude {address.latitude}, longitude {address.longitude}</p> : <p className="text-xs text-orange-700">Map directions are unavailable for this address.</p>}
+                          {hasCoordinates ? <DirectionsLink latitude={address.latitude} longitude={address.longitude} className="inline-flex min-h-11 items-center font-medium text-blue-700 underline" /> : null}
+                        </div> : <p className="text-sm text-orange-700">Delivery address unavailable.</p>}
                     </section>
                     <DeliveryScheduleControl
                       inputId={`delivery-date-${order.id}`}
@@ -4064,24 +4091,24 @@ export function VendorOrdersPage() {
                 </Card>;
               })}
           </div>
-          {!loading && !error && orders.length > 0 ? <div className="mt-4 flex items-center justify-between text-sm text-slate-400"><span>Page {pageInfo.page + 1} of {Math.max(1, pageInfo.totalPages)} · {pageInfo.size} per page</span><div className="flex gap-2"><button type="button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page <= 0} className="min-h-10 rounded-full border border-white/10 px-3 disabled:opacity-40">Previous</button><button type="button" onClick={() => setPage((current) => current + 1)} disabled={page + 1 >= pageInfo.totalPages} className="min-h-10 rounded-full border border-white/10 px-3 disabled:opacity-40">Next</button></div></div> : null}
+          {!loading && !error && orders.length > 0 ? <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600"><span>Page {pageInfo.page + 1} of {Math.max(1, pageInfo.totalPages)} · {pageInfo.size} per page</span><div className="flex gap-2"><button type="button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page <= 0} className="min-h-10 rounded-lg border border-slate-200 px-3 font-medium text-slate-700 disabled:opacity-40">Previous</button><button type="button" onClick={() => setPage((current) => current + 1)} disabled={page + 1 >= pageInfo.totalPages} className="min-h-10 rounded-lg border border-slate-200 px-3 font-medium text-slate-700 disabled:opacity-40">Next</button></div></div> : null}
 
-          <Card className="mt-6 space-y-4 p-4 sm:p-5">
-            <div><h2 className="text-lg font-semibold text-white">Share scheduled deliveries</h2><p className="mt-1 text-sm text-slate-400">The backend limits destinations to eligible orders scheduled for the selected date or week.</p></div>
+          <Card className="space-y-4 p-4 sm:p-5">
+            <div><h2 className="text-lg font-semibold text-slate-950">Share scheduled deliveries</h2><p className="mt-1 text-sm text-slate-600">The backend limits destinations to eligible orders scheduled for the selected date or week.</p></div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Delivery share scope">
-              {(['SINGLE', 'DAY', 'WEEK'] as const).map((mode) => <button key={mode} type="button" aria-pressed={shareMode === mode} onClick={() => { setShareMode(mode); setShare(null); setShareError(''); setSingleShareOrderId(null); }} className={`min-h-11 rounded-full border px-4 text-sm font-medium ${shareMode === mode ? 'border-blue-400 bg-blue-500/15 text-blue-100' : 'border-white/10 text-slate-300 hover:bg-white/5'}`}>{mode === 'SINGLE' ? 'Single order' : mode === 'DAY' ? 'Selected day' : 'Selected week'}</button>)}
+              {(['SINGLE', 'DAY', 'WEEK'] as const).map((mode) => <button key={mode} type="button" aria-pressed={shareMode === mode} onClick={() => { setShareMode(mode); setShare(null); setShareError(''); setSingleShareOrderId(null); }} className={`min-h-11 rounded-xl border px-4 text-sm font-medium ${shareMode === mode ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>{mode === 'SINGLE' ? 'Single order' : mode === 'DAY' ? 'Selected day' : 'Selected week'}</button>)}
             </div>
-            {shareMode === 'SINGLE' ? <p className="text-sm text-slate-300">Open an eligible order above and choose <span className="font-medium text-white">Share Delivery</span>.</p> : <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <label className="block text-sm text-slate-300">{shareMode === 'DAY' ? 'Delivery date' : 'Choose a date in the delivery week'}<input aria-label={shareMode === 'DAY' ? 'Delivery date' : 'Date in delivery week'} type="date" value={shareDate} onChange={(event) => setShareDate(event.target.value)} className="mt-1 block min-h-11 rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white" /></label>
+            {shareMode === 'SINGLE' ? <p className="text-sm text-slate-600">Open an eligible order above and choose <span className="font-medium text-slate-900">Share Delivery</span>.</p> : <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <label className="block text-sm text-slate-700">{shareMode === 'DAY' ? 'Delivery date' : 'Choose a date in the delivery week'}<input aria-label={shareMode === 'DAY' ? 'Delivery date' : 'Date in delivery week'} type="date" value={shareDate} onChange={(event) => setShareDate(event.target.value)} className="mt-1 block min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900" /></label>
               <button type="button" disabled={!shareDate || shareLoading} onClick={() => { void createShare(shareMode === 'DAY' ? { scope: 'DAY', date: shareDate } : { scope: 'WEEK', weekOf: shareDate }); }} className="min-h-11 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50">{shareLoading ? 'Creating link...' : 'Create delivery link'}</button>
             </div>}
-            {shareError ? <p role="alert" className="text-sm text-rose-200">{shareError}</p> : null}
-            {share ? <div className="space-y-3 rounded-xl border border-emerald-400/20 bg-emerald-500/5 p-4">
-              <h3 className="font-semibold text-white">Delivery link created</h3>
-              <label className="block text-xs font-medium text-slate-400">Generated link<input readOnly aria-label="Generated delivery link" value={share.shareUrl} className="mt-1 min-h-11 w-full rounded-lg border border-white/10 bg-slate-950 px-3 text-sm text-white" /></label>
-              <div className="grid gap-2 text-sm text-slate-300 sm:grid-cols-2"><p>Expires: {share.expiresAt ? new Date(share.expiresAt).toLocaleString() : 'Not provided'}</p><p>Destinations: {share.destinationCount ?? 'Not provided'}</p></div>
-              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { void copyShareLink(); }} className="min-h-11 rounded-full bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Copy link</button>{(share.id ?? share.shareId) != null ? <button type="button" disabled={revokeLoading} onClick={() => { void revokeShare(); }} className="min-h-11 rounded-full border border-rose-400/30 px-4 text-sm font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50">{revokeLoading ? 'Revoking...' : 'Revoke link'}</button> : <p className="self-center text-xs text-amber-200">This response did not include a share ID, so revocation is unavailable.</p>}</div>
-              {copyFeedback ? <p role="status" className="text-sm text-emerald-200">{copyFeedback}</p> : null}
+            {shareError ? <p role="alert" className="text-sm text-rose-700">{shareError}</p> : null}
+            {share ? <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <h3 className="font-semibold text-slate-950">Delivery link created</h3>
+              <label className="block text-xs font-medium text-slate-600">Generated link<input readOnly aria-label="Generated delivery link" value={share.shareUrl} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900" /></label>
+              <div className="grid gap-2 text-sm text-slate-700 sm:grid-cols-2"><p>Expires: {share.expiresAt ? new Date(share.expiresAt).toLocaleString() : 'Not provided'}</p><p>Destinations: {share.destinationCount ?? 'Not provided'}</p></div>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => { void copyShareLink(); }} className="min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Copy link</button>{(share.id ?? share.shareId) != null ? <button type="button" disabled={revokeLoading} onClick={() => { void revokeShare(); }} className="min-h-11 rounded-xl border border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">{revokeLoading ? 'Revoking...' : 'Revoke link'}</button> : <p className="self-center text-xs text-orange-800">This response did not include a share ID, so revocation is unavailable.</p>}</div>
+              {copyFeedback ? <p role="status" className="text-sm text-emerald-700">{copyFeedback}</p> : null}
             </div> : null}
             <p className="text-xs leading-5 text-slate-500">Previously created delivery links cannot be listed here because no vendor share-list endpoint is exposed by the available API contract. Newly created links can be revoked while shown above.</p>
           </Card>
@@ -4107,6 +4134,7 @@ export function VendorInventoryPage() {
   const [products, setProducts] = useState<VendorProductApiResponse[]>([]);
   const [search, setSearch] = useState('');
   const [healthFilter, setHealthFilter] = useState('All');
+  const [categoryFilter, setCategoryFilter] = useState('All');
   const [sortKey, setSortKey] = useState<'name' | 'stock' | 'health'>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selected, setSelected] = useState<string[]>([]);
@@ -4173,32 +4201,40 @@ export function VendorInventoryPage() {
         id: product.id,
         sku: String(product.sku || product.id),
         name: product.name,
+        image: getProductImage(product),
+        categoryId: product.categoryId == null ? '' : String(product.categoryId),
+        createdAt: product.createdAt || '',
         sellingType: String(product.sellingType || '').trim().toUpperCase(),
         stock,
         health,
         healthLabel,
         status,
       };
-    }).filter((item) => item.name.toLowerCase().includes(normalized) || item.sku.toLowerCase().includes(normalized));
+    }).filter((item) => (item.name.toLowerCase().includes(normalized) || item.sku.toLowerCase().includes(normalized))
+      && (categoryFilter === 'All' || item.categoryId === categoryFilter));
     if (healthFilter !== 'All') {
       items = items.filter((item) => item.health === healthFilter);
     }
     return items.sort((a, b) => {
-      const left = (a as any)[sortKey];
-      const right = (b as any)[sortKey];
-      if (sortKey === 'stock') {
-        const aValue = Number(left);
-        const bValue = Number(right);
-        return sortDir === 'asc' ? aValue - bValue : bValue - aValue;
-      }
-      return sortDir === 'asc' ? String(left).localeCompare(String(right)) : String(right).localeCompare(String(left));
+      const comparison = sortKey === 'stock'
+        ? a.stock - b.stock
+        : String(a[sortKey]).localeCompare(String(b[sortKey]));
+      return sortDir === 'asc' ? comparison : -comparison;
     });
-  }, [healthFilter, products, search, sortDir, sortKey]);
+  }, [categoryFilter, healthFilter, products, search, sortDir, sortKey]);
 
-  const pageSize = 6;
+  const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(filteredInventory.length / pageSize));
-  const currentInventory = filteredInventory.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, pageCount);
+  const currentInventory = filteredInventory.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const allCurrentSelected = currentInventory.length > 0 && currentInventory.every((item) => selected.includes(item.sku));
+  const totalStock = products.reduce((sum, product) => sum + Number(product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? 0), 0);
+  const inStockCount = products.filter((product) => Number(product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? 0) >= 5).length;
+  const lowStockCount = products.filter((product) => {
+    const stock = Number(product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? 0);
+    return stock > 0 && stock < 5;
+  }).length;
+  const outOfStockCount = products.filter((product) => Number(product.stock ?? product.stockQuantity ?? product.quantity ?? product.availableQuantity ?? 0) <= 0).length;
 
   const toggleSelection = (sku: string) => {
     setSelected((prev) => (prev.includes(sku) ? prev.filter((id) => id !== sku) : [...prev, sku]));
@@ -4255,6 +4291,8 @@ export function VendorInventoryPage() {
   };
 
   const handleDelete = async (productId: number) => {
+    const product = products.find((item) => item.id === productId);
+    if (!window.confirm(`Delete "${product?.name || 'this product'}"? This action cannot be undone.`)) return;
     setActionLoading(true);
     setError(null);
     try {
@@ -4271,6 +4309,11 @@ export function VendorInventoryPage() {
     const productIds = products
       .filter((product) => selected.includes(String(product.sku || product.id)))
       .map((product) => product.id);
+    if (action === 'delete' && !window.confirm(`Delete ${productIds.length} selected products? This action cannot be undone.`)) return;
+    if (action === 'publish' && products.some((product) => selected.includes(String(product.sku || product.id)) && String(product.sellingType || '').trim().toUpperCase() === 'AUCTION')) {
+      setError('Auction listings must be managed individually so they continue through the existing auction creation flow.');
+      return;
+    }
 
     setActionLoading(true);
     setError(null);
@@ -4312,35 +4355,40 @@ export function VendorInventoryPage() {
         }}
         onClose={() => setShowKycRestriction(false)}
       />
-    <SectionShell title="Inventory" subtitle="Stock health for your catalog" breadcrumbs={[{ label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Inventory' }]}>
+    <SectionShell title="Inventory" subtitle="Stock levels and product availability" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Inventory' }]}>
       <div className="lg:flex lg:gap-6">
         <VendorSidebar />
-        <main className="flex-1">
+        <main className="min-w-0 flex-1 space-y-4">
           <KycPublishWarning onComplete={() => navigate('/kyc')} />
-          <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search products or SKU" className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-2 text-sm text-white" />
-              <select value={healthFilter} onChange={(e) => { setHealthFilter(e.target.value); setPage(1); }} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option>All</option>
-                <option>High</option>
-                <option>Healthy</option>
-                <option>Low stock</option>
-              </select>
-              <select value={sortKey} onChange={(e) => setSortKey(e.target.value as any)} className="rounded-2xl border border-white/10 bg-slate-950/50 px-3 py-2 text-sm text-white">
-                <option value="name">Sort by product</option>
-                <option value="stock">Sort by stock</option>
-                <option value="health">Sort by health</option>
-              </select>
-              <button onClick={() => setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200">{sortDir === 'asc' ? 'Asc' : 'Desc'}</button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <SecondaryButton onClick={() => handleBulkAction('publish')} disabled={selected.length === 0 || actionLoading}>Publish</SecondaryButton>
-              <SecondaryButton onClick={() => handleBulkAction('delete')} disabled={selected.length === 0 || actionLoading}>Delete</SecondaryButton>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600">{selected.length ? `${selected.length} selected` : 'Stock levels reflect the latest vendor product data.'}</p>
+            <Link to="/vendor/create-product-wizard" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white hover:bg-blue-700"><Plus aria-hidden="true" className="h-4 w-4" />Create product</Link>
           </div>
 
-          <Card>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+            {[
+              { label: 'Total products', value: products.length },
+              { label: 'Total stock', value: totalStock },
+              { label: 'In stock', value: inStockCount },
+              { label: 'Low stock', value: lowStockCount },
+              { label: 'Out of stock', value: outOfStockCount },
+            ].map((metric) => <Card key={metric.label} className="p-3 sm:p-4"><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className="mt-1 text-xl font-bold text-[#101B45]">{loading ? '—' : metric.value}</p></Card>)}
+          </div>
+          <Card className="space-y-3 p-4">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(190px,1fr)_170px_170px_160px_auto]">
+              <label className="relative min-w-0"><span className="sr-only">Search products or SKU</span><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search products or SKU..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500" /></label>
+              <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"><option value="All">All categories</option>{Array.from(new Set(products.map((product) => product.categoryId).filter((value): value is number => value != null))).map((categoryId) => <option key={categoryId} value={String(categoryId)}>Category {categoryId}</option>)}</select>
+              <select aria-label="Filter by stock status" value={healthFilter} onChange={(event) => { setHealthFilter(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">{['All', 'Healthy', 'Low stock', 'Out of stock'].map((status) => <option key={status}>{status}</option>)}</select>
+              <select aria-label="Sort inventory" value={sortKey} onChange={(event) => setSortKey(event.target.value as 'name' | 'stock' | 'health')} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"><option value="name">Sort by name</option><option value="stock">Sort by stock</option><option value="health">Sort by health</option></select>
+              <button type="button" onClick={() => setSortDir((previous) => previous === 'asc' ? 'desc' : 'asc')} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Sort {sortDir === 'asc' ? 'ascending' : 'descending'}</button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <label className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={allCurrentSelected} onChange={toggleSelectAll} />Select all on this page</label>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void handleBulkAction('publish')} disabled={!selected.length || actionLoading} className="min-h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 disabled:opacity-40">Publish selected</button><button type="button" onClick={() => void handleBulkAction('delete')} disabled={!selected.length || actionLoading} className="min-h-10 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700 disabled:opacity-40">Delete selected</button></div>
+            </div>
+          </Card>
+
+          <Card className="overflow-hidden p-0">
             {loading ? (
               <SkeletonTable />
             ) : error ? (
@@ -4348,53 +4396,45 @@ export function VendorInventoryPage() {
             ) : filteredInventory.length === 0 ? (
               <EmptyState title="No inventory found" description="Try adjusting your search or filter options to find listings." />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] table-auto text-sm">
-                  <thead>
-                    <tr className="text-left text-slate-400">
-                      <th className="px-3 py-3">
-                        <input type="checkbox" checked={allCurrentSelected} onChange={toggleSelectAll} />
-                      </th>
-                      <th className="px-3 py-3">Product</th>
-                      <th className="px-3 py-3">SKU</th>
-                      <th className="px-3 py-3">Stock</th>
-                      <th className="px-3 py-3">Health</th>
-                      <th className="px-3 py-3">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-slate-300">
-                    {currentInventory.map((item) => (
-                      <tr key={item.sku} className="border-t border-white/6 hover:bg-white/5">
-                        <td className="px-3 py-3"><input type="checkbox" checked={selected.includes(item.sku)} onChange={() => toggleSelection(item.sku)} /></td>
-                        <td className="px-3 py-3 font-medium text-white">{item.name}</td>
-                        <td className="px-3 py-3">{item.sku}</td>
-                        <td className="px-3 py-3">{item.stock}</td>
-                        <td className="px-3 py-3"><Badge className={item.health === 'Low stock' ? 'bg-rose-500/10 text-rose-200' : item.health === 'Out of stock' ? 'bg-amber-500/10 text-amber-100' : 'bg-emerald-500/10 text-emerald-200'}>{item.healthLabel}</Badge></td>
-                        <td className="px-3 py-3">
-                          <div className="flex min-w-[180px] flex-wrap gap-2">
-                            <button type="button" onClick={() => navigate(`/vendor/edit-product-wizard/${item.id}`)} className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-200">Edit</button>
-                            <button onClick={() => void handlePublish(item.id)} disabled={actionLoading} className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-200 disabled:opacity-50">Publish</button>
-                            <button onClick={() => void handleDelete(item.id)} disabled={actionLoading} className="rounded-full border border-rose-500/20 px-3 py-1 text-xs text-rose-200 disabled:opacity-50">Delete</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[920px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600"><tr><th className="px-3 py-3">Select</th><th className="px-3 py-3">Product</th><th className="px-3 py-3">SKU</th><th className="px-3 py-3">Category</th><th className="px-3 py-3">Available</th><th className="px-3 py-3">Reserved</th><th className="px-3 py-3">Stock status</th><th className="px-3 py-3">Updated</th><th className="px-3 py-3">Actions</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {currentInventory.map((item) => <tr key={item.sku} className="hover:bg-blue-50/30">
+                        <td className="px-3 py-3"><input aria-label={`Select ${item.name}`} type="checkbox" checked={selected.includes(item.sku)} onChange={() => toggleSelection(item.sku)} /></td>
+                        <td className="px-3 py-3"><div className="flex min-w-48 items-center gap-3"><img src={item.image} alt="" className="h-11 w-11 rounded-lg bg-slate-100 object-cover" /><span className="font-semibold text-slate-950">{item.name}</span></div></td>
+                        <td className="px-3 py-3">{item.sku}</td><td className="px-3 py-3">{item.categoryId ? `Category ${item.categoryId}` : '—'}</td>
+                        <td className="px-3 py-3 font-semibold text-slate-900">{item.stock}</td><td className="px-3 py-3">—</td>
+                        <td className="px-3 py-3"><Badge className={item.health === 'Low stock' ? 'bg-orange-50 text-orange-700' : item.health === 'Out of stock' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}>{item.healthLabel}</Badge></td>
+                        <td className="px-3 py-3">{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '—'}</td>
+                        <td className="px-3 py-3"><div className="flex min-w-[160px] flex-wrap gap-2"><button type="button" onClick={() => navigate(`/vendor/edit-product-wizard/${item.id}`)} className="min-h-9 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-700">Edit stock</button><button type="button" onClick={() => void handlePublish(item.id)} disabled={actionLoading} className="min-h-9 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Publish</button><button type="button" onClick={() => void handleDelete(item.id)} disabled={actionLoading} className="min-h-9 rounded-lg border border-rose-200 px-2.5 text-xs font-semibold text-rose-700 disabled:opacity-50">Delete</button></div></td>
+                      </tr>)}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="divide-y divide-slate-100 md:hidden">
+                  {currentInventory.map((item) => <article key={item.sku} className="space-y-3 p-4">
+                    <div className="flex items-start gap-3"><input aria-label={`Select ${item.name}`} type="checkbox" checked={selected.includes(item.sku)} onChange={() => toggleSelection(item.sku)} className="mt-1" /><img src={item.image} alt="" className="h-14 w-14 rounded-xl bg-slate-100 object-cover" /><div className="min-w-0 flex-1"><h3 className="truncate font-semibold text-slate-950">{item.name}</h3><p className="text-xs text-slate-600">SKU {item.sku} · {item.categoryId ? `Category ${item.categoryId}` : 'Uncategorized'}</p><Badge className={item.health === 'Low stock' ? 'mt-2 bg-orange-50 text-orange-700' : item.health === 'Out of stock' ? 'mt-2 bg-rose-50 text-rose-700' : 'mt-2 bg-emerald-50 text-emerald-700'}>{item.healthLabel}</Badge></div></div>
+                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs"><div><p className="text-slate-500">Available stock</p><p className="font-semibold text-slate-900">{item.stock}</p></div><div><p className="text-slate-500">Reserved</p><p className="font-semibold text-slate-900">Not provided</p></div></div>
+                    <div className="flex flex-wrap gap-2"><button type="button" onClick={() => navigate(`/vendor/edit-product-wizard/${item.id}`)} className="min-h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700">Edit stock</button><button type="button" onClick={() => void handlePublish(item.id)} disabled={actionLoading} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700">Publish</button><button type="button" onClick={() => void handleDelete(item.id)} disabled={actionLoading} className="min-h-10 rounded-lg border border-rose-200 px-3 text-xs font-semibold text-rose-700">Delete</button></div>
+                  </article>)}
+                </div>
+              </>
             )}
 
             {!loading && filteredInventory.length > 0 && (
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-400">Showing {currentInventory.length} of {filteredInventory.length} items</p>
+                <p className="px-4 text-sm text-slate-600">Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredInventory.length)} of {filteredInventory.length} items</p>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setPage((prev) => Math.max(1, prev - 1))} disabled={page === 1} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-slate-200 disabled:cursor-not-allowed disabled:opacity-50">Prev</button>
-                  <span className="text-sm text-slate-400">{page} / {pageCount}</span>
-                  <button onClick={() => setPage((prev) => Math.min(pageCount, prev + 1))} disabled={page === pageCount} className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-sm text-slate-200 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+                  <button type="button" onClick={() => setPage(() => Math.max(1, currentPage - 1))} disabled={currentPage === 1} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Previous</button>
+                  <span className="text-sm text-slate-600">{currentPage} / {pageCount}</span>
+                  <button type="button" onClick={() => setPage(() => Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
                 </div>
               </div>
             )}
           </Card>
+          <Card className="border-orange-100 bg-orange-50/60 p-4"><p className="text-sm text-slate-700">Stock adjustments use the existing product editor. Reserved quantities and stock movement history are not exposed by the current vendor APIs.</p></Card>
         </main>
       </div>
       </SectionShell>
@@ -4636,7 +4676,7 @@ export function VendorProductsPage() {
         headingClassName="vendor-dashboard-heading"
         breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Products' }]}
       >
-        <div className="min-w-0 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className="min-w-0 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-6">
           <VendorSidebar />
           <main className="min-w-0">
             <KycPublishWarning onComplete={() => navigate('/kyc')} />
@@ -4990,8 +5030,8 @@ export function VendorAuctionAnalyticsPage() {
       title: auction.title,
       productName: auction.productName || product?.name || auction.title,
       productSku: auction.productSku || product?.sku || '',
-      category: auction.categoryName || (categoryId != null ? `Category ${categoryId}` : 'General'),
-      categoryKey: categoryId == null ? 'General' : String(categoryId),
+      category: auction.categoryName || (categoryId != null ? `Category ${categoryId}` : 'Not specified'),
+      categoryKey: categoryId == null ? 'Not specified' : String(categoryId),
       image: auction.imageUrl || auction.image || (product ? getProductImage(product) : '/logo.png'),
       status: normalizedStatus,
       effectiveStatus,
@@ -5005,6 +5045,19 @@ export function VendorAuctionAnalyticsPage() {
   const liveAuctions = normalizedAuctions.filter((auction) => auction.effectiveStatus === 'RUNNING');
   const scheduledAuctions = normalizedAuctions.filter((auction) => auction.effectiveStatus === 'SCHEDULED');
   const endedAuctions = normalizedAuctions.filter((auction) => auction.effectiveStatus === 'ENDED' || auction.effectiveStatus === 'CANCELLED');
+  const startingPrices = auctions.map((auction) => Number(auction.startingPrice)).filter(Number.isFinite);
+  const averageStartingPrice = auctions.length > 0 && startingPrices.length === auctions.length
+    ? startingPrices.reduce((sum, value) => sum + value, 0) / startingPrices.length
+    : null;
+  const endedAuctionRecords = auctions.filter((auction) => getEffectiveAuctionStatus(auction.status, auction.startAt, auction.endAt) === 'ENDED');
+  const winningAmounts = endedAuctionRecords.map((auction) => Number(auction.winningAmount)).filter(Number.isFinite);
+  const averageWinningBid = endedAuctionRecords.length > 0 && winningAmounts.length === endedAuctionRecords.length
+    ? winningAmounts.reduce((sum, value) => sum + value, 0) / winningAmounts.length
+    : null;
+  const bidCounts = auctions.map((auction) => auction.bidCount == null ? Number.NaN : Number(auction.bidCount));
+  const totalBidCount = auctions.length > 0 && bidCounts.every(Number.isFinite)
+    ? bidCounts.reduce((sum, value) => sum + value, 0)
+    : null;
   const tabs = [
     { label: 'Live', count: liveAuctions.length },
     { label: 'Scheduled', count: scheduledAuctions.length },
@@ -5082,11 +5135,13 @@ export function VendorAuctionAnalyticsPage() {
         <>
           <Link to={`/auctions/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View auction</Link>
           <Link to={`/vendor/edit-auction?id=${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Edit</Link>
+          <Link to={`/vendor/auction-analytics/${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Analytics</Link>
           <Link to={`/auction/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Details</Link>
         </>
       ) : auction.effectiveStatus === 'RUNNING' ? (
         <>
           <Link to={`/auctions/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View auction</Link>
+          <Link to={`/vendor/auction-analytics/${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Analytics</Link>
           <Link to={`/auctions/${auction.id}#auction-bid-history-heading`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Bid history</Link>
           <Link to={`/auction/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Details</Link>
           <VendorAuctionBroadcastControl auctionId={auction.id} />
@@ -5094,6 +5149,7 @@ export function VendorAuctionAnalyticsPage() {
       ) : (
         <>
           <Link to={`/auctions/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View results</Link>
+          <Link to={`/vendor/auction-analytics/${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Analytics</Link>
           <Link to={`/auction/${auction.id}`} className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">Winning bid</Link>
           <Link to={`/auctions/${auction.id}#auction-bid-history-heading`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Bid history</Link>
           <Link to={`/auction/${auction.id}`} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Details</Link>
@@ -5104,7 +5160,7 @@ export function VendorAuctionAnalyticsPage() {
 
   return (
     <SectionShell title="Manage Your Auctions" subtitle="Create, track and manage live, scheduled and completed auctions." headingClassName="vendor-dashboard-heading" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Auctions' }]}>
-      <div className="min-w-0 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="min-w-0 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-6">
         <VendorSidebar />
         <main className="min-w-0">
           <div className="mb-4 flex justify-end">
@@ -5125,6 +5181,10 @@ export function VendorAuctionAnalyticsPage() {
               { label: 'Live Auctions', value: liveAuctions.length, icon: Radio, tone: 'emerald' },
               { label: 'Scheduled', value: scheduledAuctions.length, icon: CalendarDays, tone: 'blue' },
               { label: 'Ended', value: endedAuctions.length, icon: CheckCircle2, tone: 'slate' },
+              { label: 'Average Starting Price', value: averageStartingPrice === null ? '—' : formatCurrencyValue(averageStartingPrice), icon: Wallet2, tone: 'blue' },
+              { label: 'Average Winning Bid', value: averageWinningBid === null ? '—' : formatCurrencyValue(averageWinningBid), icon: Trophy, tone: 'orange' },
+              { label: 'Total Bids', value: totalBidCount === null ? 'Not provided' : totalBidCount.toLocaleString('en-IN'), icon: Gavel, tone: 'emerald' },
+              { label: 'Conversion Rate', value: 'Not provided', icon: BarChart3, tone: 'slate' },
             ].map((metric) => {
               const Icon = metric.icon;
               return (
@@ -5256,16 +5316,206 @@ export function VendorAuctionAnalyticsPage() {
   );
 }
 
+export function VendorAuctionAnalyticsDetailPage() {
+  const { auctionId: auctionIdParam } = useParams();
+  const auctionId = Number(auctionIdParam);
+  const validAuctionId = Number.isSafeInteger(auctionId) && auctionId > 0;
+  const [auction, setAuction] = useState<VendorAuctionApiResponse | null>(null);
+  const [product, setProduct] = useState<VendorProductApiResponse | null>(null);
+  const [activity, setActivity] = useState<VendorAuctionBidActivity | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [productWarning, setProductWarning] = useState<string | null>(null);
+  const [bidError, setBidError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!validAuctionId) {
+      setLoading(false);
+      setError('Invalid auction ID.');
+      return undefined;
+    }
+
+    let active = true;
+    const loadAuction = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [auctionResult, productResult] = await Promise.allSettled([
+          getVendorAuctions(),
+          getVendorProducts(),
+        ]);
+        if (!active) return;
+        if (auctionResult.status === 'rejected') throw auctionResult.reason;
+        if (productResult.status === 'rejected') {
+          setProductWarning(productResult.reason instanceof Error ? productResult.reason.message : 'Product information is unavailable.');
+        } else {
+          setProductWarning(null);
+        }
+        const selectedAuction = auctionResult.value.find((item) => Number(item.id) === auctionId);
+        if (!selectedAuction) {
+          setAuction(null);
+          setError('This auction is unavailable or you do not have permission to view it.');
+          return;
+        }
+        setAuction(selectedAuction);
+        setProduct(productResult.status === 'fulfilled'
+          ? productResult.value.find((item) => Number(item.id) === Number(selectedAuction.productId)) ?? null
+          : null);
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : 'Unable to load auction analytics.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadAuction();
+    return () => { active = false; };
+  }, [auctionId, validAuctionId]);
+
+  useEffect(() => {
+    if (!validAuctionId || !auction) return undefined;
+    let active = true;
+    let inFlight = false;
+    const refreshActivity = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const result = await getVendorAuctionBidActivity(auctionId);
+        if (active) {
+          setActivity(result);
+          setBidError(null);
+        }
+      } catch (reason) {
+        if (active) setBidError(reason instanceof Error ? reason.message : 'Unable to load vendor bid activity.');
+      } finally {
+        inFlight = false;
+      }
+    };
+    void refreshActivity();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshActivity();
+    }, 10000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [auction, auctionId, validAuctionId]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const effectiveStatus = auction
+    ? getEffectiveAuctionStatus(auction.status, auction.startAt, auction.endAt)
+    : null;
+  const sortedBids = useMemo(() => (activity?.bids ?? [])
+    .slice()
+    .sort((left, right) => {
+      const leftTime = left.placedAt ? new Date(left.placedAt).getTime() : 0;
+      const rightTime = right.placedAt ? new Date(right.placedAt).getTime() : 0;
+      return rightTime - leftTime || right.bidId - left.bidId;
+    }), [activity]);
+  const currentBid = activity?.highestBid ?? auction?.currentBid ?? auction?.startingPrice;
+  const highestBidder = activity?.bids.find((bid) => bid.highestBidder);
+  const remaining = effectiveStatus === 'SCHEDULED' && auction?.startAt
+    ? new Date(auction.startAt).getTime() - now
+    : effectiveStatus === 'RUNNING' && auction?.endAt
+      ? new Date(auction.endAt).getTime() - now
+      : null;
+  const timeRemaining = remaining !== null && Number.isFinite(remaining) && remaining > 0
+    ? `${Math.floor(remaining / 86400000)}d ${Math.floor((remaining % 86400000) / 3600000)}h ${Math.floor((remaining % 3600000) / 60000)}m`
+    : effectiveStatus === 'ENDED' || effectiveStatus === 'CANCELLED' ? 'Ended' : 'Unavailable';
+  const image = auction?.imageUrl || auction?.image || (product ? getProductImage(product) : '/logo.png');
+
+  return (
+    <SectionShell title="Auction Analytics" subtitle="Auction performance, bid activity and broadcast status." headingClassName="vendor-dashboard-heading" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Auctions', to: '/vendor/auction-analytics' }, { label: auction?.title || 'Analytics' }]}>
+      <div className="min-w-0 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <VendorSidebar />
+        <main className="min-w-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link to="/vendor/auction-analytics" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><ChevronLeft aria-hidden="true" className="h-4 w-4" />All auctions</Link>
+            {auction && effectiveStatus === 'RUNNING' ? <VendorAuctionBroadcastControl auctionId={auctionId} /> : null}
+          </div>
+          {productWarning ? <p role="status" className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">Product information could not be loaded: {productWarning}</p> : null}
+          {loading ? <SkeletonTable /> : error ? <div role="alert"><ErrorState title="Auction analytics unavailable" description={error} /></div> : auction ? (
+            <>
+              <Card className="overflow-hidden p-0">
+                <div className="grid gap-0 md:grid-cols-[240px_minmax(0,1fr)]">
+                  <img src={image} alt={auction.productName || product?.name || auction.title} className="h-56 w-full bg-slate-50 object-cover md:h-full md:min-h-56" />
+                  <div className="p-4 sm:p-6">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">AUC-{String(auctionId).padStart(5, '0')}</span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${effectiveStatus === 'RUNNING' ? 'bg-emerald-50 text-emerald-700' : effectiveStatus === 'SCHEDULED' ? 'bg-blue-50 text-blue-700' : effectiveStatus === 'CANCELLED' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>{effectiveStatus}</span>
+                    </div>
+                    <h2 className="mt-3 text-xl font-bold text-slate-950 sm:text-2xl">{auction.title}</h2>
+                    <p className="mt-1 text-sm text-slate-600">{auction.productName || product?.name || 'Product details unavailable'}{auction.productSku || product?.sku ? ` · SKU ${auction.productSku || product?.sku}` : ''}</p>
+                    {product?.description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{product.description}</p> : null}
+                    <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Starting price</p><p className="mt-1 font-bold text-slate-950">{formatCurrencyValue(Number(auction.startingPrice) || 0)}</p></div>
+                      <div className="rounded-xl bg-blue-50 p-3"><p className="text-xs text-blue-700">Current highest bid</p><p className="mt-1 font-bold text-blue-900">{currentBid == null ? '—' : formatCurrencyValue(Number(currentBid))}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Total bids</p><p className="mt-1 font-bold text-slate-950">{activity?.totalBids ?? auction.bidCount ?? '—'}</p></div>
+                      <div className="rounded-xl bg-orange-50 p-3"><p className="text-xs text-orange-700">{effectiveStatus === 'SCHEDULED' ? 'Starts in' : effectiveStatus === 'RUNNING' ? 'Time remaining' : 'Auction result'}</p><p className="mt-1 font-bold text-orange-900">{effectiveStatus === 'ENDED' && auction.winningAmount != null ? formatCurrencyValue(Number(auction.winningAmount)) : timeRemaining}</p></div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
+                <Card className="p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><h2 className="text-lg font-bold text-slate-950">Bid activity</h2><p className="text-sm text-slate-600">Newest accepted bid first. Refreshes automatically.</p></div>
+                    {highestBidder?.bidderDisplayName ? <span className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-800">Highest bidder: {highestBidder.bidderDisplayName}</span> : null}
+                  </div>
+                  {bidError ? <p role="status" className="mt-4 rounded-xl bg-orange-50 p-3 text-sm text-orange-800">{bidError}</p> : !activity ? <div className="mt-4"><SkeletonTable /></div> : sortedBids.length === 0 ? <div className="mt-4"><EmptyState title="No bids yet" description="Accepted bid activity will appear here when available." /></div> : (
+                    <ol className="mt-4 divide-y divide-slate-100">
+                      {sortedBids.map((bid, index) => (
+                        <li key={bid.bidId} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl px-3 py-3 ${index === 0 ? 'bg-orange-50' : ''}`}>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-slate-600">{index + 1}</span>
+                            <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{bid.bidderDisplayName || 'Bidder'}</p><p className="text-xs text-slate-500">{bid.placedAt ? new Date(bid.placedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Time unavailable'}</p></div>
+                            {index === 0 ? <span className="rounded-full bg-orange-100 px-2 py-1 text-[10px] font-bold tracking-wide text-orange-800">LATEST BID</span> : null}
+                          </div>
+                          <p className="font-bold text-slate-950">{formatCurrencyValue(Number(bid.amount))}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </Card>
+                <Card className="p-4 sm:p-5">
+                  <h2 className="text-lg font-bold text-slate-950">Auction timeline</h2>
+                  <dl className="mt-4 space-y-4">
+                    <div className="border-l-2 border-blue-200 pl-3"><dt className="text-xs font-medium text-slate-500">Auction starts</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{auction.startAt ? new Date(auction.startAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not provided'}</dd></div>
+                    <div className="border-l-2 border-orange-200 pl-3"><dt className="text-xs font-medium text-slate-500">Auction ends</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{auction.endAt ? new Date(auction.endAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not provided'}</dd></div>
+                    <div className="border-l-2 border-emerald-200 pl-3"><dt className="text-xs font-medium text-slate-500">Auction status</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{effectiveStatus}</dd></div>
+                    <div className="border-l-2 border-slate-200 pl-3"><dt className="text-xs font-medium text-slate-500">Product category</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{auction.categoryName || (product?.categoryId != null ? `Category ${product.categoryId}` : 'Not provided')}</dd></div>
+                    {effectiveStatus === 'ENDED' ? <div className="border-l-2 border-orange-200 pl-3"><dt className="text-xs font-medium text-slate-500">Winning amount</dt><dd className="mt-1 text-sm font-semibold text-slate-900">{auction.winningAmount != null ? formatCurrencyValue(Number(auction.winningAmount)) : currentBid != null ? formatCurrencyValue(Number(currentBid)) : 'Not provided'}</dd></div> : null}
+                  </dl>
+                </Card>
+              </div>
+            </>
+          ) : null}
+        </main>
+      </div>
+    </SectionShell>
+  );
+}
+
 export function VendorMessagesPage() {
   return (
-    <SectionShell title="Messages" subtitle="Manage conversations with buyers and support" breadcrumbs={[{ label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Messages' }]}>
+    <SectionShell title="Messages" subtitle="Buyer conversations and notifications" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Messages' }]}>
       <div className="lg:flex lg:gap-6">
         <VendorSidebar />
-        <main className="flex-1">
-          <div className="mb-4">
-            <input placeholder="Search conversations" className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-2 text-sm text-white" />
-          </div>
-          <EmptyState title="Vendor messages unavailable" description="A vendor-specific messaging API is not currently available." />
+        <main className="min-w-0 flex-1">
+          <Card className="p-6 sm:p-8">
+            <div className="mx-auto max-w-xl text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><MessageCircleMore aria-hidden="true" className="h-6 w-6" /></span>
+              <h2 className="mt-4 text-xl font-bold text-slate-950">Vendor conversations aren’t connected yet</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">The current messaging endpoints are customer-scoped. This page does not load customer conversations for a vendor account; a vendor-authorized messaging API is needed to protect participant access.</p>
+              <Link to="/vendor/notifications" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#155EEF] px-4 text-sm font-semibold text-white hover:bg-blue-700">View notifications</Link>
+            </div>
+          </Card>
         </main>
       </div>
     </SectionShell>
@@ -5297,21 +5547,86 @@ export function VendorReviewsPage() {
 
 export function VendorSupportTicketsPage() {
   return (
-    <SectionShell title="Support tickets" subtitle="Seller cases and issue tracking">
-      <EmptyState title="Vendor support tickets unavailable" description="A vendor-specific support ticket API is not currently available." />
+    <SectionShell title="Support" subtitle="Seller help and issue resolution" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Support' }]}>
+      <div className="lg:flex lg:gap-6">
+        <VendorSidebar />
+        <main className="min-w-0 flex-1">
+          <Card className="p-6 sm:p-8">
+            <div className="mx-auto max-w-xl text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-700"><AlertCircle aria-hidden="true" className="h-6 w-6" /></span>
+              <h2 className="mt-4 text-xl font-bold text-slate-950">Vendor support tickets aren’t available</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">The existing support ticket API is customer-scoped. Vendor ticket creation, status changes, conversations and attachments require vendor-authorized endpoints, so no customer ticket data or unsupported actions are shown here.</p>
+              <Link to="/help" className="mt-5 inline-flex min-h-11 items-center rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-700 hover:bg-blue-100">Open Help Center</Link>
+            </div>
+          </Card>
+        </main>
+      </div>
     </SectionShell>
   );
 }
 
 export function VendorReportsPage() {
   const [auctions, setAuctions] = useState<VendorAuctionApiResponse[]>([]);
+  const [products, setProducts] = useState<VendorProductApiResponse[]>([]);
+  const [orders, setOrders] = useState<VendorOrderApiResponse[]>([]);
+  const [revenue, setRevenue] = useState<Awaited<ReturnType<typeof getVendorRevenue>> | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => { getVendorAuctions().then(setAuctions).catch((reason) => setError(reason instanceof Error ? reason.message : 'Unable to load vendor reports.')).finally(() => setLoading(false)); }, []);
+  const [errors, setErrors] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    const loadReports = async () => {
+      const results = await Promise.allSettled([
+        getVendorAuctions(),
+        getVendorProducts(),
+        getVendorOrders(0, 20),
+        getVendorRevenue(),
+      ]);
+      if (!active) return;
+      const nextErrors: string[] = [];
+      if (results[0].status === 'fulfilled') setAuctions(results[0].value);
+      else nextErrors.push(results[0].reason instanceof Error ? results[0].reason.message : 'Auction data is unavailable.');
+      if (results[1].status === 'fulfilled') setProducts(results[1].value);
+      else nextErrors.push(results[1].reason instanceof Error ? results[1].reason.message : 'Product data is unavailable.');
+      if (results[2].status === 'fulfilled') setOrders(results[2].value.orders);
+      else nextErrors.push(results[2].reason instanceof Error ? results[2].reason.message : 'Order data is unavailable.');
+      if (results[3].status === 'fulfilled') setRevenue(results[3].value);
+      else nextErrors.push(results[3].reason instanceof Error ? results[3].reason.message : 'Revenue data is unavailable.');
+      setErrors(nextErrors);
+      setLoading(false);
+    };
+    void loadReports();
+    return () => { active = false; };
+  }, []);
 
   return (
-    <SectionShell title="Reports" subtitle="Performance summaries for management and growth">
-      {loading ? <p className="text-slate-400">Loading reports...</p> : error ? <ErrorState title="Unable to load vendor reports" description={error} /> : auctions.length === 0 ? <EmptyState title="No vendor report data" description="There are no vendor auction records available right now." /> : <div className="grid gap-4 md:grid-cols-3">{auctions.map((auction) => <div key={auction.id} className="rounded-[20px] border border-white/10 bg-slate-900/70 p-4 text-sm text-slate-300"><p className="font-semibold text-white">{auction.title}</p><p className="mt-2">{auction.status || 'Status unavailable'}</p><p className="mt-2 text-slate-400">{auction.startAt ? new Date(auction.startAt).toLocaleDateString() : 'Date unavailable'}</p></div>)}</div>}
+    <SectionShell title="Reports" subtitle="Performance summaries for your business" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Reports' }]}>
+      <div className="lg:flex lg:gap-6">
+        <VendorSidebar />
+        <main className="min-w-0 flex-1 space-y-4">
+          {errors.map((message) => <p key={message} role="status" className="rounded-xl bg-orange-50 p-3 text-sm text-orange-800">{message}</p>)}
+          {loading ? <SkeletonTable /> : (
+            <>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {[
+                  { label: 'Total revenue', value: revenue ? toMoney(revenue.totalRevenue) : '—' },
+                  { label: 'Orders', value: revenue ? String(revenue.totalOrders) : '—' },
+                  { label: 'Products', value: products.length },
+                  { label: 'Auctions', value: auctions.length },
+                ].map((metric) => <Card key={metric.label} className="p-4"><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className="mt-1 text-xl font-bold text-[#101B45]">{metric.value}</p></Card>)}
+              </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <Card className="p-4"><div className="flex items-center justify-between gap-3"><h2 className="font-bold text-slate-950">Auction performance</h2><Link to="/vendor/auction-analytics" className="text-sm font-semibold text-blue-700 hover:underline">Manage auctions</Link></div>
+                  {auctions.length ? <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600"><tr><th className="px-3 py-2">Auction</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Starting price</th><th className="px-3 py-2">Ends</th></tr></thead><tbody className="divide-y divide-slate-100 text-slate-700">{auctions.slice(0, 10).map((auction) => <tr key={auction.id}><td className="px-3 py-2 font-medium text-slate-900">{auction.title}</td><td className="px-3 py-2">{auction.status || '—'}</td><td className="px-3 py-2">{auction.startingPrice == null ? '—' : formatCurrencyValue(auction.startingPrice)}</td><td className="px-3 py-2">{auction.endAt ? new Date(auction.endAt).toLocaleDateString('en-IN') : '—'}</td></tr>)}</tbody></table></div> : <EmptyState title="No auction data" description="Vendor auction records will appear here." />}
+                </Card>
+                <Card className="p-4"><div className="flex items-center justify-between gap-3"><h2 className="font-bold text-slate-950">Recent order report</h2><Link to="/vendor/orders" className="text-sm font-semibold text-blue-700 hover:underline">View orders</Link></div>
+                  {orders.length ? <div className="mt-3 space-y-2">{orders.slice(0, 6).map((order) => <div key={order.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm"><div className="min-w-0"><p className="truncate font-semibold text-slate-950">{formatOrderNumber(order)}</p><p className="truncate text-xs text-slate-600">{getOrderProductName(order)}</p></div><div className="shrink-0 text-right"><p className="font-semibold text-slate-900">{toMoney(getOrderTotal(order))}</p><p className="text-xs text-slate-600">{getOrderStatus(order)}</p></div></div>)}</div> : <EmptyState title="No order data" description="Vendor orders will appear here." />}
+                </Card>
+              </div>
+              <Card className="border-orange-100 bg-orange-50/60 p-4"><h2 className="font-semibold text-slate-900">Report data coverage</h2><p className="mt-1 text-sm text-slate-700">Revenue is provided as aggregate daily, weekly and monthly totals. The current report API is not implemented, so date-range comparisons, product/category performance, inventory reports, bid-activity exports and CSV/PDF downloads are not available.</p></Card>
+            </>
+          )}
+        </main>
+      </div>
     </SectionShell>
   );
   

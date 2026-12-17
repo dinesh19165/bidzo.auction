@@ -306,7 +306,7 @@ export function VendorDashboardPage() {
 
   return (
     <SectionShell title="Vendor dashboard" subtitle="Manage inventory, orders and growth from one trusted workspace" headingClassName="vendor-dashboard-heading" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Dashboard' }] }>
-      <div className="min-w-0 lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="min-w-0 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-6">
         <VendorSidebar />
         <main className="min-w-0">
           {loading ? (

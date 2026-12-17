@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CreditCard, Image as ImageIcon, LoaderCircle, Megaphone, Plus } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarDays, CreditCard, Filter, Image as ImageIcon, LoaderCircle, Megaphone, Plus, RefreshCw, Search } from 'lucide-react';
 import { AdminShell } from '../components/admin/AdminShell';
 import { FranchiseAdminShell } from '../components/admin/FranchiseAdminShell';
+import { SectionShell } from '../components/SectionShell';
 import { PrimaryButton, SecondaryButton } from '../components/common/Buttons';
 import { Card } from '../components/common/Card';
 import { EmptyState, ErrorState, SkeletonTable } from '../components/loading/LoadingComponents';
@@ -132,6 +133,30 @@ function statusTone(status?: string | null): string {
 function renderStatusBadge(status?: string | null) {
   const normalized = normalizeStatus(status);
   return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${statusTone(normalized)}`}>{normalized ? entryLabel(normalized) : 'UNKNOWN'}</span>;
+}
+
+function renderVendorAdvertisementBadge(status?: string | null) {
+  const normalized = normalizeStatus(status);
+  const className = normalized === 'PUBLISHED'
+    ? 'bg-emerald-50 text-emerald-700'
+    : normalized.includes('PENDING') || normalized.includes('VERIFICATION')
+      ? 'bg-orange-50 text-orange-700'
+      : normalized.includes('REJECTED') || normalized === 'CANCELLED'
+        ? 'bg-rose-50 text-rose-700'
+        : normalized === 'EXPIRED'
+          ? 'bg-slate-100 text-slate-600'
+          : 'bg-blue-50 text-blue-700';
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${className}`}>{normalized ? entryLabel(normalized) : 'Unknown'}</span>;
+}
+
+function advertisementMetric(record: AdvertisementRecord, keys: string[]): number | null {
+  for (const key of keys) {
+    const value = record[key];
+    if (value === undefined || value === null || value === '') continue;
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
 }
 
 function canPay(record: AdvertisementRecord): boolean {
@@ -326,51 +351,68 @@ function getAdvertisementProps(record: AdvertisementRecord): { title: string; de
 
 const advertisementTypes: AdvertisementPricingType[] = ['PRODUCT_PROMOTION', 'CATEGORY_BANNER', 'HOMEPAGE_BANNER'];
 
-function VendorAdvertisementTable({ items, onRefresh }: { items: AdvertisementRecord[]; onRefresh: () => void }) {
+function VendorAdvertisementTable({ items }: { items: AdvertisementRecord[] }) {
   if (items.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--surface-muted)] p-8 text-center">
-        <p className="text-xl font-semibold text-[var(--text-primary)]">No advertisements yet</p>
-        <p className="mt-2 text-sm text-[var(--text-muted)]">Create your first advertisement to start promotion.</p>
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+        <p className="text-xl font-semibold text-slate-950">No advertisements match</p>
+        <p className="mt-2 text-sm text-slate-600">Try another search or status filter.</p>
         <div className="mt-5 flex justify-center"><Link to="/vendor/advertisements/create"><PrimaryButton icon={<Plus className="h-4 w-4" />}>Create Advertisement</PrimaryButton></Link></div>
       </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--surface)]">
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-[var(--border-color)] text-left text-sm">
-          <thead className="bg-[var(--surface-muted)] text-[var(--text-secondary)]">
+    <>
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+        <table className="min-w-full divide-y divide-slate-100 text-left text-sm">
+          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
             <tr>
-              <th className="px-4 py-3 font-medium">Advertisement</th>
-              <th className="px-4 py-3 font-medium">Type</th>
-              <th className="px-4 py-3 font-medium">Payment</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Dates</th>
-              <th className="px-4 py-3 font-medium">Action</th>
+              <th className="px-4 py-3">Campaign</th>
+              <th className="px-4 py-3">Placement</th>
+              <th className="px-4 py-3">Campaign cost</th>
+              <th className="px-4 py-3">Impressions</th>
+              <th className="px-4 py-3">Clicks / CTR</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Dates</th>
+              <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border-color)] text-[var(--text-primary)]">
-            {items.map((item) => (
+          <tbody className="divide-y divide-slate-100 text-slate-700">
+            {items.map((item) => {
+              const id = item.id ?? item.advertisementId;
+              const impressions = advertisementMetric(item, ['impressions', 'impressionCount', 'views']);
+              const clicks = advertisementMetric(item, ['clicks', 'clickCount']);
+              const ctr = advertisementMetric(item, ['ctr', 'clickThroughRate']);
+              return (
               <tr key={String(item.id ?? item.advertisementId ?? item.title)}>
-                <td className="px-4 py-3"><div className="flex min-w-0 items-center gap-3"><div className="h-10 w-10 overflow-hidden rounded-lg bg-[var(--surface-muted)]"><img src={item.bannerImageUrl || '/logo.png'} alt={item.title || 'Advertisement'} className="h-full w-full object-cover" /></div><div className="min-w-0"><p className="truncate font-medium text-white">{item.title || 'Advertisement'}</p><p className="truncate text-xs text-[var(--text-muted)]">{item.placement || item.description || 'No placement set'}</p></div></div></td>
-                <td className="px-4 py-3">{entryLabel(item.advertisementType || item.type)}</td>
-                <td className="px-4 py-3">
-                  <div className="flex max-w-[15rem] flex-col items-start gap-1">
-                    {renderStatusBadge(item.paymentStatus || item.paymentStatusName)}
-                    {normalizeStatus(item.paymentStatus) === 'PAYMENT_PENDING' ? <p className="text-[11px] leading-4 text-amber-300">Payment pending — complete payment within 10 minutes, otherwise this advertisement will be automatically removed.</p> : null}
-                  </div>
-                </td>
-                <td className="px-4 py-3">{renderStatusBadge(item.status || item.advertisementStatus)}</td>
-                <td className="px-4 py-3"><div className="space-y-1 text-xs text-[var(--text-muted)]"><div>{formatDate(item.startDate || item.startAt)}</div><div>{formatDate(item.endDate || item.endAt)}</div></div></td>
-                <td className="px-4 py-3"><div className="flex flex-wrap gap-2"><Link to={`/vendor/advertisements/${item.id ?? item.advertisementId}`}><SecondaryButton type="button">View</SecondaryButton></Link>{canPay(item) ? <button type="button" onClick={() => void onRefresh()} className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-100">Pay</button> : null}</div></td>
+                <td className="px-4 py-3"><div className="flex min-w-56 items-center gap-3"><img src={item.bannerImageUrl || '/logo.png'} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-slate-100 object-cover" /><div className="min-w-0"><p className="truncate font-semibold text-slate-950">{item.title || 'Advertisement'}</p><p className="truncate text-xs text-slate-500">{item.productName || item.description || 'Campaign'}</p></div></div></td>
+                <td className="whitespace-nowrap px-4 py-3">{entryLabel(item.placement || item.advertisementType || item.type)}</td>
+                <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">{item.amount == null ? '—' : currencyFormat(item.amount)}</td>
+                <td className="px-4 py-3">{impressions == null ? '—' : impressions.toLocaleString('en-IN')}</td>
+                <td className="whitespace-nowrap px-4 py-3">{clicks == null ? '—' : clicks.toLocaleString('en-IN')} <span className="text-xs text-slate-500">{ctr == null ? 'CTR —' : `CTR ${ctr.toFixed(2)}%`}</span></td>
+                <td className="px-4 py-3"><div className="space-y-1">{renderVendorAdvertisementBadge(item.status || item.advertisementStatus)}{canPay(item) ? <p className="max-w-40 text-[11px] leading-4 text-orange-700">Payment required</p> : null}</div></td>
+                <td className="whitespace-nowrap px-4 py-3 text-xs"><div>{formatDate(item.startDate || item.startAt)}</div><div className="text-slate-500">{formatDate(item.endDate || item.endAt)}</div></td>
+                <td className="px-4 py-3"><div className="flex flex-wrap gap-2"><Link to={`/vendor/advertisements/${id}`}><SecondaryButton type="button">View</SecondaryButton></Link>{canPay(item) ? <Link to={`/vendor/advertisements/${id}`} className="inline-flex min-h-10 items-center rounded-xl bg-orange-500 px-3 text-xs font-semibold text-white hover:bg-orange-600">Pay</Link> : null}</div></td>
               </tr>
-            ))}
+            );})}
           </tbody>
         </table>
       </div>
-    </div>
+      <div className="grid gap-3 md:hidden">
+        {items.map((item) => {
+          const id = item.id ?? item.advertisementId;
+          const impressions = advertisementMetric(item, ['impressions', 'impressionCount', 'views']);
+          const clicks = advertisementMetric(item, ['clicks', 'clickCount']);
+          const ctr = advertisementMetric(item, ['ctr', 'clickThroughRate']);
+          return <article key={String(id ?? item.title)} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="flex items-start gap-3"><img src={item.bannerImageUrl || '/logo.png'} alt="" className="h-14 w-20 shrink-0 rounded-lg bg-slate-100 object-cover" /><div className="min-w-0 flex-1"><h3 className="truncate font-semibold text-slate-950">{item.title || 'Advertisement'}</h3><p className="mt-1 text-xs text-slate-600">{entryLabel(item.placement || item.advertisementType || item.type)}</p>{renderVendorAdvertisementBadge(item.status || item.advertisementStatus)}</div></div>
+            <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs"><div><p className="text-slate-500">Campaign cost</p><p className="font-semibold text-slate-900">{item.amount == null ? '—' : currencyFormat(item.amount)}</p></div><div><p className="text-slate-500">Impressions / Clicks</p><p className="font-semibold text-slate-900">{impressions == null ? '—' : impressions.toLocaleString('en-IN')} / {clicks == null ? '—' : clicks.toLocaleString('en-IN')}</p></div><div><p className="text-slate-500">CTR</p><p className="font-semibold text-slate-900">{ctr == null ? '—' : `${ctr.toFixed(2)}%`}</p></div><div><p className="text-slate-500">Schedule</p><p className="font-semibold text-slate-900">{formatDate(item.startDate || item.startAt)} – {formatDate(item.endDate || item.endAt)}</p></div></div>
+            <div className="mt-3 flex flex-wrap gap-2"><Link to={`/vendor/advertisements/${id}`}><SecondaryButton type="button">View campaign</SecondaryButton></Link>{canPay(item) ? <Link to={`/vendor/advertisements/${id}`} className="inline-flex min-h-10 items-center rounded-xl bg-orange-500 px-3 text-xs font-semibold text-white">Pay</Link> : null}</div>
+          </article>;
+        })}
+      </div>
+    </>
   );
 }
 
@@ -378,6 +420,11 @@ export function VendorAdvertisementPage() {
   const [items, setItems] = useState<AdvertisementRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -393,26 +440,68 @@ export function VendorAdvertisementPage() {
 
   useEffect(() => { void load(); }, []);
 
+  const statusGroup = (item: AdvertisementRecord) => {
+    const status = normalizeStatus(item.status || item.advertisementStatus);
+    const start = item.startDate || item.startAt;
+    const end = item.endDate || item.endAt;
+    if (status === 'EXPIRED' || (end && Date.parse(end) < Date.now())) return 'Completed';
+    if (status === 'PUBLISHED' && (!start || Date.parse(start) <= Date.now())) return 'Active';
+    if (start && Date.parse(start) > Date.now()) return 'Scheduled';
+    return 'Other';
+  };
+  const counts = {
+    total: items.length,
+    active: items.filter((item) => statusGroup(item) === 'Active').length,
+    scheduled: items.filter((item) => statusGroup(item) === 'Scheduled').length,
+    completed: items.filter((item) => statusGroup(item) === 'Completed').length,
+  };
+  const query = search.trim().toLowerCase();
+  const visibleItems = items.filter((item) => {
+    const matchesSearch = !query || `${item.title || ''} ${item.productName || ''} ${item.id || item.advertisementId || ''} ${item.placement || ''}`.toLowerCase().includes(query);
+    const group = statusGroup(item);
+    const matchesStatus = statusFilter === 'All' || group === statusFilter;
+    const start = (item.startDate || item.startAt || '').slice(0, 10);
+    const end = (item.endDate || item.endAt || '').slice(0, 10);
+    const matchesDates = (!startDate || !end || end >= startDate) && (!endDate || !start || start <= endDate);
+    return matchesSearch && matchesStatus && matchesDates;
+  });
+  const totalMetric = (keys: string[]) => items.length > 0 && items.every((item) => advertisementMetric(item, keys) !== null)
+    ? items.reduce((sum, item) => sum + (advertisementMetric(item, keys) ?? 0), 0)
+    : null;
+
   return (
-    <div className="min-h-screen bg-[var(--app-bg)] text-[var(--text-primary)]">
-      <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:px-8">
+    <SectionShell title="Advertisements" subtitle="Campaigns, placements and performance" breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Vendor', to: '/dashboards/vendor' }, { label: 'Advertisements' }]}>
+      <div className="lg:flex lg:gap-6">
         <VendorSidebar />
-        <main className="min-w-0 flex-1">
-          <section className="rounded-[30px] border border-[var(--border-color)] bg-[var(--surface)] p-5 shadow-lg">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-500">Vendor</p>
-                <h1 className="mt-2 text-2xl font-semibold text-white">My Advertisements</h1>
-              </div>
-              <Link to="/vendor/advertisements/create"><PrimaryButton icon={<Plus className="h-4 w-4" />}>Create Advertisement</PrimaryButton></Link>
-            </div>
-          </section>
-          <div className="mt-6 space-y-4">
-            {loading ? <SkeletonTable /> : error ? <ErrorState title="Unable to load advertisements" description={error} /> : <VendorAdvertisementTable items={items} onRefresh={() => void load()} />}
+        <main className="min-w-0 flex-1 space-y-4">
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => void load()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw aria-hidden="true" className="h-4 w-4" />Refresh</button>
+            <Link to="/vendor/advertisements/create"><PrimaryButton icon={<Plus className="h-4 w-4" />}>Create Advertisement</PrimaryButton></Link>
           </div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              { label: 'Total advertisements', value: counts.total },
+              { label: 'Active campaigns', value: counts.active },
+              { label: 'Scheduled campaigns', value: counts.scheduled },
+              { label: 'Completed campaigns', value: counts.completed },
+            ].map((metric) => <Card key={metric.label} className="p-4"><p className="text-xs font-medium text-slate-600">{metric.label}</p><p className="mt-1 text-2xl font-bold text-[#101B45]">{loading ? '—' : metric.value}</p></Card>)}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card className="flex items-center gap-3 p-4"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><BarChart3 aria-hidden="true" className="h-5 w-5" /></span><div><p className="text-xs text-slate-600">Impressions</p><p className="font-bold text-slate-950">{totalMetric(['impressions', 'impressionCount', 'views'])?.toLocaleString('en-IN') ?? 'Not provided by campaign API'}</p></div></Card>
+            <Card className="flex items-center gap-3 p-4"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><CalendarDays aria-hidden="true" className="h-5 w-5" /></span><div><p className="text-xs text-slate-600">Clicks</p><p className="font-bold text-slate-950">{totalMetric(['clicks', 'clickCount'])?.toLocaleString('en-IN') ?? 'Not provided by campaign API'}</p></div></Card>
+          </div>
+          <Card className="space-y-3 p-4">
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto]">
+              <label className="relative min-w-0"><span className="sr-only">Search advertisements</span><Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, product or placement..." className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-500" /></label>
+              <select aria-label="Filter advertisements by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800">{['All', 'Active', 'Scheduled', 'Completed'].map((status) => <option key={status}>{status}</option>)}</select>
+              <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Filter aria-hidden="true" className="h-4 w-4" />Date filter</button>
+            </div>
+            {filtersOpen ? <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2"><label className="text-xs font-medium text-slate-600">From<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900" /></label><label className="text-xs font-medium text-slate-600">To<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900" /></label></div> : null}
+          </Card>
+          {error ? <div role="alert"><ErrorState title="Unable to load advertisements" description={error} /></div> : loading ? <SkeletonTable /> : <VendorAdvertisementTable items={visibleItems} />}
         </main>
       </div>
-    </div>
+    </SectionShell>
   );
 }
 
