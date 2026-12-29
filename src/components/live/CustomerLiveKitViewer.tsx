@@ -44,7 +44,7 @@ function LiveSellingRoomContent({
     || connectionState === ConnectionState.SignalReconnecting;
 
   return (
-    <div className="relative aspect-video overflow-hidden rounded-2xl bg-slate-950">
+    <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950">
       {sellerCamera ? (
         <VideoTrack trackRef={sellerCamera} className="h-full w-full object-contain" />
       ) : (
@@ -75,7 +75,6 @@ export function CustomerLiveKitViewer({
   const [tokenVersion, setTokenVersion] = useState(0);
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState(ConnectionState.Disconnected);
-  const [presenceError, setPresenceError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const [tokenAttempt, setTokenAttempt] = useState(0);
@@ -129,14 +128,12 @@ export function CustomerLiveKitViewer({
         }
         registered = true;
         onViewerCount(count.viewerCount);
-        setPresenceError(null);
         onPresenceError(null);
       } catch (reason: unknown) {
         if (active) {
           const message = reason instanceof Error
             ? reason.message
             : 'Unable to update viewer presence.';
-          setPresenceError(message);
           onPresenceError(message);
         }
       } finally {
@@ -174,28 +171,29 @@ export function CustomerLiveKitViewer({
         : 'Connecting';
 
   return (
-    <section aria-label="Live Shopping video" className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold tracking-wide text-white ${session.status === 'LIVE' ? 'bg-rose-600' : 'bg-amber-500'}`}>
+    <section aria-label="Live Shopping video" className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
+      <div className="flex shrink-0 items-center gap-2 px-3 py-2">
+        <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide text-white ${session.status === 'LIVE' ? 'bg-rose-600' : 'bg-amber-500'}`}>
           <span className="h-2 w-2 rounded-full bg-white" />
           {session.status === 'LIVE' ? 'LIVE' : 'STARTING'}
         </span>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-300">
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-white" title={session.title}>{session.title}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
             <Eye className="h-4 w-4" aria-hidden="true" />
             {viewerCount ?? '—'}
           </span>
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-300">
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
             <Clock3 className="h-4 w-4 text-amber-300" aria-hidden="true" />
             {countdown}
           </span>
-          <span className="inline-flex items-center gap-2 text-sm text-slate-300" role="status" aria-live="polite">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-300" role="status" aria-live="polite">
             <span className={`h-2 w-2 rounded-full ${connectionState === ConnectionState.Connected ? 'bg-emerald-400' : connectionState === ConnectionState.Disconnected ? 'bg-rose-400' : 'bg-amber-400'}`} />
-            {statusText}
+            <span className="hidden sm:inline">{statusText}</span>
           </span>
         </div>
       </div>
-      <div ref={frameRef} className="relative bg-slate-950">
+      <div ref={frameRef} className="relative flex min-h-0 flex-1 items-center justify-center bg-slate-950">
         {tokenData ? (
           <LiveKitRoom
             key={`${session.id}-${tokenVersion}`}
@@ -220,12 +218,12 @@ export function CustomerLiveKitViewer({
               setConnectionState(ConnectionState.Disconnected);
               setTokenError(error.message || 'Unable to connect to the live stream.');
             }}
-            className="overflow-hidden"
+            className="w-full overflow-hidden"
           >
             <LiveSellingRoomContent onConnectionState={updateConnectionState} audioMuted={audioMuted} />
           </LiveKitRoom>
         ) : (
-          <div className="flex aspect-video items-center justify-center px-6 text-center text-sm text-slate-300" role={tokenError ? 'alert' : 'status'}>
+          <div className="flex aspect-video w-full items-center justify-center px-6 text-center text-sm text-slate-300" role={tokenError ? 'alert' : 'status'}>
             {tokenError || 'Requesting secure viewer access…'}
           </div>
         )}
@@ -259,33 +257,30 @@ export function CustomerLiveKitViewer({
           {audioMuted ? <VolumeX aria-hidden="true" className="h-5 w-5" /> : <Volume2 aria-hidden="true" className="h-5 w-5" />}
         </button>
       </div>
-      {tokenError || presenceError || fullscreenError ? (
-        <div className="space-y-2 p-4">
-          {tokenError ? <p role="alert" className="text-sm text-rose-200">{tokenError}</p> : null}
-          {presenceError ? <p role="alert" className="text-sm text-amber-200">{presenceError}</p> : null}
-          {fullscreenError ? <p role="status" className="text-sm text-amber-200">{fullscreenError}</p> : null}
-          {tokenError ? (
-            <button
-              type="button"
-              onClick={() => setTokenAttempt((attempt) => attempt + 1)}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
-            >
-              Retry connection
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {connectionState === ConnectionState.Reconnecting
-        || connectionState === ConnectionState.SignalReconnecting ? (
-          <p className="px-4 pb-3 text-sm text-amber-200" role="status">Reconnecting to the live stream…</p>
-        ) : null}
-      {connectionState === ConnectionState.Disconnected && !tokenError ? (
-        <div className="px-4 pb-4">
-          <p className="mb-2 text-sm text-amber-200" role="status">The live stream disconnected.</p>
+      {tokenError ? (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-3 py-2">
+          <p role="alert" className="min-w-0 text-xs text-rose-200">{tokenError}</p>
           <button
             type="button"
             onClick={() => setTokenAttempt((attempt) => attempt + 1)}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
+            className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+      {fullscreenError ? <p className="shrink-0 border-t border-white/10 px-3 py-1.5 text-xs text-amber-200" role="status">{fullscreenError}</p> : null}
+      {connectionState === ConnectionState.Reconnecting
+        || connectionState === ConnectionState.SignalReconnecting ? (
+          <p className="shrink-0 border-t border-white/10 px-3 py-1.5 text-xs text-amber-200" role="status">Reconnecting to the live stream…</p>
+        ) : null}
+      {connectionState === ConnectionState.Disconnected && !tokenError ? (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-3 py-2">
+          <p className="text-xs text-amber-200" role="status">The live stream disconnected.</p>
+          <button
+            type="button"
+            onClick={() => setTokenAttempt((attempt) => attempt + 1)}
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
           >
             Reconnect
           </button>
