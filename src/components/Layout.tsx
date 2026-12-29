@@ -692,7 +692,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       if (event.target.closest('a, header button, [aria-label="Mobile navigation"] button')) resetCategoryNavigationState();
     }}>
       <input ref={galleryInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { void handleGallerySelection(event); }} />
-      <header className={`site-header sticky top-[env(safe-area-inset-top)] z-50 border-b backdrop-blur-xl transition duration-300 ${isHomePage ? 'home-page-header' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/95 shadow-black/20' : 'border-slate-200 bg-white/95 shadow-slate-200/10'}`}>
+      <header className={`site-header sticky top-[env(safe-area-inset-top)] z-50 border-b backdrop-blur-xl transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-950/95 shadow-black/20' : 'border-slate-200 bg-white/95 shadow-slate-200/10'}`}>
         <div className="header-main-row mx-auto flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-6 lg:px-8">
           {/* Logo component: uses /logo.png if present in public/, falls back to text */}
           <div className="header-brand-location flex min-w-0 items-center gap-2">
@@ -731,10 +731,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <>
                 <Link to="/auctions" className="home-header-live-auction inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"><Gavel className="h-4 w-4" />Live Auction</Link>
                 <Link to="/live-selling" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-rose-500"><Radio aria-hidden="true" className="h-4 w-4" />Live Shopping</Link>
-                <MainHeaderActions />
+                <MainHeaderActions isHomePage={isHomePage} />
               </>
             ) : (
-              <MainHeaderActions />
+              <MainHeaderActions isHomePage={isHomePage} />
             )}
           </div>
 
@@ -789,7 +789,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         ) : null}
 
         {isHomePage ? (
-          <nav className={`category-navigation hidden border-t px-3 transition duration-300 sm:px-6 lg:block lg:px-8 ${isHeaderScrolled ? 'py-1' : 'py-2'} ${theme === 'dark' ? 'border-white/10 bg-slate-950/40' : 'border-slate-200 bg-white'}`} aria-label="Product categories">
+          <nav className={`category-navigation hidden border-t px-3 transition duration-300 sm:px-6 lg:block lg:px-8 ${isHeaderScrolled ? 'py-1' : 'py-2'} ${theme === 'dark' ? 'border-white/10 bg-slate-950/40 text-slate-200' : 'border-slate-200 bg-white text-slate-800'}`} aria-label="Product categories">
             <div className="mx-auto flex min-w-0 flex-wrap items-center justify-center gap-2">
               {mainCategories.map((category) => <button key={category.id} type="button" data-main-category-toggle onClick={() => selectMainCategory(category.id)} aria-current={String(category.id) === String(selectedMainCategoryId) ? 'true' : undefined} className="category-navigation-item inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition hover:bg-blue-500/10 sm:text-sm">
                 <span className={`category-navigation-icon flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden transition-all duration-300 ${isHeaderScrolled ? 'max-w-0 opacity-0' : 'max-w-7 opacity-100'}`}><CategoryIcon iconUrl={category.iconUrl} className="h-6 w-6" /></span><span className="max-w-[9rem] truncate">{category.name}</span>
@@ -1069,7 +1069,7 @@ function LoginRoleMenu({ compact = false, onNavigate, onOpenChange, triggerLabel
   );
 }
 
-function MainHeaderActions() {
+function MainHeaderActions({ isHomePage = false }: { isHomePage?: boolean }) {
   const { theme } = useThemeContext();
   const location = useLocation();
   const { currency, setCurrency } = useLocaleContext();
@@ -1112,7 +1112,7 @@ function MainHeaderActions() {
       <span className="sr-only">Cart</span>
       {cartItemCount > 0 ? <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white">{cartItemCount}</span> : null}
     </Link> : null}
-    {(isCustomer || isVendor) ? <button type="button" aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} onClick={() => navigate(isVendor ? '/vendor/notifications' : '/customer/notifications')} className="home-header-notification relative inline-flex h-10 w-10 items-center justify-center rounded-full transition">
+    {(isCustomer || isVendor) ? <button type="button" aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} onClick={() => navigate(isVendor ? '/vendor/notifications' : '/customer/notifications')} className={`home-header-notification relative inline-flex h-10 w-10 items-center justify-center rounded-xl transition ${isHomePage ? 'border border-slate-200 bg-white text-slate-800 shadow-sm hover:bg-slate-100' : ''}`}>
       <Bell aria-hidden="true" className="h-4 w-4" />
       {unreadCount > 0 ? <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
     </button> : null}

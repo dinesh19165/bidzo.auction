@@ -892,141 +892,12 @@
   }
 }
 
-.home-page-header {
-  border-color: rgba(255, 255, 255, 0.16) !important;
-  background: linear-gradient(112deg, #082f80 0%, #155eef 70%, #2875f4 100%) !important;
-  color: #fff;
-  box-shadow: 0 8px 24px rgba(7, 26, 61, 0.14);
-}
-
-.home-page-header .header-main-row {
-  min-height: 4.5rem;
-  max-width: 90rem;
-}
-
-.home-page-header .header-logo img {
-  width: clamp(7rem, 11vw, 9.5rem);
-}
-
-.home-page-header .header-logo {
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-}
-
-.home-page-header .mobile-header-icon-control {
-  border-color: #ff7900;
-  background: #ff7900;
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(7, 26, 61, 0.18);
-}
-
-.home-page-header .mobile-header-icon-control:hover {
-  border-color: #e66e00;
-  background: #e66e00;
-}
-
-.home-page-header .home-header-cart,
-.home-page-header .home-header-notification {
-  height: 2.5rem;
-  width: 2.5rem;
-  min-height: 2.5rem;
-  border: 0;
-  border-radius: 9999px;
-  background: #ff7900;
-  padding: 0;
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(7, 26, 61, 0.18);
-}
-
-.home-page-header .home-header-cart:hover,
-.home-page-header .home-header-notification:hover {
-  background: #e66e00;
-  color: #fff;
-}
-
-.home-page-header .home-header-live-auction {
-  border-radius: 9999px;
-  background: #ff7900;
-  color: #fff;
-  box-shadow: 0 3px 10px rgba(7, 26, 61, 0.16);
-}
-
-.home-page-header .home-header-live-auction:hover {
-  background: #e66e00;
-  color: #fff;
-}
-
-.home-page-header .home-header-account {
-  color: #fff;
-}
-
-.home-page-header .home-header-account:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-}
-
-.home-page-header .customer-location-control {
-  border-color: #e2eaf7;
-  background: #fff;
-  color: #071a3d;
-  box-shadow: 0 3px 12px rgba(7, 26, 61, 0.1);
-}
-
-.home-page-header .customer-location-control > svg:first-child {
-  color: #155eef;
-}
-
-.home-page-header .customer-location-control > svg:last-child {
-  color: #071a3d;
-}
-
-.home-page-header .mobile-header-search-row {
-  border-color: #e5ebf5;
-  background: #f8faff;
-}
-
-.home-page-header .mobile-header-search-row [data-header-search] {
-  border-color: #dce5f2;
-  background: #fff;
-  box-shadow: 0 3px 12px rgba(7, 26, 61, 0.08);
-}
-
-.home-page-header .mobile-header-search-row .mobile-header-search-action {
-  color: #071a3d;
-}
-
-.home-page-header .mobile-header-search-row .mobile-header-search-action:hover {
-  background: #eff4fc;
-  color: #155eef;
-}
-
-.home-page-header .mobile-header-search-row input {
-  color: #071a3d;
-}
-
-.home-page-header .mobile-header-search-row input::placeholder {
-  color: #64748b;
-  opacity: 1;
-}
-
-.home-page-header .header-main-row > .hidden.items-center a,
-.home-page-header .header-main-row > .hidden.items-center button {
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #fff;
-}
-
-.home-page-header .category-navigation {
-  border-color: #e5ebf5;
-  background: #fff;
-}
-
-.home-page-header .category-navigation-item {
+.home-page-shell .category-navigation-item {
   color: #1e293b;
 }
 
-.home-page-header .category-navigation-item:hover,
-.home-page-header .category-navigation-item[aria-current="true"] {
+.home-page-shell .category-navigation-item:hover,
+.home-page-shell .category-navigation-item[aria-current="true"] {
   background: #eff5ff;
   color: #155eef;
 }
@@ -1604,40 +1475,6 @@
 }
 
 @media (max-width: 767px) {
-  .home-page-header .header-main-row {
-    min-height: 3.6rem;
-  }
-
-  .home-page-header .header-logo img {
-    width: clamp(7rem, 36vw, 9.25rem);
-  }
-
-  .home-page-header .header-logo {
-    background: transparent;
-    padding: 0 0.75rem;
-  }
-
-  .home-page-header .mobile-location-picker {
-    border-bottom-color: #e7edf7;
-    background: #fff;
-  }
-
-  .home-page-header .mobile-location-picker .customer-location-control {
-    height: 2.45rem;
-    padding-inline: 0.25rem;
-    color: #071a3d;
-  }
-
-  .home-page-header .mobile-location-picker .customer-location-delivery {
-    color: #475569;
-    font-size: 0.78rem;
-  }
-
-  .home-page-header .mobile-location-picker .customer-location-delivery strong {
-    color: #071a3d;
-    font-weight: 700;
-  }
-
   .home-page-shell .customer-home {
     padding-bottom: 1rem;
   }
