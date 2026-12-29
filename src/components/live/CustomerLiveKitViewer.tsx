@@ -44,7 +44,7 @@ function LiveSellingRoomContent({
     || connectionState === ConnectionState.SignalReconnecting;
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950">
+    <div className="absolute inset-0 overflow-hidden bg-slate-950">
       {sellerCamera ? (
         <VideoTrack trackRef={sellerCamera} className="h-full w-full object-contain" />
       ) : (
@@ -171,7 +171,7 @@ export function CustomerLiveKitViewer({
         : 'Connecting';
 
   return (
-    <section aria-label="Live Shopping video" className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
+    <section aria-label="Live Shopping video" className="min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
       <div className="flex shrink-0 items-center gap-2 px-3 py-2">
         <span className={`inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide text-white ${session.status === 'LIVE' ? 'bg-rose-600' : 'bg-amber-500'}`}>
           <span className="h-2 w-2 rounded-full bg-white" />
@@ -193,7 +193,7 @@ export function CustomerLiveKitViewer({
           </span>
         </div>
       </div>
-      <div ref={frameRef} className="relative flex min-h-0 flex-1 items-center justify-center bg-slate-950">
+      <div ref={frameRef} className="relative aspect-video w-full overflow-hidden bg-slate-950">
         {tokenData ? (
           <LiveKitRoom
             key={`${session.id}-${tokenVersion}`}
@@ -218,13 +218,13 @@ export function CustomerLiveKitViewer({
               setConnectionState(ConnectionState.Disconnected);
               setTokenError(error.message || 'Unable to connect to the live stream.');
             }}
-            className="w-full overflow-hidden"
+            className="absolute inset-0 h-full w-full overflow-hidden"
           >
             <LiveSellingRoomContent onConnectionState={updateConnectionState} audioMuted={audioMuted} />
           </LiveKitRoom>
         ) : (
-          <div className="flex aspect-video w-full items-center justify-center px-6 text-center text-sm text-slate-300" role={tokenError ? 'alert' : 'status'}>
-            {tokenError || 'Requesting secure viewer access…'}
+          <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-slate-300" role="status">
+            Requesting secure viewer access…
           </div>
         )}
         <button
@@ -242,7 +242,7 @@ export function CustomerLiveKitViewer({
               setFullscreenError(reason instanceof Error ? reason.message : 'Unable to open fullscreen.');
             });
           }}
-          className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          className="absolute bottom-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           <Maximize aria-hidden="true" className="h-5 w-5" />
         </button>
@@ -252,40 +252,42 @@ export function CustomerLiveKitViewer({
           aria-pressed={audioMuted}
           title={audioMuted ? 'Unmute' : 'Mute'}
           onClick={() => setAudioMuted((muted) => !muted)}
-          className="absolute right-14 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          className="absolute bottom-3 right-14 z-20 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           {audioMuted ? <VolumeX aria-hidden="true" className="h-5 w-5" /> : <Volume2 aria-hidden="true" className="h-5 w-5" />}
         </button>
-      </div>
-      {tokenError ? (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-3 py-2">
-          <p role="alert" className="min-w-0 text-xs text-rose-200">{tokenError}</p>
-          <button
-            type="button"
-            onClick={() => setTokenAttempt((attempt) => attempt + 1)}
-            className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
-          >
-            Retry
-          </button>
-        </div>
-      ) : null}
-      {fullscreenError ? <p className="shrink-0 border-t border-white/10 px-3 py-1.5 text-xs text-amber-200" role="status">{fullscreenError}</p> : null}
-      {connectionState === ConnectionState.Reconnecting
-        || connectionState === ConnectionState.SignalReconnecting ? (
-          <p className="shrink-0 border-t border-white/10 px-3 py-1.5 text-xs text-amber-200" role="status">Reconnecting to the live stream…</p>
+        {tokenError ? (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/80 px-4 text-center">
+            <div>
+              <p role="alert" className="text-sm text-rose-200">{tokenError}</p>
+              <button
+                type="button"
+                onClick={() => setTokenAttempt((attempt) => attempt + 1)}
+                className="mt-3 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
         ) : null}
-      {connectionState === ConnectionState.Disconnected && !tokenError ? (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-3 py-2">
-          <p className="text-xs text-amber-200" role="status">The live stream disconnected.</p>
-          <button
-            type="button"
-            onClick={() => setTokenAttempt((attempt) => attempt + 1)}
-            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
-          >
-            Reconnect
-          </button>
-        </div>
-      ) : null}
+        {connectionState === ConnectionState.Disconnected && !tokenError ? (
+          <div className="absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-7rem)] items-center gap-2 rounded-lg bg-slate-950/80 px-2.5 py-2">
+            <p className="text-xs text-amber-200" role="status">The live stream disconnected.</p>
+            <button
+              type="button"
+              onClick={() => setTokenAttempt((attempt) => attempt + 1)}
+              className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-500"
+            >
+              Reconnect
+            </button>
+          </div>
+        ) : null}
+        {fullscreenError ? (
+          <p className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-7rem)] rounded-lg bg-slate-950/80 px-2.5 py-2 text-xs text-amber-200" role="status">
+            {fullscreenError}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }
