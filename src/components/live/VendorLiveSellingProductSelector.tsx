@@ -21,6 +21,7 @@ type Props = {
   onChange: (selected: SelectedLiveSellingVariant[]) => void;
   existingVariantIds?: number[];
   disabled?: boolean;
+  compact?: boolean;
 };
 
 type Filter = 'ALL' | 'SELECTED' | 'NOT_SELECTED';
@@ -40,6 +41,7 @@ export function VendorLiveSellingProductSelector({
   onChange,
   existingVariantIds = [],
   disabled = false,
+  compact = false,
 }: Props) {
   const [products, setProducts] = useState<VendorProductApiResponse[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -152,16 +154,17 @@ export function VendorLiveSellingProductSelector({
             <h4 className="text-sm font-semibold text-slate-900">Selected variants ({selected.length})</h4>
             <span className="text-xs text-slate-500">Each variant can be selected once.</span>
           </div>
+          <div className={compact ? 'max-h-40 space-y-2 overflow-y-auto pr-1' : 'space-y-3'}>
           {selected.map(({ variant, livePrice }) => {
             const regularPrice = numberPrice(variant.regularPrice);
             const priceError = validateLiveSellingPrice(livePrice, variant.regularPrice);
             const discount = getLiveSellingDiscount(livePrice, variant.regularPrice);
             return (
-              <article key={variant.productVariantId} className="flex flex-col gap-3 rounded-xl border border-blue-100 bg-white p-3 sm:flex-row sm:items-start">
+              <article key={variant.productVariantId} className={`flex flex-col gap-3 rounded-xl border border-blue-100 bg-white ${compact ? 'p-2 sm:flex-row sm:items-center' : 'p-3 sm:flex-row sm:items-start'}`}>
                 <img
                   src={variant.productImage || '/logo.png'}
                   alt=""
-                  className="h-14 w-14 shrink-0 rounded-lg bg-slate-100 object-cover"
+                  className={`${compact ? 'h-10 w-10' : 'h-14 w-14'} shrink-0 rounded-lg bg-slate-100 object-cover`}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-950">{variant.productName}</p>
@@ -174,7 +177,7 @@ export function VendorLiveSellingProductSelector({
                     {' · '}Status {variant.productStatus}
                   </p>
                 </div>
-                <div className="w-full sm:w-48">
+                <div className={`w-full ${compact ? 'sm:w-40' : 'sm:w-48'}`}>
                   <label className="block">
                     <span className="text-xs font-semibold text-slate-700">Live price (₹)</span>
                     <input
@@ -209,6 +212,7 @@ export function VendorLiveSellingProductSelector({
               </article>
             );
           })}
+          </div>
         </div>
       ) : (
         <p className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-500">
@@ -216,7 +220,7 @@ export function VendorLiveSellingProductSelector({
         </p>
       )}
 
-      <Card className="space-y-4 border-slate-200 p-4">
+      <Card className={`space-y-4 border-slate-200 ${compact ? 'p-3' : 'p-4'}`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h4 className="font-semibold text-slate-950">Choose product variants</h4>
@@ -259,7 +263,7 @@ export function VendorLiveSellingProductSelector({
         ) : visibleProducts.length === 0 ? (
           <EmptyState title="No matching products" description="Try another search or selection filter." />
         ) : (
-          <div className="space-y-3">
+          <div className={compact ? 'max-h-[28rem] space-y-2 overflow-y-auto pr-1' : 'space-y-3'}>
             {visibleProducts.map((product) => {
               const isExpanded = expandedProductId === product.id;
               const variants = variantsByProduct[product.id] ?? [];
@@ -273,12 +277,14 @@ export function VendorLiveSellingProductSelector({
                     type="button"
                     onClick={() => expandProduct(product.id)}
                     aria-expanded={isExpanded}
-                    className="flex min-h-16 w-full items-center gap-3 p-3 text-left hover:bg-slate-50"
+                    className={`flex w-full items-center gap-3 text-left hover:bg-slate-50 ${compact ? 'min-h-14 p-2' : 'min-h-16 p-3'}`}
                   >
-                    <img src={getProductImage(product)} alt="" className="h-12 w-12 shrink-0 rounded-lg bg-slate-100 object-cover" />
+                    <img src={getProductImage(product)} alt="" className={`${compact ? 'h-10 w-10' : 'h-12 w-12'} shrink-0 rounded-lg bg-slate-100 object-cover`} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-slate-900">{product.name}</span>
-                      <span className="mt-1 block text-xs text-slate-500">Direct Buy · Product #{product.id}{product.sku ? ` · ${product.sku}` : ''}</span>
+                      <span className="mt-1 block truncate text-xs text-slate-500">
+                        Direct Buy · Product #{product.id} · {formatLiveSellingCurrency(product.price)}{product.sku ? ` · ${product.sku}` : ''}
+                      </span>
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700">
                       {isExpanded ? 'Hide variants' : 'View variants'}
@@ -286,7 +292,7 @@ export function VendorLiveSellingProductSelector({
                     </span>
                   </button>
                   {isExpanded ? (
-                    <div className="space-y-3 border-t border-slate-100 bg-slate-50/70 p-3">
+                    <div className={`space-y-3 border-t border-slate-100 bg-slate-50/70 ${compact ? 'p-2' : 'p-3'}`}>
                       {loadingByProduct[product.id] ? (
                         <SkeletonCard />
                       ) : productError ? (

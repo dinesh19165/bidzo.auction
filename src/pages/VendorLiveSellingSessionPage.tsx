@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarClock, CheckCircle2, Clock3, Package, Pencil, Radio, Save, ShoppingBag, Video } from 'lucide-react';
 import { SectionShell } from '../components/SectionShell';
@@ -75,6 +75,9 @@ export function VendorLiveSellingFormPage() {
   const [scheduledStartAt, setScheduledStartAt] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeStep, setActiveStep] = useState(1);
+  const [fieldErrors, setFieldErrors] = useState<{ title?: string; scheduledStartAt?: string; products?: string }>({});
+  const submissionLock = useRef(false);
 
   useEffect(() => {
     if (!isEditing || !validEditId || editingId === null) return;
@@ -102,6 +105,34 @@ export function VendorLiveSellingFormPage() {
 
   const canEdit = !session || !['LIVE', 'STARTING', 'ENDING', 'ENDED', 'CANCELLED'].includes(session.status);
 
+  const createValidationErrors = () => {
+    const nextErrors: { title?: string; scheduledStartAt?: string; products?: string } = {};
+    if (!title.trim()) nextErrors.title = 'Session title is required.';
+    else if (title.trim().length > 180) nextErrors.title = 'Session title must not exceed 180 characters.';
+    if (scheduledStartAt) {
+      const start = new Date(scheduledStartAt).getTime();
+      if (!Number.isFinite(start) || start <= Date.now()) {
+        nextErrors.scheduledStartAt = 'Choose a scheduled date and time in the future.';
+      }
+    }
+    const invalidPrice = selectedVariants.find(({ variant, livePrice }) =>
+      validateLiveSellingPrice(livePrice, variant.regularPrice) !== null);
+    if (invalidPrice) {
+      nextErrors.products = `${invalidPrice.variant.productName}: ${validateLiveSellingPrice(invalidPrice.livePrice, invalidPrice.variant.regularPrice)}`;
+    }
+    return nextErrors;
+  };
+
+  const continueCreateStep = () => {
+    setError(null);
+    const nextErrors = createValidationErrors();
+    setFieldErrors(nextErrors);
+    const invalidCurrentStep = activeStep === 1
+      ? Boolean(nextErrors.title || nextErrors.scheduledStartAt)
+      : activeStep === 2 && Boolean(nextErrors.products);
+    if (!invalidCurrentStep) setActiveStep((current) => Math.min(4, current + 1));
+  };
+
   if (!validEditId) return <Navigate to="/vendor/live-selling" replace />;
   if (isEditing && !loadingSession && !session) {
     return <PageFrame title="Edit session"><ErrorState title="Session unavailable" description={error ?? 'This session could not be loaded from your vendor account.'} /><Link to="/vendor/live-selling" className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700">Back to sessions</Link></PageFrame>;
@@ -109,6 +140,16 @@ export function VendorLiveSellingFormPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!isEditing && activeStep !== 4) return;
+    if (submissionLock.current) return;
+    if (!isEditing) {
+      const validationErrors = createValidationErrors();
+      setFieldErrors(validationErrors);
+      if (validationErrors.title || validationErrors.scheduledStartAt || validationErrors.products) {
+        setActiveStep(validationErrors.title || validationErrors.scheduledStartAt ? 1 : 2);
+        return;
+      }
+    }
     if (!title.trim()) {
       setError('Session title is required.');
       return;
@@ -135,6 +176,7 @@ export function VendorLiveSellingFormPage() {
       return;
     }
 
+    submissionLock.current = true;
     setSaving(true);
     setError(null);
     let savedSession: LiveSellingSession | null = null;
@@ -163,26 +205,259 @@ export function VendorLiveSellingFormPage() {
       }
       navigate(`/vendor/live-selling/${savedSession.id}`, {
         replace: true,
-        state: failures.length > 0
-          ? { productSetupNotice: `Session saved, but some selected variants were not added: ${failures.join('; ')}` }
-          : undefined,
+        state: {
+          ...(!isEditing ? { successNotice: 'Live Selling session created successfully.' } : {}),
+          ...(failures.length > 0
+            ? { productSetupNotice: `Session saved, but some selected variants were not added: ${failures.join('; ')}` }
+            : {}),
+        },
       });
     } catch (reason) {
       if (savedSession) {
         navigate(`/vendor/live-selling/${savedSession.id}`, {
           replace: true,
-          state: { productSetupNotice: `Session saved, but the selected variants could not be added: ${reason instanceof Error ? reason.message : 'Request failed.'}` },
+          state: {
+            ...(!isEditing ? { successNotice: 'Live Selling session created successfully.' } : {}),
+            productSetupNotice: `Session saved, but the selected variants could not be added: ${reason instanceof Error ? reason.message : 'Request failed.'}`,
+          },
         });
       } else {
         setError(reason instanceof Error ? reason.message : 'Unable to save the Live Selling session.');
       }
     } finally {
+      submissionLock.current = false;
       setSaving(false);
     }
   };
 
   if (loadingSession) {
     return <PageFrame title="Session details"><SkeletonCard /></PageFrame>;
+  }
+
+  if (!isEditing) {
+    const steps = ['Session Details', 'Select Products', 'Live Selling Settings', 'Review & Create'];
+    const selectedProductCount = new Set(selectedVariants.map(({ variant }) => variant.productId)).size;
+    return (
+      <PageFrame title="Create session">
+        <div className="mx-auto w-full max-w-[1080px] space-y-4">
+          <Link to="/vendor/live-selling" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900">
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />Back to sessions
+          </Link>
+          <Card className="overflow-hidden p-0">
+            <div className="border-b border-slate-100 px-4 py-5 sm:px-7">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">New broadcast</p>
+              <h1 className="mt-1 text-2xl font-bold text-slate-950">Create a Live Selling session</h1>
+              <p className="mt-1 text-sm text-slate-500">Complete four short steps to prepare your live session.</p>
+              <ol aria-label="Session creation progress" className="mt-5 flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible">
+                {steps.map((label, index) => {
+                  const stepNumber = index + 1;
+                  const complete = stepNumber < activeStep;
+                  const current = stepNumber === activeStep;
+                  return (
+                    <li key={label} aria-current={current ? 'step' : undefined} className="flex min-w-[9.5rem] flex-1 items-center gap-2">
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${complete ? 'bg-blue-700 text-white' : current ? 'bg-blue-50 text-blue-800 ring-2 ring-blue-600' : 'bg-slate-100 text-slate-500'}`}>
+                        {complete ? <CheckCircle2 aria-hidden="true" className="h-4 w-4" /> : stepNumber}
+                      </span>
+                      <span className={`text-xs font-semibold sm:text-sm ${current ? 'text-blue-800' : complete ? 'text-slate-800' : 'text-slate-500'}`}>{label}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <form onSubmit={submit} className="px-4 py-5 sm:px-7">
+              {error ? <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
+              <div className="min-h-[18rem]">
+                {activeStep === 1 ? (
+                  <section aria-labelledby="step-details-heading">
+                    <div className="mb-5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Step 1 of 4</p>
+                      <h2 id="step-details-heading" className="mt-1 text-xl font-bold text-slate-950">Session details</h2>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block sm:col-span-2">
+                        <span className="mb-1.5 block text-sm font-semibold text-slate-800">Session title <span className="text-rose-600">*</span></span>
+                        <input
+                          required
+                          maxLength={180}
+                          value={title}
+                          onChange={(event) => {
+                            setTitle(event.target.value);
+                            setFieldErrors((current) => ({ ...current, title: undefined }));
+                          }}
+                          aria-invalid={Boolean(fieldErrors.title)}
+                          aria-describedby={fieldErrors.title ? 'session-title-error' : 'session-title-help'}
+                          placeholder="e.g. Weekend home essentials live"
+                          className={`min-h-11 w-full rounded-lg border bg-white px-3 text-sm text-slate-950 outline-none focus:ring-2 ${fieldErrors.title ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'}`}
+                        />
+                        {fieldErrors.title
+                          ? <span id="session-title-error" className="mt-1 block text-xs text-rose-700">{fieldErrors.title}</span>
+                          : <span id="session-title-help" className="mt-1 block text-xs text-slate-500">Maximum 180 characters.</span>}
+                      </label>
+                      <label className="block sm:col-span-2">
+                        <span className="mb-1.5 block text-sm font-semibold text-slate-800">Description <span className="font-normal text-slate-500">(optional)</span></span>
+                        <textarea
+                          value={description}
+                          onChange={(event) => setDescription(event.target.value)}
+                          rows={3}
+                          placeholder="What can viewers expect from this live session?"
+                          className="w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-950 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1.5 block text-sm font-semibold text-slate-800">Schedule date and time <span className="font-normal text-slate-500">(optional)</span></span>
+                        <span className="relative block">
+                          <CalendarClock aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="datetime-local"
+                            value={scheduledStartAt}
+                            onChange={(event) => {
+                              setScheduledStartAt(event.target.value);
+                              setFieldErrors((current) => ({ ...current, scheduledStartAt: undefined }));
+                            }}
+                            min={localDateTimeInput(new Date(Date.now() + 60_000).toISOString())}
+                            aria-invalid={Boolean(fieldErrors.scheduledStartAt)}
+                            aria-describedby={fieldErrors.scheduledStartAt ? 'schedule-error' : 'schedule-help'}
+                            className={`min-h-11 w-full rounded-lg border bg-white pl-10 pr-3 text-sm text-slate-950 outline-none focus:ring-2 ${fieldErrors.scheduledStartAt ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'}`}
+                          />
+                        </span>
+                        {fieldErrors.scheduledStartAt
+                          ? <span id="schedule-error" className="mt-1 block text-xs text-rose-700">{fieldErrors.scheduledStartAt}</span>
+                          : <span id="schedule-help" className="mt-1 block text-xs text-slate-500">Leave blank to create a draft; a chosen time must be in the future.</span>}
+                      </label>
+                      <div className="flex items-center rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-900 sm:mt-6">
+                        Session status is assigned by the Live Selling API based on your schedule.
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeStep === 2 ? (
+                  <section aria-labelledby="step-products-heading">
+                    <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Step 2 of 4</p>
+                        <h2 id="step-products-heading" className="mt-1 text-xl font-bold text-slate-950">Select products</h2>
+                        <p className="mt-1 text-sm text-slate-500">Choose published Direct Buy products and eligible variants.</p>
+                      </div>
+                      <span className="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-800">
+                        {selectedProductCount} product{selectedProductCount === 1 ? '' : 's'} · {selectedVariants.length} variant{selectedVariants.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    {fieldErrors.products ? <p role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{fieldErrors.products}</p> : null}
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <VendorLiveSellingProductSelector
+                        selected={selectedVariants}
+                        onChange={(variants) => {
+                          setSelectedVariants(variants);
+                          setFieldErrors((current) => ({ ...current, products: undefined }));
+                        }}
+                        existingVariantIds={existingVariantIds}
+                        disabled={!canEdit}
+                        compact
+                      />
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeStep === 3 ? (
+                  <section aria-labelledby="step-settings-heading">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Step 3 of 4</p>
+                    <h2 id="step-settings-heading" className="mt-1 text-xl font-bold text-slate-950">Live Selling settings</h2>
+                    <p className="mt-1 text-sm text-slate-500">Current server policy is read-only; these values are applied automatically.</p>
+                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-900">Initial duration</p>
+                        <p className="mt-1 text-lg font-bold text-blue-800">30 minutes</p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-900">Extension duration</p>
+                        <p className="mt-1 text-lg font-bold text-blue-800">15 minutes</p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-900">Maximum extensions</p>
+                        <p className="mt-1 text-lg font-bold text-blue-800">2 · maximum total 60 minutes</p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <p className="text-sm font-semibold text-slate-900">Automatic extension</p>
+                        <p className="mt-1 text-sm text-slate-600">Off · extensions are started by the vendor.</p>
+                      </div>
+                    </div>
+                    <p className="mt-4 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                      These settings are enforced by the backend. The create-session request accepts title, description, and scheduled start only; this form sends no timing overrides.
+                    </p>
+                  </section>
+                ) : null}
+
+                {activeStep === 4 ? (
+                  <section aria-labelledby="step-review-heading">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">Step 4 of 4</p>
+                    <h2 id="step-review-heading" className="mt-1 text-xl font-bold text-slate-950">Review &amp; create</h2>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Session details</p>
+                        <p className="mt-2 font-semibold text-slate-950">{title}</p>
+                        <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{description || 'No description provided.'}</p>
+                        <p className="mt-3 text-sm text-slate-700">
+                          {scheduledStartAt
+                            ? new Date(scheduledStartAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+                            : 'Draft · no scheduled start'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 bg-white p-4">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Session policy</p>
+                        <p className="mt-2 text-sm text-slate-700">30-minute initial session · 15-minute manual extensions · up to 2 extensions · 60-minute maximum.</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-semibold text-slate-950">Selected products and variants</h3>
+                        <span className="text-xs text-slate-500">{selectedProductCount} product{selectedProductCount === 1 ? '' : 's'} · {selectedVariants.length} variant{selectedVariants.length === 1 ? '' : 's'}</span>
+                      </div>
+                      {selectedVariants.length === 0 ? (
+                        <p className="mt-2 text-sm text-slate-600">No variants selected. You can add products from the session details page before starting the broadcast.</p>
+                      ) : (
+                        <ul className="mt-3 divide-y divide-slate-100">
+                          {selectedVariants.map(({ variant, livePrice }) => (
+                            <li key={variant.productVariantId} className="flex items-center gap-3 py-2">
+                              <img src={variant.productImage || '/logo.png'} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-slate-100 object-cover" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-semibold text-slate-900">{variant.productName}</span>
+                                <span className="block truncate text-xs text-slate-500">{variant.variantName || `Variant #${variant.productVariantId}`} · SKU {variant.sku || '—'}</span>
+                              </span>
+                              <span className="shrink-0 text-sm font-semibold text-slate-900">{formatLiveSellingCurrency(Number(livePrice))}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+
+              <div className="sticky bottom-0 -mx-4 mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:static sm:mx-0 sm:flex-row sm:justify-between sm:bg-transparent sm:px-0 sm:pb-0">
+                {activeStep === 1 ? (
+                  <Link to="/vendor/live-selling" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</Link>
+                ) : (
+                  <SecondaryButton type="button" onClick={() => { setError(null); setActiveStep((current) => Math.max(1, current - 1)); }}>
+                    Back
+                  </SecondaryButton>
+                )}
+                {activeStep < 4 ? (
+                  <PrimaryButton type="button" onClick={continueCreateStep} icon={<CheckCircle2 aria-hidden="true" className="h-4 w-4" />}>
+                    Continue
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton type="submit" disabled={saving || !canEdit} icon={<Save aria-hidden="true" className="h-4 w-4" />}>
+                    {saving ? 'Creating session…' : 'Create session'}
+                  </PrimaryButton>
+                )}
+              </div>
+            </form>
+          </Card>
+        </div>
+      </PageFrame>
+    );
   }
 
   return (
@@ -253,7 +528,9 @@ export function VendorLiveSellingSessionPage() {
   const { sessionId: sessionIdParam } = useParams();
   const sessionId = Number(sessionIdParam);
   const location = useLocation();
-  const productSetupNotice = (location.state as { productSetupNotice?: unknown } | null)?.productSetupNotice;
+  const navigationState = location.state as { productSetupNotice?: unknown; successNotice?: unknown } | null;
+  const productSetupNotice = navigationState?.productSetupNotice;
+  const successNotice = navigationState?.successNotice;
   const [session, setSession] = useState<LiveSellingSession | null>(null);
   const [products, setProducts] = useState<LiveSellingSessionProduct[]>([]);
   const [vendorProducts, setVendorProducts] = useState<VendorProductApiResponse[]>([]);
@@ -514,6 +791,7 @@ export function VendorLiveSellingSessionPage() {
         </div>
       </div>
       {(products.length === 0 || sessionProductsError) && !isTerminal ? <p className="text-sm text-amber-800">Session start is disabled until at least one valid product variant can be attached and confirmed.</p> : null}
+      {typeof successNotice === 'string' ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{successNotice}</div> : null}
       {productSetupMessage ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{productSetupMessage}</div> : null}
 
       {actionError ? <div role="alert"><ErrorState title="Action could not be completed" description={actionError} /></div> : null}
