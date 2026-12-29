@@ -6,6 +6,7 @@ export interface PublicSeller {
   id: number;
   companyName?: string | null;
   name?: string | null;
+  location?: string | null;
   city?: string | null;
   state?: string | null;
   verified: boolean;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize } from 'lucide-react';
+import { Clock3, Eye, Maximize, Volume2, VolumeX } from 'lucide-react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -19,14 +19,18 @@ import { validateLiveSellingViewerToken } from '../../utils/customerLiveShopping
 type Props = {
   session: LiveSellingSession;
   customerId: string | number;
+  viewerCount: number | null;
+  countdown: string;
   onViewerCount: (count: number) => void;
   onPresenceError: (message: string | null) => void;
 };
 
 function LiveSellingRoomContent({
   onConnectionState,
+  audioMuted,
 }: {
   onConnectionState: (state: ConnectionState) => void;
+  audioMuted: boolean;
 }) {
   const connectionState = useConnectionState();
   const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: true });
@@ -54,7 +58,7 @@ function LiveSellingRoomContent({
                 : 'Connecting to the live stream…'}
         </div>
       )}
-      <RoomAudioRenderer />
+      <RoomAudioRenderer muted={audioMuted} />
     </div>
   );
 }
@@ -62,6 +66,8 @@ function LiveSellingRoomContent({
 export function CustomerLiveKitViewer({
   session,
   customerId,
+  viewerCount,
+  countdown,
   onViewerCount,
   onPresenceError,
 }: Props) {
@@ -73,6 +79,7 @@ export function CustomerLiveKitViewer({
   const [connected, setConnected] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const [tokenAttempt, setTokenAttempt] = useState(0);
+  const [audioMuted, setAudioMuted] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const sessionId = session.id;
   const sessionRoomName = session.roomName;
@@ -169,14 +176,24 @@ export function CustomerLiveKitViewer({
   return (
     <section aria-label="Live Shopping video" className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <span className="inline-flex items-center gap-2 rounded-full bg-rose-600 px-3 py-1 text-xs font-bold tracking-wide text-white">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
-          LIVE
+        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold tracking-wide text-white ${session.status === 'LIVE' ? 'bg-rose-600' : 'bg-amber-500'}`}>
+          <span className="h-2 w-2 rounded-full bg-white" />
+          {session.status === 'LIVE' ? 'LIVE' : 'STARTING'}
         </span>
-        <span className="inline-flex items-center gap-2 text-sm text-slate-300" role="status" aria-live="polite">
-          <span className={`h-2 w-2 rounded-full ${connectionState === ConnectionState.Connected ? 'bg-emerald-400' : connectionState === ConnectionState.Disconnected ? 'bg-rose-400' : 'bg-amber-400'}`} />
-          {statusText}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-300">
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            {viewerCount ?? '—'}
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-300">
+            <Clock3 className="h-4 w-4 text-amber-300" aria-hidden="true" />
+            {countdown}
+          </span>
+          <span className="inline-flex items-center gap-2 text-sm text-slate-300" role="status" aria-live="polite">
+            <span className={`h-2 w-2 rounded-full ${connectionState === ConnectionState.Connected ? 'bg-emerald-400' : connectionState === ConnectionState.Disconnected ? 'bg-rose-400' : 'bg-amber-400'}`} />
+            {statusText}
+          </span>
+        </div>
       </div>
       <div ref={frameRef} className="relative bg-slate-950">
         {tokenData ? (
@@ -205,7 +222,7 @@ export function CustomerLiveKitViewer({
             }}
             className="overflow-hidden"
           >
-            <LiveSellingRoomContent onConnectionState={updateConnectionState} />
+            <LiveSellingRoomContent onConnectionState={updateConnectionState} audioMuted={audioMuted} />
           </LiveKitRoom>
         ) : (
           <div className="flex aspect-video items-center justify-center px-6 text-center text-sm text-slate-300" role={tokenError ? 'alert' : 'status'}>
@@ -230,6 +247,16 @@ export function CustomerLiveKitViewer({
           className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
         >
           <Maximize aria-hidden="true" className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          aria-label={audioMuted ? 'Unmute live audio' : 'Mute live audio'}
+          aria-pressed={audioMuted}
+          title={audioMuted ? 'Unmute' : 'Mute'}
+          onClick={() => setAudioMuted((muted) => !muted)}
+          className="absolute right-14 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+        >
+          {audioMuted ? <VolumeX aria-hidden="true" className="h-5 w-5" /> : <Volume2 aria-hidden="true" className="h-5 w-5" />}
         </button>
       </div>
       {tokenError || presenceError || fullscreenError ? (
