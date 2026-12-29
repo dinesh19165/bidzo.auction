@@ -5,13 +5,10 @@ import {
   BadgeCheck,
   Clock3,
   Eye,
-  Flag,
-  Heart,
   MapPin,
   MessageCircle,
   Radio,
   Send,
-  Share2,
   ShoppingBag,
   ShoppingCart,
   Store,
@@ -37,7 +34,6 @@ import DeliveryAddressSelector from '../components/checkout/DeliveryAddressSelec
 import { hasVerifiedCoordinates } from '../components/checkout/DeliveryLocationPicker';
 import { CustomerLiveKitViewer } from '../components/live/CustomerLiveKitViewer';
 import { useAuth } from '../context/AuthContext';
-import { useWishlist } from '../context/WishlistContext';
 import { formatLiveSellingCurrency } from '../utils/liveSelling';
 import {
   formatLiveSellingCountdown,
@@ -282,7 +278,6 @@ export function CustomerLiveShoppingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, authReady } = useAuth();
-  const { getItem, isPending: isWishlistPending, toggle: toggleWishlist } = useWishlist();
   const [session, setSession] = useState<LiveSellingSession | null>(null);
   const [products, setProducts] = useState<EnrichedProduct[]>([]);
   const [seller, setSeller] = useState<PublicSellerProfile | null>(null);
@@ -299,7 +294,7 @@ export function CustomerLiveShoppingPage() {
   const [chatInput, setChatInput] = useState('');
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatSending, setChatSending] = useState(false);
-  const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'reconnecting' | 'disconnected'>('connecting');
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
   const [presenceError, setPresenceError] = useState<string | null>(null);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
@@ -307,10 +302,11 @@ export function CustomerLiveShoppingPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [deliveryState, setDeliveryState] = useState<DeliveryState>({ status: 'idle' });
   const [showAddressSelector, setShowAddressSelector] = useState(false);
-  const [quickActionError, setQuickActionError] = useState<string | null>(null);
   const [countdownNow, setCountdownNow] = useState(Date.now());
   const refreshSequence = useRef(0);
   const hasLoaded = useRef(false);
+  const liveProductsRef = useRef<EnrichedProduct[]>([]);
+  const realtimeEverConnected = useRef(false);
   const purchasePending = useRef(false);
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
@@ -318,8 +314,10 @@ export function CustomerLiveShoppingPage() {
     const sequence = ++refreshSequence.current;
     if (!hasLoaded.current) setLoading(true);
     try {
-      const [nextSession, sessionProducts, viewerResult, chat] = await Promise.all([
-        getLiveSellingSession(sessionId),
+      const nextSession = await getLiveSellingSession(sessionId);
+      if (sequence !== refreshSequence.current) return;
+      setSession(nextSession);
+      const [sessionProducts, viewerResult, chat] = await Promise.all([
         getLiveSellingSessionProducts(sessionId),
         getLiveSellingViewerCount(sessionId)
           .then((result) => ({ result, error: null }))
@@ -340,19 +338,11 @@ export function CustomerLiveShoppingPage() {
           };
         }
       }));
-      let nextSeller: PublicSellerProfile | null = null;
-      let nextSellerError: string | null = null;
-      try {
-        nextSeller = await getPublicSellerById(nextSession.vendorId);
-      } catch (reason: unknown) {
-        nextSellerError = messageFrom(reason, 'Unable to load seller profile.');
-      }
       if (sequence !== refreshSequence.current) return;
       hasLoaded.current = true;
       setSession(nextSession);
       setProducts(enriched);
-      setSeller(nextSeller);
-      setSellerError(nextSellerError);
+      liveProductsRef.current = enriched.filter((item) => item.details?.isDirectBuy === true);
       setMessages(chat);
       setViewerCount(viewerResult.result?.viewerCount ?? null);
       setPresenceError(viewerResult.error);
@@ -380,6 +370,11 @@ export function CustomerLiveShoppingPage() {
     setSession(null);
     setProducts([]);
     setSeller(null);
+    setSellerError(null);
+    liveProductsRef.current = [];
+    realtimeEverConnected.current = false;
+    setRealtimeStatus('connecting');
+    setRealtimeError(null);
     setMessages([]);
     setPageError(null);
     if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
@@ -392,6 +387,31 @@ export function CustomerLiveShoppingPage() {
       refreshSequence.current += 1;
     };
   }, [loadSessionData, sessionId]);
+
+  const sellerVendorId = session?.vendorId;
+  const sellerSessionId = session?.id;
+
+  useEffect(() => {
+    if (sellerSessionId !== sessionId || sellerVendorId === undefined) return undefined;
+    let active = true;
+    setSeller(null);
+    setSellerError(null);
+    getPublicSellerById(sellerVendorId)
+      .then((profile) => {
+        if (active) {
+          setSeller(profile);
+          setSellerError(null);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setSellerError(messageFrom(reason, 'Unable to load seller profile.'));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [sellerSessionId, sellerVendorId, sessionId]);
 
   useEffect(() => {
     if (!session || isLiveSellingSessionEnded(session) || session.status === 'ENDING') return undefined;
@@ -414,11 +434,6 @@ export function CustomerLiveShoppingPage() {
   const isLive = session?.status === 'LIVE';
   const stockRemaining = selectedProduct ? remainingStock(selectedProduct) : 0;
   const livePrice = selectedProduct?.livePrice ?? null;
-  const wishlistParams = selectedProduct
-    ? { itemType: 'PRODUCT' as const, productId: selectedProduct.productId }
-    : null;
-  const wishlistItem = wishlistParams ? getItem(wishlistParams) : undefined;
-
   useEffect(() => {
     const chatList = chatListRef.current;
     if (chatList) chatList.scrollTop = chatList.scrollHeight;
@@ -470,9 +485,11 @@ export function CustomerLiveShoppingPage() {
 
   const handleRealtimeEvent = useCallback((event: LiveSellingRealtimeEvent) => {
     if (event.event === 'connected') {
-      setRealtimeConnected(true);
+      const recovering = realtimeEverConnected.current;
+      realtimeEverConnected.current = true;
+      setRealtimeStatus('connected');
       setRealtimeError(null);
-      void loadSessionData();
+      if (recovering) void loadSessionData();
       return;
     }
     if (event.event === 'chat') {
@@ -493,14 +510,14 @@ export function CustomerLiveShoppingPage() {
       const updatedSession = readSession(event.data);
       if (updatedSession) {
         setSession(updatedSession);
-        if (event.event === 'session-ended') setRealtimeConnected(false);
+        if (event.event === 'session-ended') setRealtimeStatus('disconnected');
       }
       return;
     }
     if (event.event === 'product-pinned') {
       const payload = record(event.data);
       const pinnedId = payload?.id;
-      if (typeof pinnedId === 'number' && liveProducts.some((item) => item.id === pinnedId)) {
+      if (typeof pinnedId === 'number' && liveProductsRef.current.some((item) => item.id === pinnedId)) {
         setSession((current) => current
           ? { ...current, pinnedSessionProductId: pinnedId }
           : current);
@@ -510,11 +527,12 @@ export function CustomerLiveShoppingPage() {
     if (event.event === 'product-pinned' || event.event === 'stock-updated') {
       void loadSessionData();
     }
-  }, [liveProducts, loadSessionData, onViewerCount]);
+  }, [loadSessionData, onViewerCount]);
 
   useEffect(() => {
-    if (!isCustomer || !session || (session.status !== 'LIVE' && session.status !== 'STARTING')) {
-      setRealtimeConnected(false);
+    if (!isCustomer || !session || session.id !== sessionId
+      || (session.status !== 'LIVE' && session.status !== 'STARTING')) {
+      setRealtimeStatus('disconnected');
       return undefined;
     }
     const controller = new AbortController();
@@ -524,7 +542,7 @@ export function CustomerLiveShoppingPage() {
 
     const connect = async () => {
       while (active && !controller.signal.aborted) {
-        setRealtimeConnected(false);
+        setRealtimeStatus(realtimeEverConnected.current ? 'reconnecting' : 'connecting');
         try {
           await consumeLiveSellingSessionEvents(
             sessionId,
@@ -534,9 +552,13 @@ export function CustomerLiveShoppingPage() {
         } catch (reason: unknown) {
           if (!active || controller.signal.aborted) return;
           setRealtimeError(messageFrom(reason, 'Live updates disconnected.'));
-          if (reason instanceof ApiError && [401, 403].includes(reason.status)) return;
+          if (reason instanceof ApiError && [401, 403].includes(reason.status)) {
+            setRealtimeStatus('disconnected');
+            return;
+          }
         }
         if (!active || controller.signal.aborted) return;
+        setRealtimeStatus(realtimeEverConnected.current ? 'reconnecting' : 'connecting');
         await new Promise<void>((resolve) => {
           const finish = () => {
             controller.signal.removeEventListener('abort', stopWaiting);
@@ -588,38 +610,6 @@ export function CustomerLiveShoppingPage() {
       setChatError(messageFrom(reason, 'Unable to send your message.'));
     } finally {
       setChatSending(false);
-    }
-  };
-
-  const handleWishlist = async () => {
-    if (!selectedProduct || !wishlistParams) return;
-    if (!isCustomer) {
-      navigate('/login', { state: { role: 'customer', returnTo } });
-      return;
-    }
-    setQuickActionError(null);
-    try {
-      await toggleWishlist(wishlistParams);
-    } catch (reason: unknown) {
-      setQuickActionError(messageFrom(reason, 'Unable to update your wishlist.'));
-    }
-  };
-
-  const handleShare = async () => {
-    if (!session) return;
-    setQuickActionError(null);
-    const url = new URL(`/live-selling/${session.id}`, window.location.origin).toString();
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: session.title, url });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        throw new Error('Sharing is not available in this browser.');
-      }
-    } catch (reason: unknown) {
-      if (reason instanceof Error && reason.name === 'AbortError') return;
-      setQuickActionError(messageFrom(reason, 'Unable to share this session.'));
     }
   };
 
@@ -768,7 +758,7 @@ export function CustomerLiveShoppingPage() {
   if (!authReady) {
     return <main className="min-h-[60vh] bg-[#f2f5ff] px-4 py-12 text-center text-slate-600">Checking your sign-in status…</main>;
   }
-  if (loading && !session) {
+  if (loading && (!session || session.id !== sessionId)) {
     return <main className="min-h-[60vh] bg-[#f2f5ff] px-4 py-12 text-center text-slate-600">Loading live shopping session…</main>;
   }
   if (pageError || !session) {
@@ -862,14 +852,32 @@ export function CustomerLiveShoppingPage() {
           </div>
 
           <aside className="order-3 min-w-0 md:order-2 md:col-start-2 md:row-start-1 xl:order-none xl:col-start-2 xl:row-start-1">
-            <section aria-labelledby="live-chat-heading" className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <section aria-labelledby="live-chat-heading" className="flex h-full min-h-[22rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:min-h-0">
               <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3">
                 <h2 id="live-chat-heading" className="flex items-center gap-2 font-semibold text-[#102248]">
                   <MessageCircle className="h-5 w-5 shrink-0 text-blue-700" aria-hidden="true" />
                   Live chat
                 </h2>
-                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${realtimeConnected ? 'bg-emerald-50 text-emerald-700' : realtimeError ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
-                  {realtimeConnected ? 'Connected' : realtimeError ? 'Reconnecting' : isCustomer ? 'Connecting' : 'Sign in'}
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${
+                    realtimeStatus === 'connected'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : realtimeStatus === 'reconnecting'
+                        ? 'bg-amber-50 text-amber-800'
+                        : realtimeStatus === 'disconnected'
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {realtimeStatus === 'connecting'
+                    ? 'Connecting…'
+                    : realtimeStatus === 'connected'
+                      ? 'Connected'
+                      : realtimeStatus === 'reconnecting'
+                        ? 'Reconnecting…'
+                        : 'Disconnected'}
                 </span>
               </header>
               <div ref={chatListRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3" aria-live="polite">
@@ -884,7 +892,7 @@ export function CustomerLiveShoppingPage() {
                   </article>
                 ))}
               </div>
-              {realtimeError ? <p className="border-t border-slate-200 px-3 py-1.5 text-xs text-amber-800" role="status">Chat reconnecting; messages refresh when connected.</p> : null}
+              {realtimeError ? <p className="border-t border-slate-200 px-3 py-1.5 text-xs text-amber-800" role="status">{realtimeError}</p> : null}
               {chatError ? <p className="px-3 py-1.5 text-xs text-rose-700" role="alert">{chatError}</p> : null}
               {isCustomer && isLive ? (
                 <form onSubmit={(event) => void submitChat(event)} className="flex shrink-0 gap-2 border-t border-slate-200 p-2.5">
@@ -1084,47 +1092,51 @@ export function CustomerLiveShoppingPage() {
 
       </div>
 
-      <div className="mt-3 grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:auto-rows-[11rem] xl:grid-cols-4">
-          <section aria-labelledby="seller-profile-heading" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm xl:h-full xl:overflow-hidden">
+      <div className="mt-3 grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-labelledby="seller-profile-heading" className="h-full min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-800">
-                <Store className="h-5 w-5" aria-hidden="true" />
+                {sessionSellerName
+                  ? <span className="text-sm font-bold" aria-hidden="true">{sessionSellerName.trim().slice(0, 1).toUpperCase()}</span>
+                  : <Store className="h-5 w-5" aria-hidden="true" />}
               </div>
               <div className="min-w-0">
                 <h2 id="seller-profile-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-500">Seller profile</h2>
                 <div className="mt-1 flex items-center gap-2">
-                  <p className="truncate font-semibold text-[#102248]">{sessionSellerName || 'Seller information unavailable'}</p>
+                  <p className="truncate font-semibold text-[#102248]">
+                    {sessionSellerName
+                      || (seller ? 'Seller information unavailable' : sellerError ? 'Seller profile could not be loaded' : 'Loading seller profile…')}
+                  </p>
                   {seller?.verified ? <BadgeCheck className="h-4 w-4 shrink-0 text-blue-600" aria-label="Verified seller" /> : null}
                 </div>
                 {seller?.location ? <p className="mt-1 flex items-center gap-1 text-xs text-slate-600"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{seller.location}</p> : null}
               </div>
             </div>
-            {session.description ? <p className="mt-2 line-clamp-2 whitespace-pre-line text-xs leading-4 text-slate-600">{session.description}</p> : null}
+            {sellerError ? <p className="mt-2 line-clamp-2 text-xs text-amber-800" role="status">{sellerError}</p> : null}
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-              {seller ? <span>{seller.productCount} listed products</span> : sellerError ? <span>Seller profile unavailable</span> : <span>Seller profile loading</span>}
+              {seller ? <span>{seller.productCount} listed products</span> : sellerError ? <span>Seller profile could not be loaded</span> : <span>Seller profile loading</span>}
               <span className="rounded-full bg-slate-100 px-2.5 py-1">Session {session.status.toLowerCase()}</span>
             </div>
           </section>
 
-          <section aria-labelledby="session-highlights-heading" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm xl:h-full xl:overflow-hidden">
+          <section aria-labelledby="session-highlights-heading" className="h-full min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <h2 id="session-highlights-heading" className="text-sm font-semibold text-[#102248]">Session highlights</h2>
-              {liveProducts.length > 3 ? <span className="shrink-0 text-[11px] text-slate-500">+{liveProducts.length - 3}</span> : null}
             </div>
             {liveProducts.length === 0 ? (
               <p className="mt-3 text-xs text-slate-500">No eligible product highlights are available.</p>
             ) : (
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {liveProducts.slice(0, 3).map((product) => (
+              <div className="mt-2 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2">
+                {liveProducts.map((product) => (
                   <button
                     key={product.id}
                     type="button"
                     onClick={() => setSelectedProductId(product.id)}
                     aria-pressed={selectedProduct?.id === product.id}
                     title={product.details?.title || 'Product details unavailable'}
-                    className={`min-w-0 overflow-hidden rounded-lg border text-left ${product.id === session.pinnedSessionProductId ? 'border-amber-400 ring-1 ring-amber-100' : selectedProduct?.id === product.id ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'}`}
+                    className={`min-w-0 rounded-lg border p-1 text-left ${product.id === session.pinnedSessionProductId ? 'border-amber-400 ring-1 ring-amber-100' : selectedProduct?.id === product.id ? 'border-blue-300 ring-1 ring-blue-100' : 'border-slate-200'}`}
                   >
-                    <span className="relative block aspect-[4/3] bg-slate-50">
+                    <span className="relative block aspect-[4/3] overflow-hidden rounded-md bg-slate-50">
                       {product.details?.image ? (
                         <img src={product.details.image} alt={product.details.title} className="h-full w-full object-contain" />
                       ) : (
@@ -1135,66 +1147,22 @@ export function CustomerLiveShoppingPage() {
                       {product.id === session.pinnedSessionProductId ? <span className="absolute left-1 top-1 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#102248]">Pinned</span> : null}
                       {isLive ? <span className="absolute bottom-1 left-1 rounded bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">Live</span> : null}
                     </span>
-                    <span className="block truncate px-1.5 py-1 text-[10px] font-semibold text-[#102248]">{product.details?.title || 'Product unavailable'}</span>
+                    <span className="block break-words px-1 py-1 text-[10px] leading-4 font-semibold text-[#102248]">{product.details?.title || 'Product unavailable'}</span>
                   </button>
                 ))}
               </div>
             )}
           </section>
 
-          <section aria-labelledby="quick-actions-heading" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm xl:h-full xl:overflow-hidden">
-            <h2 id="quick-actions-heading" className="text-sm font-semibold text-[#102248]">Quick actions</h2>
-            <div className="mt-3 grid grid-cols-4 gap-1.5">
-              <button
-                type="button"
-                disabled
-                title="The cart API cannot retain the selected Live Selling variant and live price."
-                aria-label="Add to Cart unavailable for live session pricing"
-                className="inline-flex min-h-[4rem] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-1 py-2 text-center text-[10px] font-semibold leading-3 text-slate-500 disabled:cursor-not-allowed sm:text-[11px]"
-              >
-                <ShoppingCart className="h-5 w-5 shrink-0" aria-hidden="true" />
-                Add to Cart
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleWishlist()}
-                disabled={!selectedProduct || Boolean(wishlistParams && isWishlistPending(wishlistParams))}
-                className="inline-flex min-h-[4rem] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 px-1 py-2 text-center text-[10px] font-semibold leading-3 text-[#102248] hover:bg-slate-50 disabled:opacity-50 sm:text-[11px]"
-              >
-                <Heart className={`h-5 w-5 shrink-0 ${wishlistItem ? 'fill-rose-500 text-rose-500' : 'text-blue-700'}`} aria-hidden="true" />
-                {wishlistItem ? 'Wishlisted' : 'Add to Wishlist'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleShare()}
-                className="inline-flex min-h-[4rem] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 px-1 py-2 text-center text-[10px] font-semibold leading-3 text-[#102248] hover:bg-slate-50 sm:text-[11px]"
-              >
-                <Share2 className="h-5 w-5 shrink-0 text-blue-700" aria-hidden="true" />
-                Share
-              </button>
-              <button
-                type="button"
-                disabled
-                title="No customer report endpoint is available for Live Selling sessions."
-                aria-label="Report unavailable for Live Selling sessions"
-                className="inline-flex min-h-[4rem] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-1 py-2 text-center text-[10px] font-semibold leading-3 text-slate-500 disabled:cursor-not-allowed sm:text-[11px]"
-              >
-                <Flag className="h-5 w-5 shrink-0" aria-hidden="true" />
-                Report
-              </button>
-            </div>
-            {quickActionError ? <p className="mt-3 text-sm text-rose-700" role="alert">{quickActionError}</p> : null}
-          </section>
-
-          <section aria-labelledby="live-promo-heading" className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-[#102248] p-3 text-white shadow-sm xl:h-full">
+          <section aria-labelledby="live-promo-heading" className="flex h-full min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-[#102248] p-3 text-white shadow-sm">
             <div className="flex min-w-0 items-start justify-between gap-2">
               <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold text-amber-300">
-                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                BIDZO Live
-              </span>
-              <h2 id="live-promo-heading" className="mt-2 text-base font-bold leading-tight">BIDZO Live Shopping</h2>
-              <p className="mt-1 text-xs leading-4 text-blue-100">Watch live sessions and shop products selected by sellers.</p>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-1 text-[10px] font-semibold text-amber-300">
+                  <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                  BIDZO Live
+                </span>
+                <h2 id="live-promo-heading" className="mt-2 text-base font-bold leading-tight">BIDZO Live Shopping</h2>
+                <p className="mt-1 text-xs leading-4 text-blue-100">Watch live sessions and shop products selected by sellers.</p>
               </div>
               <ShoppingBag aria-hidden="true" className="mt-1 h-10 w-10 shrink-0 text-amber-300" />
             </div>

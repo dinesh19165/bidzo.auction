@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clock3, Eye, Maximize, Volume2, VolumeX } from 'lucide-react';
+import { Clock3, Eye, LoaderCircle, Maximize, Volume2, VolumeX } from 'lucide-react';
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -35,29 +35,46 @@ function LiveSellingRoomContent({
   const connectionState = useConnectionState();
   const cameraTracks = useTracks([Track.Source.Camera], { onlySubscribed: true });
   const sellerCamera = cameraTracks.find((track) => !track.participant.isLocal);
+  const hasSellerCamera = Boolean(sellerCamera);
+  const [showTrackStatus, setShowTrackStatus] = useState(false);
 
   useEffect(() => {
     onConnectionState(connectionState);
   }, [connectionState, onConnectionState]);
+
+  useEffect(() => {
+    if (hasSellerCamera) {
+      setShowTrackStatus(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setShowTrackStatus(true), 600);
+    return () => window.clearTimeout(timer);
+  }, [hasSellerCamera]);
 
   const reconnecting = connectionState === ConnectionState.Reconnecting
     || connectionState === ConnectionState.SignalReconnecting;
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-slate-950">
-      {sellerCamera ? (
-        <VideoTrack trackRef={sellerCamera} className="h-full w-full object-contain" />
-      ) : (
-        <div className="flex h-full items-center justify-center px-6 text-center text-sm text-slate-300" aria-live="polite">
-          {reconnecting
-            ? 'Reconnecting to the live stream…'
-            : connectionState === ConnectionState.Connected
-              ? 'Connected. Waiting for seller video…'
-              : connectionState === ConnectionState.Disconnected
-                ? 'Disconnected from the live stream.'
-                : 'Connecting to the live stream…'}
+      {sellerCamera ? <VideoTrack trackRef={sellerCamera} className="h-full w-full object-contain" /> : null}
+      {!sellerCamera ? (
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-slate-300" aria-live="polite">
+          {connectionState !== ConnectionState.Disconnected ? (
+            <LoaderCircle className="h-5 w-5 animate-spin text-amber-300" aria-hidden="true" />
+          ) : null}
+          {showTrackStatus ? (
+            connectionState === ConnectionState.Connected
+              ? <span>Waiting for seller video…</span>
+              : <span>
+                {reconnecting
+                  ? 'Reconnecting to the live stream…'
+                  : connectionState === ConnectionState.Disconnected
+                    ? 'Disconnected from the live stream.'
+                    : 'Connecting to the live stream…'}
+              </span>
+          ) : null}
         </div>
-      )}
+      ) : null}
       <RoomAudioRenderer muted={audioMuted} />
     </div>
   );
@@ -74,7 +91,7 @@ export function CustomerLiveKitViewer({
   const [tokenData, setTokenData] = useState<LiveSellingViewerToken | null>(null);
   const [tokenVersion, setTokenVersion] = useState(0);
   const [tokenError, setTokenError] = useState<string | null>(null);
-  const [connectionState, setConnectionState] = useState(ConnectionState.Disconnected);
+  const [connectionState, setConnectionState] = useState(ConnectionState.Connecting);
   const [connected, setConnected] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const [tokenAttempt, setTokenAttempt] = useState(0);
@@ -272,13 +289,12 @@ export function CustomerLiveKitViewer({
         ) : null}
         {connectionState === ConnectionState.Disconnected && !tokenError ? (
           <div className="absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-7rem)] items-center gap-2 rounded-lg bg-slate-950/80 px-2.5 py-2">
-            <p className="text-xs text-amber-200" role="status">The live stream disconnected.</p>
             <button
               type="button"
               onClick={() => setTokenAttempt((attempt) => attempt + 1)}
               className="shrink-0 rounded-md bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-500"
             >
-              Reconnect
+              Reconnect stream
             </button>
           </div>
         ) : null}
