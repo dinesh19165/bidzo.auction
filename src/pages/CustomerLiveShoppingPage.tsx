@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowRight,
   BadgeCheck,
   Clock3,
   Eye,
@@ -287,6 +288,7 @@ export function CustomerLiveShoppingPage() {
   const [seller, setSeller] = useState<PublicSellerProfile | null>(null);
   const [sellerError, setSellerError] = useState<string | null>(null);
   const [messages, setMessages] = useState<LiveSellingChatMessage[]>([]);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
   const [viewerCount, setViewerCount] = useState<number | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
   const [selectedAddress, setSelectedAddress] = useState<AddressResponse | null>(null);
@@ -410,6 +412,11 @@ export function CustomerLiveShoppingPage() {
     ? { itemType: 'PRODUCT' as const, productId: selectedProduct.productId }
     : null;
   const wishlistItem = wishlistParams ? getItem(wishlistParams) : undefined;
+
+  useEffect(() => {
+    const chatList = chatListRef.current;
+    if (chatList) chatList.scrollTop = chatList.scrollHeight;
+  }, [messages]);
 
   useEffect(() => {
     setQuantity((current) => Math.min(Math.max(1, current), Math.max(1, stockRemaining)));
@@ -821,9 +828,9 @@ export function CustomerLiveShoppingPage() {
       ) : null}
       {refreshError ? <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">{refreshError}</p> : null}
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.8fr)_minmax(300px,0.9fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-6 xl:grid-cols-12">
         <div className="contents">
-          <div className="order-1 min-w-0 xl:col-start-1 xl:row-start-1">
+          <div className="order-1 min-w-0 md:col-span-4 xl:col-start-1 xl:col-span-7 xl:row-start-1">
           {isCustomer && (session.status === 'LIVE' || session.status === 'STARTING') ? (
             <CustomerLiveKitViewer
               key={`${session.id}-${user?.id}`}
@@ -864,41 +871,35 @@ export function CustomerLiveShoppingPage() {
           )}
           </div>
 
-          {presenceError ? <p className="order-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 xl:col-start-1 xl:row-start-2" role="alert">{presenceError}</p> : null}
+          {presenceError ? <p className="order-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 md:col-span-6 xl:col-start-1 xl:col-span-12 xl:row-start-3" role="alert">{presenceError}</p> : null}
 
-          <section className="order-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 xl:col-span-3 xl:row-start-3">
+          <section className="order-5 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-3 xl:col-start-1 xl:col-span-3 xl:row-start-2">
             <div className="flex items-start gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-800">
-                <Store className="h-6 w-6" aria-hidden="true" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-800">
+                <Store className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm text-slate-500">Seller / store</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Seller</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-[#102248]">{sessionSellerName || 'Seller profile unavailable'}</p>
                   {seller?.verified ? <BadgeCheck className="h-5 w-5 text-blue-600" aria-label="Verified seller" /> : null}
                 </div>
                 {seller?.location ? <p className="mt-1 flex items-center gap-1 text-sm text-slate-600"><MapPin className="h-4 w-4" aria-hidden="true" />{seller.location}</p> : null}
-                {sellerError ? <p className="mt-1 text-xs text-amber-800" role="status">{sellerError}</p> : null}
               </div>
-              {realtimeConnected ? (
-                <span className="ml-auto shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">Live updates connected</span>
-              ) : isCustomer ? (
-                <span className="ml-auto shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">{realtimeError ? 'Reconnecting updates…' : 'Connecting updates…'}</span>
-              ) : null}
             </div>
-            {session.description ? <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-700">{session.description}</p> : <p className="mt-4 text-sm text-slate-500">No seller or session description was provided.</p>}
-            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
+            {session.description ? <p className="mt-3 line-clamp-3 whitespace-pre-line text-sm leading-5 text-slate-600">{session.description}</p> : null}
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
               <span>{seller ? `${seller.productCount} listed products` : sellerError ? 'Seller details unavailable' : 'Seller profile loading'}</span>
-              <span>Session {session.status.toLowerCase()}</span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1">Session {session.status.toLowerCase()}</span>
+              {realtimeConnected ? <span className="text-emerald-700">Live updates connected</span> : null}
             </div>
-            {realtimeError ? <p className="mt-3 text-sm text-amber-800" role="status">{realtimeError} Refreshing current session state automatically.</p> : null}
           </section>
 
-          <section aria-labelledby="featured-product-heading" className="order-2 min-w-0 rounded-2xl border border-amber-300 bg-white p-4 shadow-sm sm:p-5 xl:col-start-3 xl:row-start-1">
-            <div className="mb-4 flex items-center justify-between gap-3">
+          <section aria-labelledby="featured-product-heading" className={`order-2 min-w-0 rounded-2xl border bg-white p-4 shadow-sm sm:p-5 md:order-3 md:col-span-6 xl:col-start-10 xl:col-span-3 xl:row-start-1 xl:max-h-[36rem] xl:overflow-y-auto ${selectedProduct?.id === session.pinnedSessionProductId ? 'border-amber-400' : 'border-slate-200'}`}>
+            <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">{pinnedProduct?.id === selectedProduct?.id ? 'Seller pinned' : 'Live product'}</p>
-                <h2 id="featured-product-heading" className="mt-1 text-xl font-bold text-[#102248]">Shop this product</h2>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">{pinnedProduct?.id === selectedProduct?.id ? 'Seller pinned' : pinnedProduct ? 'Pinned product available' : 'Shop the session'}</p>
+                <h2 id="featured-product-heading" className="mt-1 text-lg font-bold text-[#102248]">Live Products</h2>
               </div>
               {selectedProduct ? (
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${stockRemaining > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
@@ -916,8 +917,8 @@ export function CustomerLiveShoppingPage() {
               </p>
             ) : (
               <>
-                <div className="grid min-w-0 gap-4">
-                  <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-slate-50">
+                <div className="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-start gap-3">
+                  <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-slate-50">
                     {selectedProduct.details?.image ? (
                       <img
                         src={selectedProduct.details.image}
@@ -933,13 +934,13 @@ export function CustomerLiveShoppingPage() {
                       {selectedProduct.details?.title || 'Product details unavailable'}
                     </h3>
                     {selectedProduct.detailsError ? <p className="mt-2 text-sm text-amber-800" role="alert">{selectedProduct.detailsError}</p> : null}
-                    <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="text-2xl font-bold text-[#102248]">{formatLiveSellingCurrency(livePrice)}</span>
+                    <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="text-xl font-bold text-[#102248]">{formatLiveSellingCurrency(livePrice)}</span>
                       {selectedProduct.details?.originalPrice ? (
                         <span className="text-sm text-slate-500 line-through">Original {formatLiveSellingCurrency(selectedProduct.details.originalPrice)}</span>
                       ) : null}
                     </div>
-                    <p className="mt-3 text-sm text-slate-600">
+                    <p className="mt-1 text-xs text-slate-600">
                       {selectedProduct.details?.isDirectBuy ? 'Direct Buy product' : 'Product details unavailable'}
                     </p>
                     {isCustomer && !sessionEnded && !sessionEnding ? (
@@ -1033,43 +1034,43 @@ export function CustomerLiveShoppingPage() {
                 </div>
               </>
             )}
-          </section>
-
-          <section aria-labelledby="other-products-heading" className="order-3 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:col-start-3 xl:row-start-2">
-            <h2 id="other-products-heading" className="text-lg font-semibold text-[#102248]">Other live products</h2>
-            {liveProducts.length <= 1 ? <p className="mt-3 text-sm text-slate-500">No other Direct Buy products are available in this session.</p> : (
-              <div className="mt-4 grid gap-2">
-                {liveProducts.filter((product) => product.id !== selectedProduct?.id).map((product) => (
+            {liveProducts.length > 0 ? (
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <h3 className="text-sm font-semibold text-[#102248]">Session products</h3>
+                <div className="mt-2 grid gap-2">
+                {[...liveProducts]
+                  .sort((left, right) => Number(right.id === session.pinnedSessionProductId) - Number(left.id === session.pinnedSessionProductId))
+                  .map((product) => (
                   <button
                     key={product.id}
                     type="button"
                     onClick={() => setSelectedProductId(product.id)}
                     aria-pressed={selectedProduct?.id === product.id}
-                    className={`min-w-0 rounded-xl border p-2 text-left transition ${selectedProduct?.id === product.id ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white hover:border-blue-300'}`}
+                    className={`min-w-0 rounded-xl border p-2 text-left transition ${product.id === session.pinnedSessionProductId ? 'border-amber-400 bg-amber-50' : selectedProduct?.id === product.id ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white hover:border-blue-300'}`}
                   >
                     <div className="flex items-center gap-3">
                       {product.details?.image ? (
-                        <img src={product.details.image} alt="" className="h-14 w-14 shrink-0 rounded-lg bg-slate-50 object-contain" />
+                        <img src={product.details.image} alt="" className="h-12 w-12 shrink-0 rounded-lg bg-white object-contain" />
                       ) : (
-                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-slate-50">
+                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white">
                           <ShoppingBag className="h-5 w-5 text-slate-400" aria-hidden="true" />
                         </span>
                       )}
                       <span className="min-w-0">
-                        <span className="block break-words text-sm font-semibold text-[#102248]">{product.details?.title}</span>
-                        <span className="mt-1 block text-sm font-bold text-blue-800">{formatLiveSellingCurrency(product.livePrice)}</span>
-                        <span className="mt-1 block text-xs text-slate-500">{remainingStock(product)} available</span>
+                        <span className="block truncate text-sm font-semibold text-[#102248]">{product.details?.title || 'Product details unavailable'}</span>
+                        <span className="mt-1 block text-sm font-bold text-blue-800">{formatLiveSellingCurrency(product.livePrice)} <span className="font-normal text-slate-500">· {remainingStock(product)} available</span></span>
+                        {product.id === session.pinnedSessionProductId ? <span className="mt-1 inline-block rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900">Pinned</span> : null}
                       </span>
                     </div>
-                    {product.id === session.pinnedSessionProductId ? <span className="mt-2 inline-block rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Pinned by seller</span> : null}
                   </button>
-                ))}
+                  ))}
+                </div>
               </div>
-            )}
+            ) : null}
           </section>
 
-          <section aria-labelledby="session-highlights-heading" className="order-7 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 xl:col-span-2 xl:row-start-4">
-            <h2 id="session-highlights-heading" className="text-lg font-semibold text-[#102248]">Session highlights</h2>
+          <section aria-labelledby="session-highlights-heading" className="order-7 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-3 xl:col-start-4 xl:col-span-3 xl:row-start-2">
+            <h2 id="session-highlights-heading" className="text-base font-semibold text-[#102248]">Session highlights</h2>
             {liveProducts.length === 0 ? (
               <p className="mt-3 text-sm text-slate-500">No eligible product highlights are available.</p>
             ) : (
@@ -1080,8 +1081,12 @@ export function CustomerLiveShoppingPage() {
                     type="button"
                     onClick={() => setSelectedProductId(product.id)}
                     aria-pressed={selectedProduct?.id === product.id}
-                    className={`w-36 shrink-0 overflow-hidden rounded-xl border text-left ${selectedProduct?.id === product.id ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'}`}
+                    className={`w-32 shrink-0 overflow-hidden rounded-xl border text-left ${selectedProduct?.id === product.id ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'}`}
                   >
+                    <span className="flex items-center justify-between px-2 pt-2">
+                      <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500">Session product</span>
+                      {isLive ? <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-rose-700">Live now</span> : null}
+                    </span>
                     {product.details?.image ? (
                       <img src={product.details.image} alt={product.details.title} className="aspect-square w-full bg-slate-50 object-contain" />
                     ) : (
@@ -1097,9 +1102,9 @@ export function CustomerLiveShoppingPage() {
             )}
           </section>
 
-          <section aria-labelledby="quick-actions-heading" className="order-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 xl:col-start-3 xl:row-start-4">
-            <h2 id="quick-actions-heading" className="text-lg font-semibold text-[#102248]">Quick actions</h2>
-            <div className="mt-4 grid grid-cols-2 gap-2">
+          <section aria-labelledby="quick-actions-heading" className="order-8 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-3 xl:col-start-7 xl:col-span-3 xl:row-start-2">
+            <h2 id="quick-actions-heading" className="text-base font-semibold text-[#102248]">Quick actions</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => void handleWishlist()}
@@ -1120,8 +1125,17 @@ export function CustomerLiveShoppingPage() {
               <button
                 type="button"
                 disabled
+                title="The cart API cannot retain the selected Live Selling variant and live price."
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-500 disabled:cursor-not-allowed"
+              >
+                <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                Add to Cart unavailable
+              </button>
+              <button
+                type="button"
+                disabled
                 title="No customer report endpoint is available for Live Selling sessions."
-                className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-500 disabled:cursor-not-allowed"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-2 py-2 text-xs font-semibold text-slate-500 disabled:cursor-not-allowed"
               >
                 <Flag className="h-4 w-4" aria-hidden="true" />
                 Report unavailable
@@ -1129,10 +1143,26 @@ export function CustomerLiveShoppingPage() {
             </div>
             {quickActionError ? <p className="mt-3 text-sm text-rose-700" role="alert">{quickActionError}</p> : null}
           </section>
+
+          <section aria-labelledby="live-promo-heading" className="order-9 relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl bg-[#102248] p-5 text-white shadow-sm md:col-span-3 xl:col-start-10 xl:col-span-3 xl:row-start-2">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-36 w-36 rounded-full border-[18px] border-amber-400/15" />
+            <div className="relative">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                BIDZO Live
+              </span>
+              <h2 id="live-promo-heading" className="mt-4 text-xl font-bold leading-tight">BIDZO Live Shopping</h2>
+              <p className="mt-2 max-w-xs text-sm leading-5 text-blue-100">Watch live sessions and shop products selected by sellers.</p>
+            </div>
+            <Link to="/live-selling" className="relative mt-5 inline-flex min-h-11 items-center justify-between gap-2 rounded-xl bg-amber-400 px-3 py-2 text-sm font-bold text-[#102248] transition hover:bg-amber-300">
+              Shop the Live Deals Now
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </Link>
+          </section>
         </div>
 
-        <aside className="order-4 min-w-0 xl:col-start-2 xl:row-start-1">
-          <section aria-labelledby="live-chat-heading" className="flex min-h-[32rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:sticky xl:top-4">
+        <aside className="order-4 min-w-0 md:order-2 md:col-span-2 xl:col-start-8 xl:col-span-2 xl:row-start-1">
+          <section aria-labelledby="live-chat-heading" className="flex h-[min(70vh,36rem)] min-h-[30rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <header className="flex items-center justify-between border-b border-slate-200 px-4 py-4">
               <h2 id="live-chat-heading" className="flex items-center gap-2 font-semibold text-[#102248]">
                 <MessageCircle className="h-5 w-5 text-blue-700" aria-hidden="true" />
@@ -1142,10 +1172,10 @@ export function CustomerLiveShoppingPage() {
                 {realtimeConnected ? 'Connected' : realtimeError ? 'Reconnecting' : isCustomer ? 'Connecting' : 'Sign in to connect'}
               </span>
             </header>
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4" aria-live="polite">
+            <div ref={chatListRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3" aria-live="polite">
               {messages.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">{sessionEnded ? 'No messages were shared in this session.' : 'No messages yet. Start the conversation.'}</p> : null}
               {messages.map((message) => (
-                <article key={message.id} className={`rounded-xl p-3 ${message.senderUserId === Number(user?.userId ?? user?.id) ? 'bg-blue-50' : 'bg-white shadow-sm'}`}>
+                <article key={message.id} className={`rounded-xl p-2.5 ${message.senderUserId === Number(user?.userId ?? user?.id) ? 'bg-blue-50' : 'bg-white shadow-sm'}`}>
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="break-words text-sm font-semibold text-[#102248]">{message.senderName}</p>
                     <time className="shrink-0 text-xs text-slate-500" dateTime={message.sentAt}>{formatTimestamp(message.sentAt)}</time>
