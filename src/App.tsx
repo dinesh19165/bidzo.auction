@@ -25,7 +25,11 @@ import { CustomerRewardsPage } from './pages/CustomerRewardsPage';
 import { CustomerWalletPage } from './pages/CustomerWalletPage';
 import { AdminRewardsSettingsPage } from './pages/AdminRewardsSettingsPage';
 import { VendorDashboardPage } from './pages/VendorDashboardPage';
+import { VendorLiveSellingPage } from './pages/VendorLiveSellingPage';
+import { VendorLiveSellingFormPage, VendorLiveSellingSessionPage } from './pages/VendorLiveSellingSessionPage';
 import { VendorLiveBroadcastPage } from './pages/VendorLiveBroadcastPage';
+import { VendorLiveSellingBroadcastPage } from './pages/VendorLiveSellingBroadcastPage';
+import { CustomerLiveShoppingPage, LiveSellingDiscoveryPage } from './pages/CustomerLiveShoppingPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { DeliveryPage } from './pages/DeliveryPage';
 import { DeliverySharePage } from './pages/DeliverySharePage';
@@ -594,6 +598,13 @@ function App() {
             <Route path="/vendor/auction-analytics" element={<VendorAuctionAnalyticsPage />} />
             <Route path="/vendor/auction-analytics/:auctionId" element={<VendorAuctionAnalyticsDetailPage />} />
             <Route path="/vendor/auctions/:auctionId/live-broadcast" element={<VendorLiveBroadcastPage />} />
+            <Route path="/vendor/live-selling" element={<VendorLiveSellingPage />} />
+            <Route path="/vendor/live-selling/create" element={<VendorLiveSellingFormPage />} />
+            <Route path="/vendor/live-selling/:sessionId/edit" element={<VendorLiveSellingFormPage />} />
+            <Route path="/vendor/live-selling/:sessionId/broadcast" element={<VendorLiveSellingBroadcastPage />} />
+            <Route path="/vendor/live-selling/:sessionId" element={<VendorLiveSellingSessionPage />} />
+            <Route path="/live-selling" element={<LiveSellingDiscoveryPage />} />
+            <Route path="/live-selling/:sessionId" element={<CustomerLiveShoppingPage />} />
             <Route path="/vendor/offers" element={<VendorOffersPage />} />
             <Route path="/vendor/advertisements" element={<VendorAdvertisementPage />} />
             <Route path="/vendor/advertisements/create" element={<VendorAdvertisementCreatePage />} />

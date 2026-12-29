@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Logo from './Logo';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Bell, Briefcase, Camera, Check, ChevronDown, CircleHelp, Crosshair, Download, Gavel, Globe, Grid2X2, Home, LoaderCircle, LogOut, MapPin, Menu, Mic, Search, ShoppingBag, ShoppingCart, Store, Tag, UserRound, X } from 'lucide-react';
+import { ArrowLeft, Bell, Briefcase, Camera, Check, ChevronDown, CircleHelp, Crosshair, Download, Gavel, Globe, Grid2X2, Home, LoaderCircle, LogOut, MapPin, Menu, Mic, Radio, Search, ShoppingBag, ShoppingCart, Store, Tag, UserRound, X } from 'lucide-react';
 import { getPortalHome, isAdminUser, useAuth } from '../context/AuthContext';
 import { useThemeContext } from '../context/ThemeContext';
 import { useLocaleContext } from '../context/LocaleContext';
@@ -674,6 +674,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const mobileLinks = [
     { to: '/', label: 'Home' },
     { to: '/auctions', label: 'Live Auctions' },
+    { to: '/live-selling', label: 'Live Shopping' },
     { to: '/marketplace', label: 'Direct Buy' },
     // vendor/admin and other non-essential links intentionally omitted for mobile
   ];
@@ -729,6 +730,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {showLiveAuctionLink ? (
               <>
                 <Link to="/auctions" className="home-header-live-auction inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"><Gavel className="h-4 w-4" />Live Auction</Link>
+                <Link to="/live-selling" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-rose-500"><Radio aria-hidden="true" className="h-4 w-4" />Live Shopping</Link>
                 <MainHeaderActions />
               </>
             ) : (
