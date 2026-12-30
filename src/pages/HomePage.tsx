@@ -368,7 +368,7 @@ function CategoryPromotionBanner({ categoryIds, productIds }: { categoryIds: Arr
   }, [banners.length, advertisements.length, productAdvertisements.length, reducedMotion]);
 
   if (loading) {
-    return <section aria-label="Promotional banners" className="mx-auto w-full max-w-7xl min-w-0 px-4 py-3 sm:px-6 lg:px-8"><div className="flex min-w-0 gap-3 overflow-hidden">{Array.from({ length: 3 }).map((_, index) => <div key={index} className="aspect-[3/1] w-[min(82vw,360px)] shrink-0 animate-pulse rounded-2xl bg-white/10 sm:w-[300px] lg:w-[calc((100%-1.5rem)/3)]" />)}</div></section>;
+    return <section aria-label="Promotional banners" className="mx-auto w-full max-w-7xl min-w-0 px-4 py-3 sm:px-6 lg:px-8"><div className="flex min-w-0 gap-3 overflow-hidden">{Array.from({ length: 3 }).map((_, index) => <div key={index} className="aspect-[3/1] w-full shrink-0 animate-pulse rounded-2xl bg-white/10 sm:w-[300px] lg:w-[calc((100%-1.5rem)/3)]" />)}</div></section>;
   }
 
   const promotionItems = [
@@ -393,8 +393,8 @@ function CategoryPromotionBanner({ categoryIds, productIds }: { categoryIds: Arr
   if (promotionItems.length === 0) return null;
 
   const renderBanner = (banner: (typeof promotionItems)[number], key: string) => (
-    <AdvertisementTarget key={key} targetUrl={banner.targetUrl || (!banner.isAdvertisement ? '/marketplace' : undefined)} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Promotion'} className="group relative flex aspect-[3/1] w-[min(92vw,600px)] shrink-0 overflow-hidden rounded-2xl bg-sky-200 text-slate-950 shadow-lg shadow-slate-950/15 transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-slate-800 dark:text-white sm:w-[min(62vw,600px)] lg:w-[calc((100%-1.5rem)/2)] xl:w-[calc((100%-3rem)/3)]">
-      {banner.imageUrl ? <img src={banner.imageUrl} alt={banner.title || 'Promotion'} onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-contain transition duration-500" /> : null}
+    <AdvertisementTarget key={key} targetUrl={banner.targetUrl || (!banner.isAdvertisement ? '/marketplace' : undefined)} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Promotion'} className="group relative flex aspect-[3/1] w-full shrink-0 overflow-hidden rounded-2xl bg-sky-200 text-slate-950 shadow-lg shadow-slate-950/15 transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-slate-800 dark:text-white sm:w-[min(62vw,600px)] lg:w-[calc((100%-1.5rem)/2)] xl:w-[calc((100%-3rem)/3)]">
+      {banner.imageUrl ? <img src={banner.imageUrl} alt={banner.title || 'Promotion'} onError={(event) => { event.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover transition duration-500" /> : null}
       <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white/85 via-white/35 to-transparent dark:from-slate-950/80 dark:via-slate-950/45" />
       <div className="relative z-10 flex h-full w-[62%] flex-col items-start justify-center gap-1.5 p-4 sm:gap-2 sm:p-5"><h2 className="line-clamp-2 text-lg font-bold leading-tight sm:line-clamp-1 sm:text-2xl">{banner.title}</h2>{banner.description ? <p className="line-clamp-2 text-xs font-medium leading-5 text-slate-700 dark:text-slate-200 sm:text-sm">{banner.description}</p> : null}{banner.buttonText?.trim() ? <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-2 text-xs font-semibold text-slate-950 shadow-sm transition group-hover:bg-white">{banner.buttonText.trim()} <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" /></span> : null}</div>
     </AdvertisementTarget>
@@ -537,22 +537,23 @@ function HomeSkeleton() {
 
 function LiveShoppingShortcuts({ hasLiveAuctions, hasLiveShoppingSessions }: { hasLiveAuctions: boolean; hasLiveShoppingSessions: boolean }) {
   return (
-    <section aria-label="Live experiences" className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-5 sm:p-5">
-        <Link to="/auctions" className="group flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-center transition duration-200 hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-          <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#2563eb] to-[#071a3d] text-white shadow-lg shadow-blue-900/25 transition-transform group-hover:scale-105 sm:h-[4.5rem] sm:w-[4.5rem]">
-            <Gavel aria-hidden="true" className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.2} />
-            {hasLiveAuctions ? <span className="absolute -right-3 -top-1 rounded-full border-2 border-white bg-red-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white">LIVE</span> : null}
+    <section aria-label="Live experiences" className="home-live-shortcuts mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="home-live-shortcuts-grid grid grid-cols-2 gap-3 sm:gap-5">
+        <Link to="/auctions" className="home-live-shortcut home-live-shortcut-auctions group">
+          {hasLiveAuctions ? <span className="home-live-shortcut-badge"><Radio aria-hidden="true" />LIVE</span> : null}
+          <span className="home-live-shortcut-art">
+            <Gavel aria-hidden="true" className="home-live-auction-icon" strokeWidth={2.2} />
+            <span aria-hidden="true" className="home-live-shortcut-platform" />
           </span>
-          <span className="text-[10px] font-bold tracking-[0.1em] text-[#102248] sm:text-xs">LIVE AUCTIONS</span>
+          <span className="home-live-shortcut-label">LIVE AUCTIONS</span>
         </Link>
-        <Link to="/live-selling" className="group flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-center transition duration-200 hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-          <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#fb4f5a] via-[#f97316] to-[#c2410c] text-white shadow-lg shadow-orange-900/25 transition-transform group-hover:scale-105 sm:h-[4.5rem] sm:w-[4.5rem]">
-            <ShoppingBag aria-hidden="true" className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2} />
-            <Radio aria-hidden="true" className="absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border-2 border-white bg-red-600 p-0.5 text-white" />
-            {hasLiveShoppingSessions ? <span className="absolute -left-3 -top-1 rounded-full border-2 border-white bg-red-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white">LIVE</span> : null}
+        <Link to="/live-selling" className="home-live-shortcut home-live-shortcut-shopping group">
+          {hasLiveShoppingSessions ? <span className="home-live-shortcut-badge"><Radio aria-hidden="true" />LIVE</span> : null}
+          <span className="home-live-shortcut-art">
+            <ShoppingBag aria-hidden="true" className="home-live-shopping-bag" strokeWidth={1.8} />
+            <Radio aria-hidden="true" className="home-live-shopping-radio" />
           </span>
-          <span className="text-[10px] font-bold tracking-[0.1em] text-[#102248] sm:text-xs">LIVE SHOPPING</span>
+          <span className="home-live-shortcut-label">LIVE SHOPPING</span>
         </Link>
       </div>
     </section>
@@ -631,7 +632,7 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
 
   const hasBannerImage = Boolean(!imageFailed && (desktopImage || mobileImage));
   return (
-    <section className={`home-hero relative isolate -mx-4 w-[calc(100%+2rem)] overflow-visible rounded-[28px] bg-gradient-to-br from-[#071a3d] via-[#123a78] to-[#155eef] text-white transition-opacity duration-500 sm:mx-0 sm:w-full ${hasBannerImage ? 'home-hero-has-banner' : ''} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
+    <section className={`home-hero relative isolate mx-0 w-full overflow-hidden rounded-[28px] bg-gradient-to-br from-[#071a3d] via-[#123a78] to-[#155eef] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : ''} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
       {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || undefined} /><img src={desktopImage || mobileImage || undefined} alt="" onError={() => setImageFailed(true)} className="h-full w-full object-contain object-center" /></picture> : null}
       {banner?.isAdvertisement && banner.targetUrl ? <AdvertisementTarget targetUrl={banner.targetUrl} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Advertisement'} className="absolute inset-0 z-[5]" ><span className="sr-only">{banner.title || 'Advertisement'}</span></AdvertisementTarget> : null}
       <div aria-hidden="true" className="home-hero-overlay pointer-events-none absolute inset-0 z-10" />
@@ -963,6 +964,7 @@ export function HomePage() {
     <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section customer-home-categories mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
       <div className="mb-3 flex items-center justify-between lg:mb-2">
         <h2 id="shop-by-category-heading" className="text-lg font-bold sm:text-xl">Shop by Category</h2>
+        <Link to="/categories" className="home-category-view-all inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-blue-700 transition hover:text-orange-600">View All <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
       </div>
       {categories.length === 0 ? <EmptyState title="No categories available" description="Categories will appear here when available." /> : (
         <div className="grid w-full grid-cols-4 gap-2 min-[380px]:grid-cols-5 sm:grid-cols-5 sm:gap-3 md:grid-cols-6 lg:flex lg:flex-wrap lg:justify-center lg:gap-4">
