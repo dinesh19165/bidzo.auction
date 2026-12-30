@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Heart, MoreHorizontal, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Heart, MoreHorizontal, Radio, Sparkles, Users } from 'lucide-react';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getProductPromotionAdvertisements, type PublicAdvertisementResponse } from '../api/advertisementApi';
@@ -534,6 +534,37 @@ function HomeSkeleton() {
   return <div className="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">{Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={index} />)}</div>;
 }
 
+function LiveShoppingPromoBanner() {
+  return (
+    <section aria-labelledby="live-shopping-promo-heading" className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <Link
+        to="/live-selling"
+        className="group relative flex min-h-40 flex-col items-start justify-center gap-4 overflow-hidden rounded-3xl border border-blue-900/10 bg-gradient-to-r from-[#102248] via-[#155eef] to-[#f97316] px-5 py-6 text-white shadow-lg shadow-blue-950/10 transition hover:shadow-xl sm:min-h-44 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-8 lg:px-10"
+      >
+        <span aria-hidden="true" className="absolute -right-8 -top-20 h-64 w-64 rounded-full border-[28px] border-white/10" />
+        <span aria-hidden="true" className="absolute right-28 top-1/2 h-36 w-36 -translate-y-1/2 rounded-full bg-orange-400/30 blur-3xl" />
+        <span className="relative flex min-w-0 items-center gap-4 sm:gap-6">
+          <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 sm:flex">
+            <Radio aria-hidden="true" className="h-8 w-8 text-orange-300" />
+          </span>
+          <span className="min-w-0">
+            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white">
+              <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              LIVE
+            </span>
+            <span id="live-shopping-promo-heading" className="block text-xl font-extrabold tracking-wide sm:text-2xl">LIVE SHOPPING</span>
+            <span className="mt-1 block text-sm text-white/85 sm:text-base">Watch, Shop &amp; Buy in Real-time.</span>
+          </span>
+        </span>
+        <span className="relative inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[#102248] transition group-hover:bg-orange-50 sm:w-auto sm:px-5 sm:text-sm">
+          Explore Live Shopping
+          <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+        </span>
+      </Link>
+    </section>
+  );
+}
+
 function HomeBanner({ advertisements, banners, children }: { advertisements: PublicAdvertisementResponse[]; banners: HomeBannerResponse[]; children: ReactNode }) {
   const slides = [
     ...banners.map((banner) => ({
@@ -918,7 +949,7 @@ export function HomePage() {
   const promotionProductIds = [...new Set([...featured, ...recent, ...popular].map((product) => String(product.id)))];
   return <div className="customer-home"><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []}>
     <section className="relative overflow-visible rounded-[inherit] bg-[var(--app-bg)] text-white"><div className="home-hero-content mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="home-hero-copy flex max-w-4xl flex-col gap-5"><div className="inline-flex items-center gap-2 rounded-full bg-slate-900/70 px-4 py-2 text-sm text-slate-200 ring-1 ring-white/10"><Sparkles className="h-4 w-4 text-amber-300" /> Trusted auctions and verified sellers</div><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl"><span className="block bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 bg-clip-text text-transparent">Buy with confidence.</span> Bid on what matters.</h1><p className="home-hero-description hidden max-w-2xl text-base leading-8 text-slate-300 sm:text-lg max-[767px]:block">Browse verified sellers, products, and live auctions.</p><div className="home-hero-actions flex flex-wrap gap-3"><Link to="/auctions" className="rounded-full bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Browse Live Auctions</Link><Link to="/marketplace" className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-orange-600">Browse Marketplace</Link></div>{stats ? <div className="home-hero-stats grid gap-4 sm:grid-cols-3">{[['Live auctions', stats.liveAuctions], ['Products', stats.totalProducts], ['Verified sellers', stats.totalVendors]].map(([label, value]) => value !== null && value !== undefined ? <div key={String(label)} className="rounded-[24px] border border-white/10 bg-slate-900/70 p-5"><p className="text-xs uppercase tracking-[0.18em] text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold text-white">{String(value)}</p></div> : null)}</div> : null}</div></div></section>
-    </HomeBanner></div>
+    </HomeBanner><LiveShoppingPromoBanner /></div>
     <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section customer-home-categories mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
       <div className="mb-3 flex items-center justify-between lg:mb-2">
         <h2 id="shop-by-category-heading" className="text-lg font-bold sm:text-xl">Shop by Category</h2>

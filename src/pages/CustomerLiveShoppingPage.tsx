@@ -55,6 +55,13 @@ type EnrichedProduct = LiveSellingSessionProduct & {
   detailsError: string | null;
 };
 
+type DiscoveryFeaturedProduct = {
+  title: string;
+  image: string | null;
+  livePrice: number | string;
+  stock: number;
+};
+
 type DeliveryState =
   | { status: 'idle' }
   | { status: 'checking' }
@@ -194,16 +201,25 @@ export function LiveSellingDiscoveryPage() {
   const [sessions, setSessions] = useState<LiveSellingSession[]>([]);
   const [sellerNames, setSellerNames] = useState<Record<number, string>>({});
   const [sellerErrors, setSellerErrors] = useState<Record<number, string>>({});
+  const [featuredProducts, setFeaturedProducts] = useState<Record<number, DiscoveryFeaturedProduct>>({});
+  const [featuredProductErrors, setFeaturedProductErrors] = useState<Record<number, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError(null);
     getLiveSellingSessions()
       .then(async (data) => {
         if (!active) return;
-        setSessions(data);
-        const profiles = await Promise.all(data.map(async (session) => {
+        const visibleSessions = data.filter((session) => (
+          session.status === 'LIVE' || session.status === 'STARTING' || session.status === 'SCHEDULED'
+        ));
+        setSessions(visibleSessions);
+        const [profiles, featured] = await Promise.all([
+          Promise.all(visibleSessions.map(async (session) => {
           try {
             const profile = await getPublicSellerById(session.vendorId);
             return { vendorId: session.vendorId, name: sellerName(profile), error: null };
@@ -214,13 +230,58 @@ export function LiveSellingDiscoveryPage() {
               error: messageFrom(reason, 'Unable to load seller profile.'),
             };
           }
-        }));
+          })),
+          Promise.all(visibleSessions.map(async (session) => {
+            try {
+              const products = await getLiveSellingSessionProducts(session.id);
+              const selected = products.find((product) => product.id === session.pinnedSessionProductId)
+                ?? products.find((product) => product.active !== false);
+              if (!selected) return { sessionId: session.id, product: null, error: null };
+              try {
+                const details = await getProductById(selected.productId);
+                return {
+                  sessionId: session.id,
+                  product: {
+                    title: details.title,
+                    image: details.image || null,
+                    livePrice: selected.livePrice,
+                    stock: remainingStock(selected),
+                  },
+                  error: null,
+                };
+              } catch (reason: unknown) {
+                return {
+                  sessionId: session.id,
+                  product: {
+                    title: `Product ${selected.productId}`,
+                    image: null,
+                    livePrice: selected.livePrice,
+                    stock: remainingStock(selected),
+                  },
+                  error: messageFrom(reason, 'Unable to load featured product details.'),
+                };
+              }
+            } catch (reason: unknown) {
+              return {
+                sessionId: session.id,
+                product: null,
+                error: messageFrom(reason, 'Unable to load session products.'),
+              };
+            }
+          })),
+        ]);
         if (active) {
           setSellerNames(Object.fromEntries(profiles.flatMap((item) => (
             item.name ? [[item.vendorId, item.name]] : []
           ))));
           setSellerErrors(Object.fromEntries(profiles.flatMap((item) => (
             item.error ? [[item.vendorId, item.error]] : []
+          ))));
+          setFeaturedProducts(Object.fromEntries(featured.flatMap((item) => (
+            item.product ? [[item.sessionId, item.product]] : []
+          ))));
+          setFeaturedProductErrors(Object.fromEntries(featured.flatMap((item) => (
+            item.error ? [[item.sessionId, item.error]] : []
           ))));
         }
       })
@@ -233,7 +294,66 @@ export function LiveSellingDiscoveryPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryKey]);
+
+  const liveSessions = sessions.filter((session) => session.status !== 'SCHEDULED');
+  const upcomingSessions = sessions.filter((session) => session.status === 'SCHEDULED');
+
+  const renderSessionCard = (session: LiveSellingSession, upcoming: boolean) => {
+    const featured = featuredProducts[session.id];
+    return (
+      <article key={session.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm transition hover:shadow-md">
+        <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-gradient-to-br from-[#12244d] to-[#071431]">
+          {featured?.image ? <img src={featured.image} alt={featured.title} className="absolute inset-0 h-full w-full object-cover" /> : <Radio className="h-12 w-12 text-amber-300" aria-hidden="true" />}
+          {featured?.image ? <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/50 to-transparent" /> : null}
+          <span className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white ${upcoming ? 'bg-amber-500' : session.status === 'LIVE' ? 'bg-rose-600' : 'bg-blue-700'}`}>
+            {!upcoming && session.status === 'LIVE' ? <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> : null}
+            {upcoming ? 'UPCOMING' : session.status === 'LIVE' ? 'LIVE' : 'STARTING'}
+          </span>
+          {!upcoming ? <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-slate-950/70 px-2.5 py-1 text-xs font-semibold text-white" aria-label="Viewer count"><Eye className="h-3.5 w-3.5" aria-hidden="true" />{session.viewerCount ?? '—'}</span> : null}
+        </div>
+        <div className="p-4">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="line-clamp-2 text-base font-semibold text-[#102248]">{session.title}</h2>
+              <p className="mt-1 flex items-center gap-2 truncate text-sm text-slate-600">
+                <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {sellerNames[session.vendorId] || 'Seller profile unavailable'}
+              </p>
+              {sellerErrors[session.vendorId] ? <p className="mt-1 text-xs text-amber-800">{sellerErrors[session.vendorId]}</p> : null}
+            </div>
+          </div>
+          {upcoming && session.scheduledStartAt ? (
+            <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+              <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+              Starts {new Date(session.scheduledStartAt).toLocaleString()}
+            </p>
+          ) : null}
+          {featured ? (
+            <div className="mt-3 flex min-w-0 items-center gap-3 rounded-xl bg-slate-50 p-2.5">
+              {featured.image ? <img src={featured.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" /> : null}
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Featured product</p>
+                <p className="truncate text-sm font-semibold text-[#102248]">{featured.title}</p>
+                <p className="text-xs text-slate-600">{formatLiveSellingCurrency(featured.livePrice)} · {featured.stock} available</p>
+              </div>
+            </div>
+          ) : null}
+          {featuredProductErrors[session.id] ? <p className="mt-2 text-xs text-amber-800">{featuredProductErrors[session.id]}</p> : null}
+          {upcoming ? (
+            <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-900">Coming soon</p>
+          ) : (
+            <Link
+              to={`/live-selling/${session.id}`}
+              className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-bold text-[#102248] transition hover:bg-amber-300"
+            >
+              Join Live
+            </Link>
+          )}
+        </div>
+      </article>
+    );
+  };
 
   return (
     <main className="min-h-screen bg-[#f2f5ff] px-4 py-8 text-[#102248] sm:px-6 lg:px-8">
@@ -243,8 +363,26 @@ export function LiveSellingDiscoveryPage() {
         <h1 className="mt-2 text-3xl font-bold text-[#102248] sm:text-4xl">Live Shopping</h1>
         <p className="mt-2 max-w-2xl text-slate-600">Watch sellers live and shop products featured in their sessions.</p>
       </div>
-      {loading ? <p className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">Finding live sessions…</p> : null}
-      {error ? <p role="alert" className="rounded-2xl border border-rose-200 bg-white p-6 text-rose-700">{error}</p> : null}
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <article key={index} aria-hidden="true" className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="aspect-video animate-pulse rounded-xl bg-slate-200" />
+              <div className="space-y-3 p-2 pt-4">
+                <div className="h-5 w-3/4 animate-pulse rounded bg-slate-200" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+                <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
+      {error ? (
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-white p-6 text-rose-700">
+          <p>{error}</p>
+          <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="mt-4 min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800">Retry</button>
+        </div>
+      ) : null}
       {!loading && !error && sessions.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
           <Radio className="mx-auto h-10 w-10 text-blue-800" aria-hidden="true" />
@@ -252,41 +390,18 @@ export function LiveSellingDiscoveryPage() {
           <p className="mt-2 text-sm text-slate-600">Check back soon for the next live shopping session.</p>
         </div>
       ) : null}
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {sessions.map((session) => (
-          <article key={session.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-lg">
-            <div className="relative flex aspect-video items-center justify-center bg-gradient-to-br from-[#12244d] to-[#071431]">
-              <Radio className="h-12 w-12 text-amber-300" aria-hidden="true" />
-              <span className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold text-white ${session.status === 'LIVE' ? 'bg-rose-600' : 'bg-amber-500'}`}>
-                {session.status === 'LIVE' ? 'LIVE' : 'STARTING'}
-              </span>
-            </div>
-            <div className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-[#102248]">{session.title}</h2>
-                  <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
-                    <Store className="h-4 w-4" aria-hidden="true" />
-                    {sellerNames[session.vendorId] || 'Seller profile unavailable'}
-                  </p>
-                  {sellerErrors[session.vendorId] ? <p className="mt-1 text-xs text-amber-800">{sellerErrors[session.vendorId]}</p> : null}
-                </div>
-                <span className="flex shrink-0 items-center gap-1 text-sm text-slate-600" aria-label="Viewer count">
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                  {session.viewerCount ?? '—'}
-                </span>
-              </div>
-              {session.description ? <p className="mt-3 line-clamp-2 text-sm text-slate-600">{session.description}</p> : null}
-              <Link
-                to={`/live-selling/${session.id}`}
-                className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-[#102248] hover:bg-amber-300"
-              >
-                Watch and shop
-              </Link>
-            </div>
-          </article>
-        ))}
-      </div>
+      {!loading && !error && liveSessions.length > 0 ? (
+        <section aria-labelledby="live-sessions-heading" className="mb-8">
+          <h2 id="live-sessions-heading" className="mb-4 text-xl font-bold text-[#102248]">Live now</h2>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{liveSessions.map((session) => renderSessionCard(session, false))}</div>
+        </section>
+      ) : null}
+      {!loading && !error && upcomingSessions.length > 0 ? (
+        <section aria-labelledby="upcoming-sessions-heading">
+          <h2 id="upcoming-sessions-heading" className="mb-4 text-xl font-bold text-[#102248]">Upcoming live sessions</h2>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{upcomingSessions.map((session) => renderSessionCard(session, true))}</div>
+        </section>
+      ) : null}
       </div>
     </main>
   );

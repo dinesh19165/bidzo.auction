@@ -884,7 +884,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {showMarketplaceControls ? (
         <>
           <nav className={`fixed inset-x-0 bottom-0 z-40 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden ${isHomePage ? 'home-page-bottom-nav' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/95' : 'border-slate-200 bg-white/95'} backdrop-blur-xl`} aria-label="Mobile navigation">
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-6 gap-1">
               <Link to="/" aria-current={isHomePage ? 'page' : undefined} className={mobileNavItemClass(isHomePage)}><Home aria-hidden="true" className="h-4 w-4" />Home</Link>
               <Link to="/categories" aria-current={location.pathname === '/categories' ? 'page' : undefined} className={mobileNavItemClass(location.pathname === '/categories')}><Grid2X2 aria-hidden="true" className="h-4 w-4" />Categories</Link>
               <Link to="/auctions" aria-current={auctionsNavActive ? 'page' : undefined} className={mobileNavItemClass(auctionsNavActive)}>
@@ -893,6 +893,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
                 <span className="leading-none">Auctions</span>
               </Link>
+              <Link to="/live-selling" aria-current={location.pathname.startsWith('/live-selling') ? 'page' : undefined} aria-label="Live Shopping" className={mobileNavItemClass(location.pathname.startsWith('/live-selling'))}><Radio aria-hidden="true" className="h-4 w-4" /><span className="text-center leading-3">Live Shopping</span></Link>
               <Link to="/customer/offers" aria-current={location.pathname.startsWith('/customer/offers') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/customer/offers'))}><Tag aria-hidden="true" className="h-4 w-4" />Offers</Link>
               <button ref={mobileProfileTriggerRef} type="button" onClick={() => setMobileProfileOpen((value) => !value)} aria-haspopup="menu" aria-expanded={mobileProfileOpen} className={mobileNavItemClass(mobileProfileOpen)}><UserRound aria-hidden="true" className="h-4 w-4" />Account</button>
             </div>
