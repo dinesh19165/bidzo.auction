@@ -200,6 +200,7 @@ function eventViewerCount(data: unknown): number | null {
 export function LiveSellingDiscoveryPage() {
   const [sessions, setSessions] = useState<LiveSellingSession[]>([]);
   const [sellerNames, setSellerNames] = useState<Record<number, string>>({});
+  const [sellerImages, setSellerImages] = useState<Record<number, string>>({});
   const [sellerErrors, setSellerErrors] = useState<Record<number, string>>({});
   const [featuredProducts, setFeaturedProducts] = useState<Record<number, DiscoveryFeaturedProduct>>({});
   const [featuredProductErrors, setFeaturedProductErrors] = useState<Record<number, string>>({});
@@ -220,16 +221,22 @@ export function LiveSellingDiscoveryPage() {
         setSessions(visibleSessions);
         const [profiles, featured] = await Promise.all([
           Promise.all(visibleSessions.map(async (session) => {
-          try {
-            const profile = await getPublicSellerById(session.vendorId);
-            return { vendorId: session.vendorId, name: sellerName(profile), error: null };
-          } catch (reason: unknown) {
-            return {
-              vendorId: session.vendorId,
-              name: null,
-              error: messageFrom(reason, 'Unable to load seller profile.'),
-            };
-          }
+            try {
+              const profile = await getPublicSellerById(session.vendorId);
+              return {
+                vendorId: session.vendorId,
+                name: sellerName(profile),
+                image: sellerImage(profile),
+                error: null,
+              };
+            } catch (reason: unknown) {
+              return {
+                vendorId: session.vendorId,
+                name: null,
+                image: null,
+                error: messageFrom(reason, 'Unable to load seller profile.'),
+              };
+            }
           })),
           Promise.all(visibleSessions.map(async (session) => {
             try {
@@ -274,6 +281,9 @@ export function LiveSellingDiscoveryPage() {
           setSellerNames(Object.fromEntries(profiles.flatMap((item) => (
             item.name ? [[item.vendorId, item.name]] : []
           ))));
+          setSellerImages(Object.fromEntries(profiles.flatMap((item) => (
+            item.image ? [[item.vendorId, item.image]] : []
+          ))));
           setSellerErrors(Object.fromEntries(profiles.flatMap((item) => (
             item.error ? [[item.vendorId, item.error]] : []
           ))));
@@ -301,11 +311,13 @@ export function LiveSellingDiscoveryPage() {
 
   const renderSessionCard = (session: LiveSellingSession, upcoming: boolean) => {
     const featured = featuredProducts[session.id];
+    const posterImage = featured?.image || sellerImages[session.vendorId];
+    const scheduledStart = session.scheduledStartAt ? new Date(session.scheduledStartAt) : null;
     return (
-      <article key={session.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm transition hover:shadow-md">
+      <article key={session.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-xl">
         <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-gradient-to-br from-[#12244d] to-[#071431]">
-          {featured?.image ? <img src={featured.image} alt={featured.title} className="absolute inset-0 h-full w-full object-cover" /> : <Radio className="h-12 w-12 text-amber-300" aria-hidden="true" />}
-          {featured?.image ? <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/50 to-transparent" /> : null}
+          {posterImage ? <img src={posterImage} alt={featured?.image ? featured.title : `${sellerNames[session.vendorId] || 'Seller'} live session`} className="absolute inset-0 h-full w-full object-cover" /> : <Radio className="h-12 w-12 text-amber-300" aria-hidden="true" />}
+          {posterImage ? <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/10" /> : null}
           <span className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white ${upcoming ? 'bg-amber-500' : session.status === 'LIVE' ? 'bg-rose-600' : 'bg-blue-700'}`}>
             {!upcoming && session.status === 'LIVE' ? <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> : null}
             {upcoming ? 'UPCOMING' : session.status === 'LIVE' ? 'LIVE' : 'STARTING'}
@@ -323,10 +335,10 @@ export function LiveSellingDiscoveryPage() {
               {sellerErrors[session.vendorId] ? <p className="mt-1 text-xs text-amber-800">{sellerErrors[session.vendorId]}</p> : null}
             </div>
           </div>
-          {upcoming && session.scheduledStartAt ? (
+          {upcoming && scheduledStart && Number.isFinite(scheduledStart.getTime()) ? (
             <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-slate-600">
               <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
-              Starts {new Date(session.scheduledStartAt).toLocaleString()}
+              Starts {scheduledStart.toLocaleString()}
             </p>
           ) : null}
           {featured ? (
@@ -358,11 +370,23 @@ export function LiveSellingDiscoveryPage() {
   return (
     <main className="min-h-screen bg-[#f2f5ff] px-4 py-8 text-[#102248] sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8">
-        <p className="text-sm font-bold uppercase tracking-[0.24em] text-rose-400">BIDZO LIVE</p>
-        <h1 className="mt-2 text-3xl font-bold text-[#102248] sm:text-4xl">Live Shopping</h1>
-        <p className="mt-2 max-w-2xl text-slate-600">Watch sellers live and shop products featured in their sessions.</p>
-      </div>
+      <header className="relative mb-8 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-[#071a3d] via-[#123a78] to-[#f97316] p-6 text-white shadow-xl sm:p-8">
+        <span aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full border-[26px] border-white/10" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-1/3 h-32 w-48 rounded-full bg-orange-300/20 blur-3xl" />
+        <div className="relative z-10 flex min-w-0 items-center justify-between gap-6">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-2 rounded-full border border-red-300/30 bg-red-600 px-3 py-1.5 text-[10px] font-extrabold tracking-[0.16em] text-white">
+              <Radio aria-hidden="true" className="h-4 w-4" />BIDZO LIVE
+            </span>
+            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Live Shopping</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-blue-50 sm:text-base">Watch sellers live and shop products featured in their sessions.</p>
+          </div>
+          <span aria-hidden="true" className="relative hidden h-28 w-36 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 shadow-xl backdrop-blur sm:flex sm:h-32 sm:w-40">
+            <Radio className="h-14 w-14 text-orange-200" />
+            <ShoppingBag className="absolute -bottom-3 -right-3 h-12 w-12 rounded-xl border border-white/20 bg-[#0d3975] p-2.5 text-white shadow-lg" />
+          </span>
+        </div>
+      </header>
       {loading ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (

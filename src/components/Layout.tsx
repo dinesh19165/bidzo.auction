@@ -680,6 +680,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   ];
   const mobileNavItemClass = (active: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[9px] font-medium sm:text-[10px] ${active ? 'text-blue-600' : 'mobile-nav-item'}`;
   const auctionsNavActive = location.pathname.startsWith('/auctions') || location.pathname.startsWith('/auction/');
+  const liveShoppingNavActive = location.pathname.startsWith('/live-selling');
 
   if (location.pathname.startsWith('/delivery-share/')) {
     return <main className="min-h-screen bg-slate-950">{children}</main>;
@@ -893,7 +894,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
                 <span className="leading-none">Auctions</span>
               </Link>
-              <Link to="/live-selling" aria-current={location.pathname.startsWith('/live-selling') ? 'page' : undefined} aria-label="Live Shopping" className={mobileNavItemClass(location.pathname.startsWith('/live-selling'))}><Radio aria-hidden="true" className="h-4 w-4" /><span className="text-center leading-3">Live Shopping</span></Link>
+              <Link to="/live-selling" aria-current={liveShoppingNavActive ? 'page' : undefined} aria-label="Live Shopping" className={`${mobileNavItemClass(liveShoppingNavActive)} ${liveShoppingNavActive ? '!text-rose-600 bg-rose-50' : ''}`}><Radio aria-hidden="true" className="h-4 w-4" /><span className="text-center leading-3">Live Shopping</span></Link>
               <Link to="/customer/offers" aria-current={location.pathname.startsWith('/customer/offers') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/customer/offers'))}><Tag aria-hidden="true" className="h-4 w-4" />Offers</Link>
               <button ref={mobileProfileTriggerRef} type="button" onClick={() => setMobileProfileOpen((value) => !value)} aria-haspopup="menu" aria-expanded={mobileProfileOpen} className={mobileNavItemClass(mobileProfileOpen)}><UserRound aria-hidden="true" className="h-4 w-4" />Account</button>
             </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Heart, MoreHorizontal, Radio, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Heart, MoreHorizontal, Play, Radio, ShoppingBag, Sparkles, Users } from 'lucide-react';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getProductPromotionAdvertisements, type PublicAdvertisementResponse } from '../api/advertisementApi';
@@ -539,26 +539,47 @@ function LiveShoppingPromoBanner() {
     <section aria-labelledby="live-shopping-promo-heading" className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
       <Link
         to="/live-selling"
-        className="group relative flex min-h-40 flex-col items-start justify-center gap-4 overflow-hidden rounded-3xl border border-blue-900/10 bg-gradient-to-r from-[#102248] via-[#155eef] to-[#f97316] px-5 py-6 text-white shadow-lg shadow-blue-950/10 transition hover:shadow-xl sm:min-h-44 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-8 lg:px-10"
+        aria-label="Explore Live Shopping"
+        className="live-shopping-promo group relative isolate grid min-h-[300px] grid-cols-1 items-center gap-3 overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-br from-[#061733] via-[#0b3f91] to-[#f97316] px-6 py-7 text-white shadow-xl shadow-blue-950/20 transition duration-300 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300/70 sm:min-h-[360px] sm:grid-cols-[minmax(0,1fr)_minmax(16rem,0.9fr)] sm:gap-8 sm:px-9 sm:py-8 lg:min-h-[420px] lg:px-12"
       >
-        <span aria-hidden="true" className="absolute -right-8 -top-20 h-64 w-64 rounded-full border-[28px] border-white/10" />
-        <span aria-hidden="true" className="absolute right-28 top-1/2 h-36 w-36 -translate-y-1/2 rounded-full bg-orange-400/30 blur-3xl" />
-        <span className="relative flex min-w-0 items-center gap-4 sm:gap-6">
-          <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 sm:flex">
-            <Radio aria-hidden="true" className="h-8 w-8 text-orange-300" />
+        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full border-[34px] border-white/10" />
+        <span aria-hidden="true" className="pointer-events-none absolute -bottom-20 right-[24%] h-64 w-64 rounded-full bg-orange-400/25 blur-3xl" />
+        <span aria-hidden="true" className="pointer-events-none absolute left-[42%] top-8 h-3 w-3 rounded-full bg-orange-200/80 shadow-[0_0_22px_8px_rgba(255,181,71,0.25)]" />
+        <span className="relative z-10 flex min-w-0 flex-col items-start justify-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-red-300/30 bg-red-600 px-3 py-1.5 text-[11px] font-extrabold tracking-[0.16em] text-white shadow-lg shadow-red-950/20">
+            <Radio aria-hidden="true" className="h-4 w-4" />
+            LIVE
           </span>
-          <span className="min-w-0">
-            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white">
-              <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-              LIVE
-            </span>
-            <span id="live-shopping-promo-heading" className="block text-xl font-extrabold tracking-wide sm:text-2xl">LIVE SHOPPING</span>
-            <span className="mt-1 block text-sm text-white/85 sm:text-base">Watch, Shop &amp; Buy in Real-time.</span>
+          <span id="live-shopping-promo-heading" className="mt-4 block text-3xl font-extrabold tracking-[-0.04em] text-white sm:mt-5 sm:text-4xl lg:text-5xl">LIVE SHOPPING</span>
+          <span className="mt-2 block max-w-md text-sm font-medium leading-6 text-blue-50 sm:text-base sm:leading-7">Watch, Shop &amp; Buy in Real-time.</span>
+          <span className="live-shopping-promo-cta mt-5 sm:mt-7">
+            <span className="live-shopping-promo-cta-label">EXPLORE LIVE SHOPPING</span>
+            <ArrowRight aria-hidden="true" className="live-shopping-promo-cta-icon" />
           </span>
         </span>
-        <span className="relative inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[#102248] transition group-hover:bg-orange-50 sm:w-auto sm:px-5 sm:text-sm">
-          Explore Live Shopping
-          <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+        <span aria-hidden="true" className="live-shopping-promo-art relative z-10 mx-auto flex h-32 w-full max-w-sm items-center justify-center sm:h-full sm:min-h-[250px] sm:max-w-none">
+          <span className="absolute h-40 w-40 rounded-full bg-orange-300/20 blur-3xl sm:h-56 sm:w-56" />
+          <span className="live-shopping-promo-screen relative w-full max-w-[26rem] rotate-1 rounded-[1.65rem] border border-white/25 bg-slate-950/35 p-2.5 shadow-2xl backdrop-blur-md transition duration-300 group-hover:rotate-0">
+            <span className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[1.15rem] bg-gradient-to-br from-[#174c91] via-[#2468b4] to-[#f97316]">
+              <span className="absolute -right-8 -top-12 h-40 w-40 rounded-full border-[18px] border-white/10" />
+              <span className="absolute bottom-0 left-0 h-24 w-40 rounded-full bg-orange-300/30 blur-2xl" />
+              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[9px] font-extrabold tracking-wider text-white">
+                <Radio className="h-3 w-3" />
+                LIVE
+              </span>
+              <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-white/50 bg-white/90 text-blue-900 shadow-xl sm:h-[4.5rem] sm:w-[4.5rem]">
+                <Play className="ml-1 h-6 w-6 fill-current sm:h-8 sm:w-8" />
+              </span>
+              <ShoppingBag className="absolute bottom-3 right-3 h-8 w-8 text-orange-100 drop-shadow-lg sm:bottom-4 sm:right-4 sm:h-10 sm:w-10" />
+            </span>
+            <span className="flex items-center justify-between gap-3 px-2 py-2.5 text-xs font-semibold text-white sm:px-3 sm:py-3 sm:text-sm">
+              <span className="inline-flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4 text-orange-300" />
+                Shop while you watch
+              </span>
+              <span className="h-2 w-2 rounded-full bg-orange-300" />
+            </span>
+          </span>
         </span>
       </Link>
     </section>
