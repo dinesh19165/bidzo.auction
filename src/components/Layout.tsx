@@ -887,7 +887,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <nav className={`fixed inset-x-0 bottom-0 z-40 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden ${isHomePage ? 'home-page-bottom-nav' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/95' : 'border-slate-200 bg-white/95'} backdrop-blur-xl`} aria-label="Mobile navigation">
             <div className="grid grid-cols-6 gap-1">
               <Link to="/" aria-current={isHomePage ? 'page' : undefined} className={mobileNavItemClass(isHomePage)}><Home aria-hidden="true" className="h-4 w-4" />Home</Link>
-              <Link to="/categories" aria-current={location.pathname === '/categories' ? 'page' : undefined} className={mobileNavItemClass(location.pathname === '/categories')}><Grid2X2 aria-hidden="true" className="h-4 w-4" />Categories</Link>
+              <Link to="/categories" aria-current={location.pathname.startsWith('/categories') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/categories'))}><Grid2X2 aria-hidden="true" className="h-4 w-4" />Categories</Link>
               <Link to="/auctions" aria-current={auctionsNavActive ? 'page' : undefined} className={mobileNavItemClass(auctionsNavActive)}>
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-500 text-white shadow-md shadow-orange-500/25">
                   <Gavel aria-hidden="true" className="h-7 w-7" strokeWidth={2.5} />

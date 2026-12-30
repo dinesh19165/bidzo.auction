@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Heart, MoreHorizontal, Play, Radio, ShoppingBag, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3, Gavel, Heart, MoreHorizontal, Radio, ShoppingBag, Sparkles, Users } from 'lucide-react';
 import { getPortalHome, useAuth } from '../context/AuthContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { getCategoryPromotionAdvertisements, getHomeBannerAdvertisements, getProductPromotionAdvertisements, type PublicAdvertisementResponse } from '../api/advertisementApi';
@@ -8,6 +8,7 @@ import { getFeaturedProducts, getHomeData, getHomeDeals, mapHomeProductListing, 
 import { searchMarketplace } from '../api/marketplaceSearchApi';
 import { getPublicPromotionalBanners, type PromotionalBanner } from '../api/promotionalBannerApi';
 import { getAuctions, type AuctionListItem } from '../api/auctionApi';
+import { getLiveSellingSessions } from '../api/liveSellingApi';
 import { CategoryIcon } from '../components/categories/CategoryIcon';
 import { API_BASE_URL } from '../api/apiClient';
 import { ProductCard, ReviewCard } from '../components/cards/MarketplaceCards';
@@ -534,54 +535,26 @@ function HomeSkeleton() {
   return <div className="mx-auto grid max-w-7xl gap-5 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">{Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={index} />)}</div>;
 }
 
-function LiveShoppingPromoBanner() {
+function LiveShoppingShortcuts({ hasLiveAuctions, hasLiveShoppingSessions }: { hasLiveAuctions: boolean; hasLiveShoppingSessions: boolean }) {
   return (
-    <section aria-labelledby="live-shopping-promo-heading" className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-      <Link
-        to="/live-selling"
-        aria-label="Explore Live Shopping"
-        className="live-shopping-promo group relative isolate grid min-h-[300px] grid-cols-1 items-center gap-3 overflow-hidden rounded-[28px] border border-white/15 bg-gradient-to-br from-[#061733] via-[#0b3f91] to-[#f97316] px-6 py-7 text-white shadow-xl shadow-blue-950/20 transition duration-300 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-300/70 sm:min-h-[360px] sm:grid-cols-[minmax(0,1fr)_minmax(16rem,0.9fr)] sm:gap-8 sm:px-9 sm:py-8 lg:min-h-[420px] lg:px-12"
-      >
-        <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full border-[34px] border-white/10" />
-        <span aria-hidden="true" className="pointer-events-none absolute -bottom-20 right-[24%] h-64 w-64 rounded-full bg-orange-400/25 blur-3xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute left-[42%] top-8 h-3 w-3 rounded-full bg-orange-200/80 shadow-[0_0_22px_8px_rgba(255,181,71,0.25)]" />
-        <span className="relative z-10 flex min-w-0 flex-col items-start justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-red-300/30 bg-red-600 px-3 py-1.5 text-[11px] font-extrabold tracking-[0.16em] text-white shadow-lg shadow-red-950/20">
-            <Radio aria-hidden="true" className="h-4 w-4" />
-            LIVE
+    <section aria-label="Live experiences" className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:gap-5 sm:p-5">
+        <Link to="/auctions" className="group flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-center transition duration-200 hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#2563eb] to-[#071a3d] text-white shadow-lg shadow-blue-900/25 transition-transform group-hover:scale-105 sm:h-[4.5rem] sm:w-[4.5rem]">
+            <Gavel aria-hidden="true" className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2.2} />
+            {hasLiveAuctions ? <span className="absolute -right-3 -top-1 rounded-full border-2 border-white bg-red-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white">LIVE</span> : null}
           </span>
-          <span id="live-shopping-promo-heading" className="mt-4 block text-3xl font-extrabold tracking-[-0.04em] text-white sm:mt-5 sm:text-4xl lg:text-5xl">LIVE SHOPPING</span>
-          <span className="mt-2 block max-w-md text-sm font-medium leading-6 text-blue-50 sm:text-base sm:leading-7">Watch, Shop &amp; Buy in Real-time.</span>
-          <span className="live-shopping-promo-cta mt-5 sm:mt-7">
-            <span className="live-shopping-promo-cta-label">EXPLORE LIVE SHOPPING</span>
-            <ArrowRight aria-hidden="true" className="live-shopping-promo-cta-icon" />
+          <span className="text-[10px] font-bold tracking-[0.1em] text-[#102248] sm:text-xs">LIVE AUCTIONS</span>
+        </Link>
+        <Link to="/live-selling" className="group flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-center transition duration-200 hover:-translate-y-0.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+          <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#fb4f5a] via-[#f97316] to-[#c2410c] text-white shadow-lg shadow-orange-900/25 transition-transform group-hover:scale-105 sm:h-[4.5rem] sm:w-[4.5rem]">
+            <ShoppingBag aria-hidden="true" className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={2} />
+            <Radio aria-hidden="true" className="absolute -right-1.5 -top-1.5 h-5 w-5 rounded-full border-2 border-white bg-red-600 p-0.5 text-white" />
+            {hasLiveShoppingSessions ? <span className="absolute -left-3 -top-1 rounded-full border-2 border-white bg-red-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white">LIVE</span> : null}
           </span>
-        </span>
-        <span aria-hidden="true" className="live-shopping-promo-art relative z-10 mx-auto flex h-32 w-full max-w-sm items-center justify-center sm:h-full sm:min-h-[250px] sm:max-w-none">
-          <span className="absolute h-40 w-40 rounded-full bg-orange-300/20 blur-3xl sm:h-56 sm:w-56" />
-          <span className="live-shopping-promo-screen relative w-full max-w-[26rem] rotate-1 rounded-[1.65rem] border border-white/25 bg-slate-950/35 p-2.5 shadow-2xl backdrop-blur-md transition duration-300 group-hover:rotate-0">
-            <span className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[1.15rem] bg-gradient-to-br from-[#174c91] via-[#2468b4] to-[#f97316]">
-              <span className="absolute -right-8 -top-12 h-40 w-40 rounded-full border-[18px] border-white/10" />
-              <span className="absolute bottom-0 left-0 h-24 w-40 rounded-full bg-orange-300/30 blur-2xl" />
-              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[9px] font-extrabold tracking-wider text-white">
-                <Radio className="h-3 w-3" />
-                LIVE
-              </span>
-              <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-white/50 bg-white/90 text-blue-900 shadow-xl sm:h-[4.5rem] sm:w-[4.5rem]">
-                <Play className="ml-1 h-6 w-6 fill-current sm:h-8 sm:w-8" />
-              </span>
-              <ShoppingBag className="absolute bottom-3 right-3 h-8 w-8 text-orange-100 drop-shadow-lg sm:bottom-4 sm:right-4 sm:h-10 sm:w-10" />
-            </span>
-            <span className="flex items-center justify-between gap-3 px-2 py-2.5 text-xs font-semibold text-white sm:px-3 sm:py-3 sm:text-sm">
-              <span className="inline-flex items-center gap-2">
-                <ShoppingBag className="h-4 w-4 text-orange-300" />
-                Shop while you watch
-              </span>
-              <span className="h-2 w-2 rounded-full bg-orange-300" />
-            </span>
-          </span>
-        </span>
-      </Link>
+          <span className="text-[10px] font-bold tracking-[0.1em] text-[#102248] sm:text-xs">LIVE SHOPPING</span>
+        </Link>
+      </div>
     </section>
   );
 }
@@ -646,8 +619,8 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
   }, [visibleBanners.length]);
 
   const banner = visibleBanners[activeIndex];
-  const desktopImage = banner?.imageUrl || null;
-  const mobileImage = banner?.mobileImageUrl || desktopImage;
+  const desktopImage = banner?.imageUrl?.trim() || null;
+  const mobileImage = banner?.mobileImageUrl?.trim() || desktopImage;
   const hasMobileImage = Boolean(banner?.mobileImageUrl?.trim());
   useEffect(() => setImageFailed(false), [banner?.id, desktopImage, mobileImage]);
   useEffect(() => {
@@ -656,13 +629,13 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
     return () => window.cancelAnimationFrame(frame);
   }, [banner?.id]);
 
-  const hasBannerImage = Boolean(!imageFailed && desktopImage);
+  const hasBannerImage = Boolean(!imageFailed && (desktopImage || mobileImage));
   return (
-    <section className={`home-hero relative isolate overflow-visible rounded-[28px] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : 'bg-[var(--app-bg)]'} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
-      {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || desktopImage || undefined} /><img src={desktopImage || undefined} alt="" onError={() => setImageFailed(true)} className="h-full w-full object-contain object-center" /></picture> : null}
+    <section className={`home-hero relative isolate overflow-visible rounded-[28px] bg-gradient-to-br from-[#071a3d] via-[#123a78] to-[#155eef] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : ''} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
+      {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || undefined} /><img src={desktopImage || mobileImage || undefined} alt="" onError={() => setImageFailed(true)} className="h-full w-full object-contain object-center" /></picture> : null}
       {banner?.isAdvertisement && banner.targetUrl ? <AdvertisementTarget targetUrl={banner.targetUrl} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Advertisement'} className="absolute inset-0 z-[5]" ><span className="sr-only">{banner.title || 'Advertisement'}</span></AdvertisementTarget> : null}
       <div aria-hidden="true" className="home-hero-overlay pointer-events-none absolute inset-0 z-10" />
-      <div className="relative z-20 flex items-center py-5 sm:py-7 lg:py-9 [&>section]:!bg-transparent">{children}</div>
+      <div className="relative z-20 flex items-center py-0 [&>section]:!bg-transparent">{children}</div>
       {visibleBanners.length > 1 ? <>
         <button type="button" aria-label="Previous banner" onClick={() => setActiveIndex((current) => (current - 1 + visibleBanners.length) % visibleBanners.length)} className="absolute left-4 top-1/2 z-30 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85"><ChevronLeft className="h-4 w-4" /></button>
         <button type="button" aria-label="Next banner" onClick={() => setActiveIndex((current) => (current + 1) % visibleBanners.length)} className="absolute right-4 top-1/2 z-30 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/60 text-white transition hover:bg-slate-950/85"><ChevronRight className="h-4 w-4" /></button>
@@ -819,6 +792,7 @@ export function HomePage() {
   const [auctionRecords, setAuctionRecords] = useState<AuctionResponse[]>([]);
   const [selectedAuctionTab, setSelectedAuctionTab] = useState<HomeAuctionCardVariant>('live');
   const [homeAdvertisements, setHomeAdvertisements] = useState<PublicAdvertisementResponse[]>([]);
+  const [hasLiveShoppingSessions, setHasLiveShoppingSessions] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
@@ -828,6 +802,21 @@ export function HomePage() {
   useEffect(() => {
     if (authReady && user && user.type !== 'customer') navigate(getPortalHome(user), { replace: true });
   }, [authReady, navigate, user]);
+
+  useEffect(() => {
+    let active = true;
+    getLiveSellingSessions()
+      .then((sessions) => {
+        if (active) setHasLiveShoppingSessions(sessions.some((session) => session.status === 'LIVE'));
+      })
+      .catch((reason: unknown) => {
+        console.error('[Bidzo marketplace] live shopping availability failed to load', reason);
+        if (active) setHasLiveShoppingSessions(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const load = async () => {
     setLoading(true); setError(null);
@@ -970,7 +959,7 @@ export function HomePage() {
   const promotionProductIds = [...new Set([...featured, ...recent, ...popular].map((product) => String(product.id)))];
   return <div className="customer-home"><CategoryPromotionBanner categoryIds={categories.map((category) => category.id)} productIds={promotionProductIds} /><div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8"><HomeBanner advertisements={homeAdvertisements} banners={homeData.banners ?? []}>
     <section className="relative overflow-visible rounded-[inherit] bg-[var(--app-bg)] text-white"><div className="home-hero-content mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="home-hero-copy flex max-w-4xl flex-col gap-5"><div className="inline-flex items-center gap-2 rounded-full bg-slate-900/70 px-4 py-2 text-sm text-slate-200 ring-1 ring-white/10"><Sparkles className="h-4 w-4 text-amber-300" /> Trusted auctions and verified sellers</div><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl lg:text-6xl"><span className="block bg-gradient-to-r from-cyan-300 via-sky-400 to-amber-300 bg-clip-text text-transparent">Buy with confidence.</span> Bid on what matters.</h1><p className="home-hero-description hidden max-w-2xl text-base leading-8 text-slate-300 sm:text-lg max-[767px]:block">Browse verified sellers, products, and live auctions.</p><div className="home-hero-actions flex flex-wrap gap-3"><Link to="/auctions" className="rounded-full bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950">Browse Live Auctions</Link><Link to="/marketplace" className="rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white transition duration-200 hover:bg-orange-600">Browse Marketplace</Link></div>{stats ? <div className="home-hero-stats grid gap-4 sm:grid-cols-3">{[['Live auctions', stats.liveAuctions], ['Products', stats.totalProducts], ['Verified sellers', stats.totalVendors]].map(([label, value]) => value !== null && value !== undefined ? <div key={String(label)} className="rounded-[24px] border border-white/10 bg-slate-900/70 p-5"><p className="text-xs uppercase tracking-[0.18em] text-slate-400">{label}</p><p className="mt-2 text-2xl font-semibold text-white">{String(value)}</p></div> : null)}</div> : null}</div></div></section>
-    </HomeBanner><LiveShoppingPromoBanner /></div>
+    </HomeBanner><LiveShoppingShortcuts hasLiveAuctions={liveAuctions.length > 0} hasLiveShoppingSessions={hasLiveShoppingSessions} /></div>
     <section aria-labelledby="shop-by-category-heading" className="homepage-theme-section customer-home-categories mx-auto w-full max-w-7xl px-4 py-2 sm:px-6 lg:px-8 lg:py-1">
       <div className="mb-3 flex items-center justify-between lg:mb-2">
         <h2 id="shop-by-category-heading" className="text-lg font-bold sm:text-xl">Shop by Category</h2>
