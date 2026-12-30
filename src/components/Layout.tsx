@@ -3,16 +3,15 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Logo from './Logo';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Bell, Briefcase, Camera, Check, ChevronDown, CircleHelp, Crosshair, Download, Gavel, Globe, Grid2X2, Home, LoaderCircle, LogOut, MapPin, Menu, Mic, Radio, Search, ShoppingBag, ShoppingCart, Store, Tag, UserRound, X } from 'lucide-react';
+import { Bell, Briefcase, Camera, Check, ChevronDown, CircleHelp, Crosshair, Download, Gavel, Globe, Grid2X2, Home, LoaderCircle, LogOut, MapPin, Menu, Mic, Radio, Search, ShoppingBag, ShoppingCart, Store, Tag, UserRound, X } from 'lucide-react';
 import { getPortalHome, isAdminUser, useAuth } from '../context/AuthContext';
 import { useThemeContext } from '../context/ThemeContext';
 import { useLocaleContext } from '../context/LocaleContext';
 import { Footer } from './Footer';
 import { CategoryIcon } from './categories/CategoryIcon';
 import { categoryLabel, getCategories, type CategoryRecord } from '../api/categoryApi';
-import { searchMarketplace, type MarketplaceSearchResult } from '../api/marketplaceSearchApi';
 import { visualProductSearch } from '../api/visualSearchApi';
-import { API_BASE_URL, ApiError, getStoredAuthToken } from '../api/apiClient';
+import { ApiError, getStoredAuthToken } from '../api/apiClient';
 import { ErrorState } from './loading/LoadingComponents';
 import { Modal } from './common/Feedback';
 import { VoiceSearchModal } from './VoiceSearchModal';
@@ -21,6 +20,7 @@ import { useNotificationContext } from '../context/NotificationContext';
 import { useCartContext } from '../context/CartContext';
 import { clearCustomerLocation, getRecentCustomerLocations, getStoredCustomerLocation, reverseGeocode, saveCustomerLocation, searchCustomerLocations, type CustomerLocation } from '../utils/customerLocation';
 import { resolveAndroidApkUrl } from '../utils/androidApkUrl';
+import { submitGlobalProductSearch, submitGlobalProductSearchOnKey } from '../utils/globalProductSearch';
 import type { User } from '../types';
 
 const ACCEPTED_CAMERA_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -312,9 +312,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
-  const [searchSuggestions, setSearchSuggestions] = useState<MarketplaceSearchResult[]>([]);
-  const [searchSuggestionsLoading, setSearchSuggestionsLoading] = useState(false);
-  const [searchSuggestionsOpen, setSearchSuggestionsOpen] = useState(false);
   const [visualSearchOpen, setVisualSearchOpen] = useState(false);
   const [visualSearchFile, setVisualSearchFile] = useState<File | null>(null);
   const [visualSearchPreview, setVisualSearchPreview] = useState('');
@@ -329,7 +326,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [cameraStarting, setCameraStarting] = useState(false);
   const [voiceSearchOpen, setVoiceSearchOpen] = useState(false);
   visualSearchOpenRef.current = visualSearchOpen;
-  const searchRequestGeneration = useRef(0);
   const previousCategoryPathname = useRef(location.pathname);
   const isLiveAuctionsPage = location.pathname.startsWith('/auctions');
   const isDirectBuyPage = location.pathname.startsWith('/marketplace');
@@ -409,17 +405,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
     };
   }, []);
   const submitHeaderSearch = () => {
-    const query = headerSearch.trim();
-    if (!query && !headerCategory) return;
-    setMobileProfileOpen(false);
-    const params = new URLSearchParams({ page: '0' });
-    if (query) params.set('q', query);
-    if (headerCategory) params.set('categoryId', headerCategory);
-    navigate(`/search?${params.toString()}`);
+    if (submitGlobalProductSearch(headerSearch, headerCategory, navigate)) {
+      setMobileProfileOpen(false);
+    }
   };
-  const focusMobileSearch = () => {
-    setMobileSearchOpen(true);
-    window.requestAnimationFrame(() => mobileSearchRef.current?.focus());
+  const handleHeaderSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (submitGlobalProductSearchOnKey(event.key, submitHeaderSearch)) {
+      event.preventDefault();
+    }
   };
   useEffect(() => {
     if (!visualSearchFile) {
@@ -629,58 +622,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
       setVisualSearchLoading(false);
     }
   };
-  useEffect(() => {
-    const query = headerSearch.trim();
-    const generation = ++searchRequestGeneration.current;
-    if (query.length < 2) {
-      setSearchSuggestions([]);
-      setSearchSuggestionsLoading(false);
-      setSearchSuggestionsOpen(false);
-      return undefined;
-    }
-
-    setSearchSuggestions([]);
-    setSearchSuggestionsLoading(true);
-    setSearchSuggestionsOpen(true);
-    const timer = window.setTimeout(() => {
-      const selectedCategory = marketplaceCategories.find((item) => String(item.id) === headerCategory);
-      searchMarketplace({ query, category: selectedCategory?.name, page: 0, size: 8 }).then((response) => {
-        if (generation !== searchRequestGeneration.current) return;
-        setSearchSuggestions(response.content.filter((item) => item.type === 'PRODUCT'));
-      }).catch(() => {
-        if (generation !== searchRequestGeneration.current) return;
-        setSearchSuggestions([]);
-      }).finally(() => {
-        if (generation === searchRequestGeneration.current) setSearchSuggestionsLoading(false);
-      });
-    }, 280);
-
-    return () => window.clearTimeout(timer);
-  }, [headerCategory, headerSearch, marketplaceCategories]);
-
-  useEffect(() => {
-    const handleSearchOutsidePointer = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (!target?.closest('[data-header-search]')) setSearchSuggestionsOpen(false);
-    };
-    document.addEventListener('pointerdown', handleSearchOutsidePointer);
-    return () => document.removeEventListener('pointerdown', handleSearchOutsidePointer);
-  }, []);
-
-  const suggestionImageUrl = (value: string | null) => {
-    if (!value) return '/logo.png';
-    if (/^https?:\/\//i.test(value) || value.startsWith('/logo')) return value;
-    return value.startsWith('/') ? `${API_BASE_URL}${value}` : `${API_BASE_URL}/${value}`;
-  };
-  const renderSearchSuggestions = () => {
-    if (!searchSuggestionsOpen || headerSearch.trim().length < 2) return null;
-    return <div role="listbox" aria-label="Search suggestions" className={`absolute left-0 right-0 top-full z-[70] mt-2 max-h-[min(24rem,calc(100vh-8rem))] overflow-y-auto rounded-xl border p-2 shadow-2xl ${theme === 'dark' ? 'border-white/10 bg-slate-900' : 'border-slate-200 bg-white'}`}>
-      {searchSuggestionsLoading ? <p className={`px-3 py-3 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>Searching...</p> : searchSuggestions.length === 0 ? <p className={`px-3 py-3 text-sm ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>No products found</p> : searchSuggestions.map((item) => <button key={`${item.type}-${item.id}`} type="button" role="option" onClick={() => { setMobileProfileOpen(false); setSearchSuggestionsOpen(false); navigate(`/product/${item.id}`); }} className={`flex w-full min-w-0 items-center gap-3 rounded-lg p-2 text-left transition ${theme === 'dark' ? 'text-slate-200 hover:bg-white/10' : 'text-slate-900 hover:bg-slate-100'}`}>
-        <img src={suggestionImageUrl(item.image)} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{item.title}</span><span className={`mt-0.5 block truncate text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-slate-500'}`}>{item.category?.name || 'Category unavailable'}</span><span className="mt-1 block truncate text-xs font-medium text-emerald-500">{item.price === null ? 'Price unavailable' : `₹${Number(item.price).toLocaleString('en-IN')}`}{item.availableQuantity !== null && item.availableQuantity !== undefined ? ` · ${item.availableQuantity} available` : ''}</span></span>
-      </button>)}
-    </div>;
-  };
   // Mobile-only links: keep only essential customer-facing items and hide vendor/admin links on mobile
   const mobileLinks = [
     { to: '/', label: 'Home' },
@@ -717,7 +658,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           {showGlobalSearch ? <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
-            <div data-header-search className={`relative flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border px-3 transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white shadow-sm'}`}>
+            <div className={`relative flex h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border px-3 transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white shadow-sm'}`}>
               <button type="button" aria-label="Search marketplace" onClick={submitHeaderSearch} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 transition ${theme === 'dark' ? 'bg-white/5 text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-900 hover:bg-slate-200'}`}>
                 <Search className="h-4 w-4" />
               </button>
@@ -725,7 +666,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 ref={desktopSearchRef}
                 value={headerSearch}
                 onChange={(event) => setHeaderSearch(event.target.value)}
-                onKeyDown={(event) => { if (event.key === 'Enter') submitHeaderSearch(); }}
+                onKeyDown={handleHeaderSearchKeyDown}
                 placeholder="Search products, auctions, sellers..."
                 className={`w-full bg-transparent text-sm outline-none transition duration-300 ${theme === 'dark' ? 'text-slate-100 placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`}
               />
@@ -734,7 +675,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 console.debug('[Bidzo voice] header mic clicked');
                 setVoiceSearchOpen(true);
               }} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 transition ${theme === 'dark' ? 'bg-white/5 text-slate-300 hover:bg-white/10' : 'bg-slate-100 text-slate-900 hover:bg-slate-200'}`}><Mic className="h-4 w-4" /></button>
-              {renderSearchSuggestions()}
             </div>
           </div> : null}
 
@@ -783,9 +723,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {showGlobalSearch && (isHomePage || isVendorUser) ? (
           <div className={`mobile-header-search-row border-t px-3 py-1 lg:hidden transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
-            <div data-header-search className={`relative flex h-[46px] items-center gap-1.5 rounded-full border px-2 ${isHomePage ? 'home-mobile-search' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/70' : 'border-slate-200 bg-white'}`}>
-              {mobileSearchOpen ? <button type="button" aria-label="Exit search" onClick={() => setMobileSearchOpen(false)} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><ArrowLeft className="h-4 w-4" /></button> : <button type="button" aria-label="Open search" onClick={focusMobileSearch} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><Search className="h-4 w-4" /></button>}
-              <input ref={mobileSearchRef} value={headerSearch} onFocus={() => setMobileSearchOpen(true)} onChange={(event) => setHeaderSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submitHeaderSearch(); }} placeholder="Search for products, brands, auctions..." className={`w-full min-w-0 flex-1 bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-slate-100 placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`} />
+            <div className={`relative flex h-[46px] items-center gap-1.5 rounded-full border px-2 ${isHomePage ? 'home-mobile-search' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/70' : 'border-slate-200 bg-white'}`}>
+              <button type="button" aria-label="Search marketplace" onClick={submitHeaderSearch} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><Search className="h-4 w-4" /></button>
+              <input ref={mobileSearchRef} value={headerSearch} onFocus={() => setMobileSearchOpen(true)} onChange={(event) => setHeaderSearch(event.target.value)} onKeyDown={handleHeaderSearchKeyDown} placeholder="Search for products, brands, auctions..." className={`w-full min-w-0 flex-1 bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-slate-100 placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`} />
               <span aria-hidden="true" className={`h-6 w-px shrink-0 ${theme === 'dark' ? 'bg-white/15' : 'bg-slate-300'}`} />
               <button type="button" aria-label="Visual search" onClick={openVisualSearch} className={`mobile-header-search-action inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border ${theme === 'dark' ? 'border-white/15 text-slate-300 hover:border-cyan-400/50 hover:bg-white/10 hover:text-cyan-300' : 'border-slate-300 text-slate-700 hover:border-blue-400 hover:bg-white hover:text-blue-600'}`}><Camera className="h-4 w-4" /></button>
               <button type="button" aria-label="Voice search" onClick={() => {
@@ -793,7 +733,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 setVoiceSearchOpen(true);
               }} className={`mobile-header-search-action inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border ${theme === 'dark' ? 'border-white/15 text-slate-300 hover:border-cyan-400/50 hover:bg-white/10 hover:text-cyan-300' : 'border-slate-300 text-slate-700 hover:border-blue-400 hover:bg-white hover:text-blue-600'}`}><Mic className="h-4 w-4" /></button>
               {mobileSearchOpen ? <button type="button" aria-label="Close search" onClick={() => setMobileSearchOpen(false)} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><X className="h-4 w-4" /></button> : null}
-              {renderSearchSuggestions()}
             </div>
             <div className="mt-1.5 grid grid-cols-1 gap-2">
             </div>
