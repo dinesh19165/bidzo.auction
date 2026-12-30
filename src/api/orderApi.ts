@@ -13,6 +13,8 @@ export interface AuctionPaymentState {
   order: OrderResponseDto | null;
 }
 
+export type OrderPaymentStatus = AuctionPaymentState['paymentStatus'] | 'unavailable';
+
 export function isPaidStatus(value: unknown): boolean {
   return ['PAID', 'COMPLETED', 'SUCCESS', 'PAYMENT_COMPLETED'].includes(String(value ?? '').trim().toUpperCase());
 }
@@ -35,6 +37,22 @@ function orderBelongsToAuction(order: OrderResponseDto, auctionId: number, produ
   if (productId == null) return false;
   if (String(candidate.productId ?? '') === String(productId)) return true;
   return Boolean(order.items?.some((item) => String(item.productId ?? '') === String(productId)));
+}
+
+export function findExistingAuctionOrder(
+  orders: OrderResponseDto[],
+  auctionId: number,
+  productId?: number | null,
+  knownOrderId?: number | null,
+): OrderResponseDto | null {
+  const knownOrder = knownOrderId == null
+    ? undefined
+    : orders.find((order) => order.id === knownOrderId && orderBelongsToAuction(order, auctionId, productId));
+  return knownOrder ?? orders.find((order) => orderBelongsToAuction(order, auctionId, productId)) ?? null;
+}
+
+export async function getOrderPaymentStatus(orderId: number): Promise<AuctionPaymentState['paymentStatus']> {
+  return getPaymentStatusFromRecords(await getPaymentsForOrder(orderId));
 }
 
 export async function getAuctionPaymentState(auctionId: number, knownOrderId?: number | null): Promise<AuctionPaymentState> {
@@ -66,14 +84,10 @@ async function resolveAuctionPaymentState(
   orders: OrderResponseDto[],
   knownOrderId?: number | null,
 ): Promise<AuctionPaymentState> {
-  const knownOrder = knownOrderId
-    ? orders.find((order) => order.id === knownOrderId && orderBelongsToAuction(order, auctionId, productId))
-    : undefined;
-  const matchingOrder = knownOrder ?? orders.find((order) => orderBelongsToAuction(order, auctionId, productId)) ?? null;
+  const matchingOrder = findExistingAuctionOrder(orders, auctionId, productId, knownOrderId);
   if (!matchingOrder) return { paid: false, paymentStatus: 'pending', orderConfirmed: false, hasOrder: false, canPay: true, orderId: null, order: null };
   const orderConfirmed = isConfirmedOrderStatus(matchingOrder.orderStatus);
-  const payments = await getPaymentsForOrder(matchingOrder.id);
-  const paymentStatus = getPaymentStatusFromRecords(payments);
+  const paymentStatus = await getOrderPaymentStatus(matchingOrder.id);
   const paymentCompleted = paymentStatus === 'completed';
   return { paid: paymentCompleted, paymentStatus, orderConfirmed, hasOrder: true, canPay: !paymentCompleted, orderId: matchingOrder.id, order: matchingOrder };
 }

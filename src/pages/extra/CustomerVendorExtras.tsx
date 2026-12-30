@@ -9,7 +9,7 @@ import SalesChart from '../../components/common/SalesChart';
 import { EmptyState, ErrorState, SkeletonCard, SkeletonTable } from '../../components/loading/LoadingComponents';
 import VendorSidebar from '../../components/layout/VendorSidebar';
 import { getCustomerProfile, saveCustomerProfile } from '../../api/customerApi';
-import { getAuctionPaymentState, getAuctionPaymentStates, getOrderById, getOrders, isConfirmedOrderStatus, isPaidStatus, type AuctionPaymentState } from '../../api/orderApi';
+import { getAuctionPaymentState, getAuctionPaymentStates, getOrderById, getOrderPaymentStatus, getOrders, isConfirmedOrderStatus, isPaidStatus, type AuctionPaymentState, type OrderPaymentStatus } from '../../api/orderApi';
 import { getAuctionById, getAuctionImages, getAuctionRegistrationStatus, getAuctionWinner, getEffectiveAuctionStatus, getProductImages, updateAuction } from '../../api/auctionApi';
 import { getAuctionBids, getVendorAuctionBidActivity, placeBid, type VendorAuctionBidActivity } from '../../api/bidApi';
 import { buildAddressPayload, getAddresses, createAddress, updateAddress, deleteAddress, type AddressResponse, type AddressRequest } from '../../api/addressApi';
@@ -35,7 +35,7 @@ import { createVendorWithdrawal, getVendorWithdrawalBalance, getVendorWithdrawal
 import { getProductReviews, getReviews, getReviewEligibility, createReview } from '../../api/reviewApi';
 import { getProductById } from '../../api/productApi';
 import { getWinningBidDisplayName } from '../../utils/customerDisplayName';
-import { firstAvailableImage, paginateItems, parseWinningAmount, summarizeWinningAuctions } from '../../utils/winningAuctions';
+import { filterUnpaidWinningAuctions, firstAvailableImage, paginateItems, parseWinningAmount, summarizeWinningAuctions } from '../../utils/winningAuctions';
 import { formatCurrency as formatCurrencyValue } from '../../utils/formatters';
 import VideoUploadField from '../../components/forms/VideoUploadField';
 import { uploadToCloudinaryAsset } from '../../services/cloudinaryUpload';
@@ -499,8 +499,18 @@ export function CustomerProfilePage() {
   );
 }
 
+function orderPaymentStatusLabel(status: OrderPaymentStatus | 'loading' | undefined): string {
+  if (status === 'completed') return 'Completed';
+  if (status === 'pending') return 'Pending';
+  if (status === 'failed') return 'Failed';
+  if (status === 'refunded') return 'Refunded';
+  if (status === 'loading') return 'Checking';
+  return 'Unavailable';
+}
+
 export function CustomerOrdersPage() {
   const [orders, setOrders] = useState<OrderResponseDto[]>([]);
+  const [paymentStatuses, setPaymentStatuses] = useState<Record<number, OrderPaymentStatus | 'loading'>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -516,6 +526,20 @@ export function CustomerOrdersPage() {
         const data = await getOrders();
         if (!cancelled) {
           setOrders(data);
+          setPaymentStatuses(Object.fromEntries(data.map((order) => [order.id, 'loading'])));
+          void Promise.all(data.map(async (order) => {
+            try {
+              const paymentStatus = await getOrderPaymentStatus(order.id);
+              if (!cancelled) {
+                setPaymentStatuses((current) => ({ ...current, [order.id]: paymentStatus }));
+              }
+            } catch (paymentError) {
+              console.warn(`Could not load payment status for order ${order.id}`, paymentError);
+              if (!cancelled) {
+                setPaymentStatuses((current) => ({ ...current, [order.id]: 'unavailable' }));
+              }
+            }
+          }));
         }
       } catch (err: any) {
         if (!cancelled) {
@@ -557,6 +581,7 @@ export function CustomerOrdersPage() {
     if (normalized === 'delivered' || normalized === 'completed' || normalized === 'paid') return 'border-emerald-400/20 bg-emerald-500/10 text-emerald-200';
     if (normalized === 'cancelled' || normalized === 'failed') return 'border-rose-400/20 bg-rose-500/10 text-rose-200';
     if (normalized === 'shipped' || normalized === 'out_for_delivery') return 'border-sky-400/20 bg-sky-500/10 text-sky-200';
+    if (normalized === 'refunded' || normalized === 'unavailable') return 'border-slate-400/20 bg-slate-500/10 text-slate-300';
     return 'border-amber-400/20 bg-amber-500/10 text-amber-200';
   };
 
@@ -618,9 +643,15 @@ export function CustomerOrdersPage() {
                   <p className="truncate text-sm font-medium text-slate-200">{order.items?.[0] ? getOrderProductName(order) : 'Product unavailable'}</p>
                   {order.items && order.items.length > 1 ? <p className="mt-1 text-xs text-slate-400">+ {order.items.length - 1} more</p> : null}
                 </div>
-                <div className="flex min-w-0 items-center justify-between gap-3 sm:block">
+                <div className="min-w-0">
                   {formatOrderDate(order) ? <p className="truncate text-xs text-slate-400">{formatOrderDate(order)}</p> : <p className="text-xs text-slate-500">Date unavailable</p>}
-                  <span className={`mt-1 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusClasses(order.orderStatus)}`}>{order.orderStatus || 'N/A'}</span>
+                  <span className={`mt-1 inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusClasses(order.orderStatus)}`}>Order: {order.orderStatus || 'N/A'}</span>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Payment:{' '}
+                    <span className={`inline-flex rounded-full border px-1.5 py-0.5 font-semibold ${statusClasses(paymentStatuses[order.id])}`}>
+                      {orderPaymentStatusLabel(paymentStatuses[order.id])}
+                    </span>
+                  </p>
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-2 sm:block sm:border-0 sm:pt-0 sm:text-right">
                   <p className="font-semibold text-white">{getOrderTotal(order)}</p>
@@ -1120,14 +1151,13 @@ export function CustomerWonAuctionsPage() {
     title: string;
     seller: string;
     image: string;
+    auctionStatus: string;
     winnerName: string;
     finalPrice: string;
     awardedAt: string;
     bidId: number;
     totalBids: number | null;
-    paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
-    orderConfirmed: boolean;
-    orderId: number | null;
+    paymentStatus: 'pending' | 'failed';
   }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1189,6 +1219,7 @@ export function CustomerWonAuctionsPage() {
               return {
                 auctionId: auction.id,
                 title: auction.title,
+                auctionStatus: String(auction.status || 'Unavailable'),
                 seller: auction.vendorId ? `Vendor ${auction.vendorId}` : 'Verified seller',
                 image,
                 winnerName: getWinningBidDisplayName(
@@ -1223,18 +1254,17 @@ export function CustomerWonAuctionsPage() {
           }
         }
 
+        const resultsWithPayment = validResults.map(({ paymentAuction, ...auction }) => ({
+          ...auction,
+          paymentStatus: paymentStates.get(paymentAuction.id)?.paymentStatus ?? 'unavailable' as const,
+        }));
+        if (resultsWithPayment.some((auction) => auction.paymentStatus === 'unavailable')) {
+          throw new Error('Could not verify payment status for one or more auction wins. Please try again.');
+        }
         if (!cancelled) {
           setWonAuctions(
-            validResults.map(({ paymentAuction, ...auction }) => {
-              const paymentState = paymentStates.get(paymentAuction.id);
-              const paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable' = paymentState?.paymentStatus ?? 'unavailable';
-              return {
-                ...auction,
-                paymentStatus,
-                orderConfirmed: paymentState?.orderConfirmed ?? false,
-                orderId: paymentState?.orderId ?? null,
-              };
-            }).sort((first, second) => Date.parse(second.awardedAt) - Date.parse(first.awardedAt))
+            filterUnpaidWinningAuctions(resultsWithPayment)
+              .sort((first, second) => Date.parse(second.awardedAt) - Date.parse(first.awardedAt))
           );
           setPage(1);
         }
@@ -1316,10 +1346,15 @@ export function CustomerWonAuctionsPage() {
       subtitle="Auctions you have won and their payment details"
     >
       {wonAuctions.length === 0 ? (
-        <EmptyState
-          title="No winning auctions yet"
-          description="Auctions you win will appear here with their final amount and payment status."
-        />
+        <div className="text-center">
+          <EmptyState
+            title="No unpaid winning auctions"
+            description="Pending or failed auction payments will appear here. Successfully paid auctions are available in your orders."
+          />
+          <Link to="/customer/orders" className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800">
+            View Orders <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </Link>
+        </div>
       ) : (
         <>
           <section aria-label="Winning auction summary" className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -1327,7 +1362,7 @@ export function CustomerWonAuctionsPage() {
               { label: 'Winning Auctions', value: String(wonAuctions.length), tone: 'text-blue-700' },
               { label: 'Total Winning Value', value: summary.totalWinningValue === null ? 'Unavailable' : formatCurrencyValue(summary.totalWinningValue), tone: 'text-orange-600' },
               { label: 'Payment Pending', value: String(summary.paymentPendingCount), tone: 'text-orange-600' },
-              { label: 'Payment Completed', value: String(summary.paymentCompletedCount), tone: 'text-emerald-700' },
+              { label: 'Payment Failed', value: String(summary.paymentFailedCount), tone: 'text-rose-700' },
             ].map((stat) => (
               <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                 <p className="text-xs font-medium text-slate-500 sm:text-sm">{stat.label}</p>
@@ -1339,41 +1374,14 @@ export function CustomerWonAuctionsPage() {
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {visibleAuctions.map((auction) => {
               const amount = parseWinningAmount(auction.finalPrice);
-              const paymentLabel = auction.paymentStatus === 'completed'
-                ? 'Payment Completed'
-                : auction.paymentStatus === 'pending'
-                  ? 'Payment Pending'
-                  : auction.paymentStatus === 'failed'
-                    ? 'Payment Failed'
-                    : auction.paymentStatus === 'refunded'
-                      ? 'Payment Refunded'
-                  : 'Payment status unavailable';
-              const winningBadgeLabel = auction.paymentStatus === 'completed'
-                ? 'WON'
-                : auction.paymentStatus === 'pending'
-                  ? 'PAYMENT PENDING'
-                  : auction.paymentStatus === 'failed'
-                    ? 'PAYMENT FAILED'
-                    : auction.paymentStatus === 'refunded'
-                      ? 'PAYMENT REFUNDED'
-                  : 'PAYMENT STATUS UNAVAILABLE';
+              const paymentLabel = auction.paymentStatus === 'pending' ? 'Payment Pending' : 'Payment Failed';
+              const winningBadgeLabel = auction.paymentStatus === 'pending' ? 'PAYMENT PENDING' : 'PAYMENT FAILED';
 
               return (
                 <article key={auction.auctionId} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl">
                   <div className="relative flex h-48 items-center justify-center bg-slate-50 sm:h-56">
                     <img src={auction.image} alt={auction.title} loading="lazy" decoding="async" className="h-full w-full object-contain p-4" />
-                    <span className={`absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${
-                      auction.paymentStatus === 'completed'
-                        ? 'bg-orange-500 text-white'
-                        : auction.paymentStatus === 'pending'
-                          ? 'bg-orange-100 text-orange-800'
-                          : auction.paymentStatus === 'failed'
-                            ? 'bg-rose-100 text-rose-800'
-                            : auction.paymentStatus === 'refunded'
-                              ? 'bg-slate-200 text-slate-700'
-                          : 'bg-slate-200 text-slate-700'
-                    }`}>
-                      {auction.paymentStatus === 'completed' ? <Trophy aria-hidden="true" className="h-4 w-4" /> : null}
+                    <span className={`absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${auction.paymentStatus === 'pending' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'}`}>
                       {winningBadgeLabel}
                     </span>
                   </div>
@@ -1407,26 +1415,19 @@ export function CustomerWonAuctionsPage() {
                         <p className="mt-1 font-semibold text-slate-900">{auction.totalBids ?? 'Unavailable'}</p>
                       </div>
                       <div className="rounded-xl bg-slate-50 p-3">
+                        <p className="text-xs text-slate-500">Auction status</p>
+                        <p className="mt-1 break-words font-semibold text-slate-900">{auction.auctionStatus}</p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-3">
                         <p className="inline-flex items-center gap-1 text-xs text-slate-500"><CalendarDays aria-hidden="true" className="h-3.5 w-3.5" /> Awarded</p>
                         <p className="mt-1 text-xs font-semibold text-slate-900">{formatDate(auction.awardedAt)}</p>
                       </div>
                     </div>
 
-                    <div className={`mt-4 flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold ${
-                      auction.paymentStatus === 'completed'
-                        ? 'bg-emerald-50 text-emerald-800'
-                        : auction.paymentStatus === 'pending'
-                          ? 'bg-orange-50 text-orange-800'
-                          : auction.paymentStatus === 'failed'
-                            ? 'bg-rose-50 text-rose-800'
-                            : auction.paymentStatus === 'refunded'
-                              ? 'bg-slate-100 text-slate-700'
-                          : 'bg-slate-100 text-slate-600'
-                    }`}>
+                    <div className={`mt-4 flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold ${auction.paymentStatus === 'pending' ? 'bg-orange-50 text-orange-800' : 'bg-rose-50 text-rose-800'}`}>
                       <span>Payment</span>
                       <span>{paymentLabel}</span>
                     </div>
-                    {auction.orderConfirmed ? <p className="mt-2 text-xs font-medium text-emerald-700">Order confirmed</p> : null}
 
                     <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                       <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-800">
@@ -1434,9 +1435,6 @@ export function CustomerWonAuctionsPage() {
                       </Link>
                       {auction.paymentStatus === 'pending' || auction.paymentStatus === 'failed' ? (
                         <Link to={`/customer/auctions/${auction.auctionId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600">Pay Now</Link>
-                      ) : null}
-                      {auction.paymentStatus === 'completed' && auction.orderId ? (
-                        <Link to={`/customer/orders/${auction.orderId}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50">View Order</Link>
                       ) : null}
                     </div>
                   </div>
@@ -2278,11 +2276,13 @@ export function CustomerOrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState<OrderResponseDto | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<OrderPaymentStatus | 'loading'>('loading');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reviewStates, setReviewStates] = useState<Record<string, { eligible?: boolean; reviewed?: boolean; loading?: boolean }>>({});
 
   useEffect(() => {
+    let cancelled = false;
     const loadOrder = async () => {
       if (!id || !/^\d+$/.test(id)) {
         setError('Invalid order identifier.');
@@ -2291,14 +2291,27 @@ export function CustomerOrderDetailPage() {
       }
       try {
         const orderData = await getOrderById(Number(id));
-        setOrder(orderData);
+        if (!cancelled) {
+          setOrder(orderData);
+          void getOrderPaymentStatus(orderData.id)
+            .then((status) => {
+              if (!cancelled) setPaymentStatus(status);
+            })
+            .catch((paymentError) => {
+              console.warn(`Could not load payment status for order ${orderData.id}`, paymentError);
+              if (!cancelled) setPaymentStatus('unavailable');
+            });
+        }
       } catch (err: any) {
-        setError(err?.message || 'Unable to load order details.');
+        if (!cancelled) setError(err?.message || 'Unable to load order details.');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     loadOrder();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   useEffect(() => {
@@ -2473,10 +2486,23 @@ export function CustomerOrderDetailPage() {
 
           <div className="order-detail-sidebar space-y-4">
             <div className="order-detail-status rounded-xl border border-white/10 bg-slate-900/70 p-4 shadow-sm sm:p-5">
-              <p className="mb-2 text-sm text-slate-400">Status</p>
+              <p className="mb-2 text-sm text-slate-400">Order status</p>
               <span className="inline-flex rounded-full bg-emerald-500/20 px-3 py-1 text-sm font-medium text-emerald-300">
                 {order.orderStatus}
               </span>
+              <div className="mt-4 border-t border-white/10 pt-4">
+                <p className="mb-2 text-sm text-slate-400">Payment status</p>
+                <span className={`inline-flex rounded-full border px-3 py-1 text-sm font-medium ${paymentStatus === 'completed'
+                  ? 'border-emerald-400/20 bg-emerald-500/10 text-emerald-200'
+                  : paymentStatus === 'failed'
+                    ? 'border-rose-400/20 bg-rose-500/10 text-rose-200'
+                    : paymentStatus === 'refunded' || paymentStatus === 'unavailable'
+                      ? 'border-slate-400/20 bg-slate-500/10 text-slate-300'
+                      : 'border-amber-400/20 bg-amber-500/10 text-amber-200'
+                }`}>
+                  {orderPaymentStatusLabel(paymentStatus)}
+                </span>
+              </div>
             </div>
 
             <div className="order-detail-actions rounded-xl border border-white/10 bg-slate-900/70 p-4 shadow-sm sm:p-5">

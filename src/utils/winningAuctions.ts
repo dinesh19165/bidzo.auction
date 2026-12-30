@@ -1,6 +1,16 @@
+export type WinningAuctionPaymentStatus = 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
+
 export interface WinningAuctionSummaryItem {
   finalPrice: string | number;
-  paymentStatus: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
+  paymentStatus: WinningAuctionPaymentStatus;
+}
+
+export function filterUnpaidWinningAuctions<T extends { paymentStatus: WinningAuctionPaymentStatus }>(
+  items: T[],
+): Array<T & { paymentStatus: 'pending' | 'failed' }> {
+  return items.filter(
+    (item): item is T & { paymentStatus: 'pending' | 'failed' } => item.paymentStatus === 'pending' || item.paymentStatus === 'failed',
+  );
 }
 
 export function parseWinningAmount(value: string | number): number | null {
@@ -23,12 +33,14 @@ export function summarizeWinningAuctions(items: WinningAuctionSummaryItem[]) {
       } else summary.hasInvalidAmount = true;
       if (item.paymentStatus === 'completed') summary.paymentCompletedCount += 1;
       if (item.paymentStatus === 'pending') summary.paymentPendingCount += 1;
+      if (item.paymentStatus === 'failed') summary.paymentFailedCount += 1;
       return summary;
     },
     {
       totalWinningValue: 0,
       hasInvalidAmount: false,
       paymentPendingCount: 0,
+      paymentFailedCount: 0,
       paymentCompletedCount: 0,
     },
   );
@@ -36,6 +48,7 @@ export function summarizeWinningAuctions(items: WinningAuctionSummaryItem[]) {
   return {
     totalWinningValue: items.length > 0 && !summary.hasInvalidAmount ? summary.totalWinningValue : null,
     paymentPendingCount: summary.paymentPendingCount,
+    paymentFailedCount: summary.paymentFailedCount,
     paymentCompletedCount: summary.paymentCompletedCount,
   };
 }
