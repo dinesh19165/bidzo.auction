@@ -678,7 +678,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { to: '/marketplace', label: 'Direct Buy' },
     // vendor/admin and other non-essential links intentionally omitted for mobile
   ];
-  const mobileNavItemClass = (active: boolean) => `flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl text-[9px] font-medium sm:text-[10px] ${active ? 'text-blue-600' : 'mobile-nav-item'}`;
+  const mobileNavItemClass = (active: boolean) => `flex min-h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1 text-center text-[9px] font-semibold leading-3 transition-colors duration-150 active:scale-95 ${active ? 'bg-orange-50 text-orange-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`;
   const auctionsNavActive = location.pathname.startsWith('/auctions') || location.pathname.startsWith('/auction/');
   const liveShoppingNavActive = location.pathname.startsWith('/live-selling');
 
@@ -884,19 +884,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </div>
       {showMarketplaceControls ? (
         <>
-          <nav className={`fixed inset-x-0 bottom-0 z-40 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden ${isHomePage ? 'home-page-bottom-nav' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/95' : 'border-slate-200 bg-white/95'} backdrop-blur-xl`} aria-label="Mobile navigation">
-            <div className="grid grid-cols-6 gap-1">
-              <Link to="/" aria-current={isHomePage ? 'page' : undefined} className={mobileNavItemClass(isHomePage)}><Home aria-hidden="true" className="h-4 w-4" />Home</Link>
-              <Link to="/categories" aria-current={location.pathname.startsWith('/categories') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/categories'))}><Grid2X2 aria-hidden="true" className="h-4 w-4" />Categories</Link>
-              <Link to="/auctions" aria-current={auctionsNavActive ? 'page' : undefined} className={mobileNavItemClass(auctionsNavActive)}>
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-orange-500 text-white shadow-md shadow-orange-500/25">
-                  <Gavel aria-hidden="true" className="h-7 w-7" strokeWidth={2.5} />
+          <nav className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-6px_22px_rgba(15,23,42,0.08)] backdrop-blur-xl md:hidden ${isHomePage ? 'home-page-bottom-nav' : ''}`} aria-label="Mobile navigation">
+            <div className="mx-auto grid w-full max-w-xl grid-cols-6 items-stretch gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm">
+              <Link to="/" aria-current={isHomePage ? 'page' : undefined} className={mobileNavItemClass(isHomePage)}><Home aria-hidden="true" className="h-5 w-5 shrink-0" /><span>Home</span></Link>
+              <Link to="/categories" aria-current={location.pathname.startsWith('/categories') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/categories'))}><Grid2X2 aria-hidden="true" className="h-5 w-5 shrink-0" /><span>Categories</span></Link>
+              <Link to="/auctions" aria-current={auctionsNavActive ? 'page' : undefined} className={mobileNavItemClass(auctionsNavActive)}><Gavel aria-hidden="true" className={`h-5 w-5 shrink-0 ${auctionsNavActive ? 'text-orange-500' : ''}`} strokeWidth={2.2} /><span>Live Auctions</span></Link>
+              <Link to="/live-selling" aria-current={liveShoppingNavActive ? 'page' : undefined} className={mobileNavItemClass(liveShoppingNavActive)}>
+                <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+                  <ShoppingBag aria-hidden="true" className="h-5 w-5" />
+                  <Radio aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-white text-red-600" />
                 </span>
-                <span className="leading-none">Auctions</span>
+                <span>Live Shopping</span>
               </Link>
-              <Link to="/live-selling" aria-current={liveShoppingNavActive ? 'page' : undefined} aria-label="Live Shopping" className={`${mobileNavItemClass(liveShoppingNavActive)} ${liveShoppingNavActive ? '!text-rose-600 bg-rose-50' : ''}`}><Radio aria-hidden="true" className="h-4 w-4" /><span className="text-center leading-3">Live Shopping</span></Link>
-              <Link to="/customer/offers" aria-current={location.pathname.startsWith('/customer/offers') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/customer/offers'))}><Tag aria-hidden="true" className="h-4 w-4" />Offers</Link>
-              <button ref={mobileProfileTriggerRef} type="button" onClick={() => setMobileProfileOpen((value) => !value)} aria-haspopup="menu" aria-expanded={mobileProfileOpen} className={mobileNavItemClass(mobileProfileOpen)}><UserRound aria-hidden="true" className="h-4 w-4" />Account</button>
+              <Link to="/customer/offers" aria-current={location.pathname.startsWith('/customer/offers') ? 'page' : undefined} className={mobileNavItemClass(location.pathname.startsWith('/customer/offers'))}><Tag aria-hidden="true" className="h-5 w-5 shrink-0" /><span>Offers</span></Link>
+              <button ref={mobileProfileTriggerRef} type="button" onClick={() => setMobileProfileOpen((value) => !value)} aria-haspopup="menu" aria-expanded={mobileProfileOpen} className={mobileNavItemClass(mobileProfileOpen)}><UserRound aria-hidden="true" className="h-5 w-5 shrink-0" /><span>Account</span></button>
             </div>
           </nav>
           {mobileProfileOpen ? (

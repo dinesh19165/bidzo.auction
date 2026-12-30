@@ -1385,34 +1385,29 @@
 .home-page-shell .home-page-bottom-nav > div {
   max-width: 36rem;
   margin-inline: auto;
-  align-items: end;
+  align-items: stretch;
 }
 
 .home-page-shell .home-page-bottom-nav a,
 .home-page-shell .home-page-bottom-nav button {
+  display: flex;
   min-height: 3rem;
-  border-radius: 0.85rem;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
   color: #64748b !important;
-  font-size: 0.65rem;
+  font-size: 0.5625rem !important;
   font-weight: 600;
+  line-height: 0.75rem;
+  text-align: center;
 }
 
 .home-page-shell .home-page-bottom-nav a[aria-current="page"],
 .home-page-shell .home-page-bottom-nav button[aria-expanded="true"] {
+  background: #fff7ed !important;
   color: #ff7900 !important;
-}
-
-.home-page-shell .home-page-bottom-nav a:nth-child(3) {
-  min-height: 4.1rem;
-  color: #071a3d !important;
-}
-
-.home-page-shell .home-page-bottom-nav a:nth-child(3) > span:first-child {
-  height: 3.2rem;
-  width: 3.2rem;
-  border: 3px solid #fff;
-  background: #ff7900;
-  box-shadow: 0 6px 16px rgba(255, 121, 0, 0.28);
 }
 
 @media (min-width: 640px) {
