@@ -160,7 +160,7 @@ function getAccountDashboardPath(user: User): string {
   return '/dashboards/customer';
 }
 
-function CustomerLocationPicker({ value, onSelect, mobile = false, vendorMode = false }: { value: CustomerLocation | null; onSelect: (location: CustomerLocation | null) => void; mobile?: boolean; vendorMode?: boolean }) {
+function CustomerLocationPicker({ value, onSelect, mobile = false, vendorMode = false, homeHeader = false }: { value: CustomerLocation | null; onSelect: (location: CustomerLocation | null) => void; mobile?: boolean; vendorMode?: boolean; homeHeader?: boolean }) {
   const { theme } = useThemeContext();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -238,17 +238,28 @@ function CustomerLocationPicker({ value, onSelect, mobile = false, vendorMode = 
   };
 
   const displayName = value?.city || value?.displayName || 'Location';
-  const locationSummary = [value?.city || value?.displayName, value?.pincode].filter(Boolean).join(' - ') || 'Choose your location';
+  const locationSummary = [value?.city || value?.displayName, homeHeader ? value?.state || value?.pincode : value?.pincode].filter(Boolean).join(homeHeader ? ', ' : ' - ') || 'Choose your location';
   const choices = query.trim().length >= 3 ? results : recent;
   const controlClass = mobile ? 'h-10 w-[clamp(120px,38vw,200px)] lg:h-12 lg:w-[200px]' : 'h-12 w-[200px]';
-
-  return <div ref={pickerRef} className={`customer-location-picker relative shrink-0 ${mobile ? 'mobile-location-picker min-w-0 flex-1' : ''}`}>
+  const locationControl = (
     <button type="button" aria-label={`${vendorMode ? 'Location' : 'Deliver to'} ${locationSummary}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => { setOpen((current) => !current); setError(''); }} className={`customer-location-control inline-flex ${controlClass} min-w-0 items-center gap-2 rounded-2xl border border-blue-100 bg-white px-3 text-sm text-slate-800 shadow-[0_2px_5px_rgba(59,130,246,0.16)] transition hover:border-blue-200 ${mobile ? 'rounded-xl lg:rounded-2xl' : ''}`}>
       <MapPin className="h-4 w-4 shrink-0 text-blue-500" />
       <span className="customer-location-current min-w-0 flex-1 truncate text-left">{displayName}</span>
       <span className="customer-location-delivery min-w-0 flex-1 truncate text-left"><span>{vendorMode ? 'Location ' : 'Deliver to '}</span><strong>{locationSummary}</strong></span>
       <ChevronDown className={`h-4 w-4 shrink-0 text-slate-700 transition-transform ${open ? 'rotate-180' : ''}`} />
     </button>
+  );
+
+  return <div ref={pickerRef} className={`customer-location-picker relative shrink-0 ${mobile ? 'mobile-location-picker min-w-0 flex-1' : ''}`}>
+    {homeHeader ? (
+      <div className="mobile-location-control-row">
+        {locationControl}
+        <button type="button" onClick={useCurrentLocation} disabled={loading} className="mobile-location-action">
+          {loading ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Crosshair aria-hidden="true" className="h-4 w-4" />}
+          <span>{loading ? 'Locating...' : 'Use my location'}</span>
+        </button>
+      </div>
+    ) : locationControl}
     {open ? <div role="dialog" aria-label="Choose your location" className={`absolute left-0 top-full z-[80] mt-2 w-[min(22rem,calc(100vw-24px))] overflow-hidden rounded-2xl border p-3 shadow-2xl ${theme === 'dark' ? 'border-white/10 bg-slate-900' : 'border-slate-200 bg-white'}`}>
       <p className={`px-1 pb-2 text-sm font-semibold ${theme === 'dark' ? 'text-white' : 'text-slate-950'}`}>Location</p>
       <button type="button" onClick={useCurrentLocation} disabled={loading} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition ${theme === 'dark' ? 'text-cyan-200 hover:bg-cyan-500/10' : 'text-cyan-700 hover:bg-cyan-50'}`}>
@@ -702,7 +713,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {/* Slightly smaller logo on mobile to avoid horizontal overflow */}
               <Logo className="w-[104px] sm:w-[150px] h-auto object-contain" />
            </Link>
-            {showLocationPicker ? <CustomerLocationPicker mobile value={headerLocation} onSelect={setHeaderLocation} vendorMode={isVendorUser} /> : null}
+            {showLocationPicker ? <CustomerLocationPicker mobile value={headerLocation} onSelect={setHeaderLocation} vendorMode={isVendorUser} homeHeader={isHomePage} /> : null}
           </div>
 
           {showGlobalSearch ? <div className="hidden min-w-0 flex-1 items-center gap-3 lg:flex">
@@ -772,7 +783,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {showGlobalSearch && (isHomePage || isVendorUser) ? (
           <div className={`mobile-header-search-row border-t px-3 py-1 lg:hidden transition duration-300 ${theme === 'dark' ? 'border-white/10 bg-slate-900/70' : 'border-slate-200 bg-white'}`}>
-            <div data-header-search className={`relative flex h-[46px] items-center gap-1.5 rounded-full border px-2 ${theme === 'dark' ? 'border-white/10 bg-slate-950/70' : 'border-slate-200 bg-white'}`}>
+            <div data-header-search className={`relative flex h-[46px] items-center gap-1.5 rounded-full border px-2 ${isHomePage ? 'home-mobile-search' : ''} ${theme === 'dark' ? 'border-white/10 bg-slate-950/70' : 'border-slate-200 bg-white'}`}>
               {mobileSearchOpen ? <button type="button" aria-label="Exit search" onClick={() => setMobileSearchOpen(false)} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><ArrowLeft className="h-4 w-4" /></button> : <button type="button" aria-label="Open search" onClick={focusMobileSearch} className={`mobile-header-search-action inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme === 'dark' ? 'text-slate-300 hover:bg-white/10' : 'text-slate-700 hover:bg-white'}`}><Search className="h-4 w-4" /></button>}
               <input ref={mobileSearchRef} value={headerSearch} onFocus={() => setMobileSearchOpen(true)} onChange={(event) => setHeaderSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submitHeaderSearch(); }} placeholder="Search for products, brands, auctions..." className={`w-full min-w-0 flex-1 bg-transparent text-sm outline-none ${theme === 'dark' ? 'text-slate-100 placeholder:text-slate-500' : 'text-slate-900 placeholder:text-slate-500'}`} />
               <span aria-hidden="true" className={`h-6 w-px shrink-0 ${theme === 'dark' ? 'bg-white/15' : 'bg-slate-300'}`} />

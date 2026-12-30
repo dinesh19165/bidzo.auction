@@ -2638,3 +2638,172 @@
     line-height: 1.05;
   }
 }
+
+.home-page-shell .mobile-location-control-row {
+  display: contents;
+}
+
+.home-page-shell .mobile-location-action {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .home-page-shell .site-header {
+    border-color: #e5eaf2;
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 4px 18px rgba(7, 26, 61, 0.07);
+  }
+
+  .home-page-shell .header-main-row {
+    column-gap: 0.5rem;
+    padding-block: 0.25rem;
+  }
+
+  .home-page-shell .header-logo {
+    padding-block: 0.4rem;
+  }
+
+  .home-page-shell .mobile-header-actions {
+    gap: 0.5rem;
+  }
+
+  .home-page-shell .mobile-header-actions .mobile-header-icon-control {
+    border-color: #e3e8f0;
+    border-radius: 0.95rem;
+    background: #fff;
+    box-shadow: 0 3px 8px rgba(7, 26, 61, 0.08);
+  }
+
+  .home-page-shell .mobile-location-picker {
+    margin-block: 0.2rem 0.3rem;
+    border-bottom: 0;
+    padding-inline: 0.75rem;
+  }
+
+  .home-page-shell .mobile-location-control-row {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .home-page-shell .mobile-location-picker .customer-location-control {
+    width: auto !important;
+    height: 2.75rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 0.45rem;
+    border: 1px solid #d8e5fa;
+    border-radius: 999px;
+    background: linear-gradient(110deg, #eff6ff 0%, #f8fbff 100%);
+    padding-inline: 0.75rem;
+    box-shadow: 0 2px 7px rgba(37, 99, 235, 0.09);
+    font-size: 0.8rem;
+  }
+
+  .home-page-shell .mobile-location-picker .customer-location-control > svg:first-child {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  .home-page-shell .mobile-location-action {
+    display: inline-flex;
+    min-height: 2.65rem;
+    min-width: 0;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border: 1px solid #e2edff;
+    border-radius: 999px;
+    background: #eff6ff;
+    padding-inline: 0.65rem;
+    color: #155eef;
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background-color 160ms ease, transform 160ms ease;
+  }
+
+  .home-page-shell .mobile-location-action:hover {
+    background: #e0edff;
+  }
+
+  .home-page-shell .mobile-location-action:active {
+    transform: scale(0.97);
+  }
+
+  .home-page-shell .mobile-location-action:disabled {
+    cursor: wait;
+    opacity: 0.75;
+  }
+
+  .home-page-shell .mobile-header-search-row {
+    border: 0;
+    background: transparent;
+    padding: 0.15rem 0.75rem 0.65rem;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search {
+    height: 3rem;
+    gap: 0.35rem;
+    border: 1.5px solid transparent;
+    border-radius: 999px;
+    background:
+      linear-gradient(#fff, #fff) padding-box,
+      linear-gradient(105deg, #ff8a00 0%, #ff563d 55%, #ef1762 100%) border-box;
+    padding-inline: 0.4rem;
+    box-shadow: 0 5px 14px rgba(239, 77, 45, 0.12);
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search input {
+    min-width: 0;
+    font-size: 0.8rem;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search input::placeholder {
+    color: #64748b;
+    opacity: 1;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search button {
+    min-width: 2rem;
+    border: 0;
+    border-radius: 999px;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search button:first-of-type {
+    width: 2.25rem;
+    height: 2.25rem;
+    color: #f97316;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search button:not(:first-of-type) {
+    width: 2.25rem;
+    height: 2.25rem;
+    color: #172554;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search button svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+
+  .home-page-shell .mobile-header-search-row [data-header-search].home-mobile-search > span[aria-hidden="true"] {
+    margin-inline: 0.05rem;
+    background: #d8dee8;
+  }
+}
+
+@media (max-width: 365px) {
+  .home-page-shell .mobile-location-picker .customer-location-delivery > span:first-child {
+    display: none;
+  }
+
+  .home-page-shell .mobile-location-action {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.65rem;
+  }
+}
