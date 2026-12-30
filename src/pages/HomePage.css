@@ -2807,3 +2807,85 @@
     font-size: 0.65rem;
   }
 }
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .home-page-shell .home-live-shortcuts-grid {
+    max-width: 33rem;
+    gap: 1rem;
+  }
+
+  .home-page-shell .home-live-shortcut {
+    aspect-ratio: 1.65;
+    max-height: 10rem;
+    gap: 0.4rem;
+    border-radius: 1.2rem;
+    padding: 0.65rem;
+  }
+
+  .home-page-shell .home-live-shortcut::before {
+    top: 50%;
+    width: 44%;
+    transform: translate(-50%, -50%);
+  }
+
+  .home-page-shell .home-live-shortcut-art {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .home-page-shell .home-live-auction-icon,
+  .home-page-shell .home-live-shopping-bag {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .home-page-shell .home-live-shopping-radio {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  .home-page-shell .home-live-shortcut-label {
+    font-size: 0.85rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-page-shell .home-live-shortcuts-grid {
+    max-width: 38rem;
+    gap: 1.25rem;
+  }
+
+  .home-page-shell .home-live-shortcut {
+    aspect-ratio: 1.75;
+    max-height: 10.5rem;
+    gap: 0.45rem;
+    border-radius: 1.3rem;
+    padding: 0.7rem;
+  }
+
+  .home-page-shell .home-live-shortcut::before {
+    top: 50%;
+    width: 42%;
+    transform: translate(-50%, -50%);
+  }
+
+  .home-page-shell .home-live-shortcut-art {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+
+  .home-page-shell .home-live-auction-icon,
+  .home-page-shell .home-live-shopping-bag {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .home-page-shell .home-live-shopping-radio {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .home-page-shell .home-live-shortcut-label {
+    font-size: 0.9rem;
+  }
+}
