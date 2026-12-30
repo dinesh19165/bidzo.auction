@@ -75,6 +75,7 @@ export async function disconnectLocalLiveKitRoom(
 export function VendorLiveKitHostControls({
   overlay,
   cameraLabel = 'Your camera',
+  compact = false,
   busy,
   mediaErrors,
   onConnectionState,
@@ -84,6 +85,7 @@ export function VendorLiveKitHostControls({
 }: {
   overlay?: ReactNode;
   cameraLabel?: string;
+  compact?: boolean;
   busy: boolean;
   mediaErrors: { camera: string | null; microphone: string | null };
   onConnectionState: (state: ConnectionState) => void;
@@ -128,10 +130,10 @@ export function VendorLiveKitHostControls({
   };
 
   return (
-    <div className="space-y-4">
+    <div className={compact ? 'space-y-2' : 'space-y-4'}>
       <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-slate-950">
         {cameraTrack ? (
-          <VideoTrack trackRef={cameraTrack} className="h-full w-full object-cover" />
+          <VideoTrack trackRef={cameraTrack} className={`h-full w-full ${compact ? 'object-contain' : 'object-cover'}`} />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             Camera preview unavailable
@@ -142,26 +144,26 @@ export function VendorLiveKitHostControls({
         </div>
         {overlay}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2" aria-live="polite">
-        <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm">
+      <div className={`grid ${compact ? 'gap-2 text-xs' : 'gap-3 text-sm'} sm:grid-cols-2`} aria-live="polite">
+        <div className={`rounded-xl border border-white/10 bg-white/5 ${compact ? 'p-2' : 'p-3'}`}>
           <p className="text-slate-400">Camera</p>
-          <p className={mediaErrors.camera ? 'mt-1 text-rose-200' : 'mt-1 text-white'}>
+          <p className={`${compact ? '' : 'mt-1 '}${mediaErrors.camera ? 'text-rose-200' : 'text-white'}`}>
             {mediaErrors.camera || (cameraPublished ? 'Published' : isCameraEnabled ? 'Waiting for camera track' : 'Off')}
           </p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm">
+        <div className={`rounded-xl border border-white/10 bg-white/5 ${compact ? 'p-2' : 'p-3'}`}>
           <p className="text-slate-400">Microphone</p>
-          <p className={mediaErrors.microphone ? 'mt-1 text-rose-200' : 'mt-1 text-white'}>
+          <p className={`${compact ? '' : 'mt-1 '}${mediaErrors.microphone ? 'text-rose-200' : 'text-white'}`}>
             {mediaErrors.microphone || (microphonePublished ? 'Published' : isMicrophoneEnabled ? 'Waiting for microphone track' : 'Off')}
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap gap-3">
-        <SecondaryButton type="button" onClick={() => void toggleCamera()} disabled={busy || connectionState !== ConnectionState.Connected}>
+      <div className={`flex flex-wrap ${compact ? 'gap-2' : 'gap-3'}`}>
+        <SecondaryButton type="button" className={compact ? '!min-h-9 !px-2.5 !py-1 text-xs' : undefined} onClick={() => void toggleCamera()} disabled={busy || connectionState !== ConnectionState.Connected}>
           {isCameraEnabled ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
           {isCameraEnabled ? 'Turn camera off' : 'Turn camera on'}
         </SecondaryButton>
-        <SecondaryButton type="button" onClick={() => void toggleMicrophone()} disabled={busy || connectionState !== ConnectionState.Connected}>
+        <SecondaryButton type="button" className={compact ? '!min-h-9 !px-2.5 !py-1 text-xs' : undefined} onClick={() => void toggleMicrophone()} disabled={busy || connectionState !== ConnectionState.Connected}>
           {isMicrophoneEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
           {isMicrophoneEnabled ? 'Mute microphone' : 'Unmute microphone'}
         </SecondaryButton>

@@ -167,7 +167,6 @@ export function VendorLiveSellingBroadcastPage() {
     camera: null,
     microphone: null,
   });
-  const [mediaPublished, setMediaPublished] = useState({ camera: false, microphone: false });
   const [credentials, setCredentials] = useState<LiveSellingHostToken | null>(null);
   const [roomVersion, setRoomVersion] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -175,6 +174,8 @@ export function VendorLiveSellingBroadcastPage() {
   const roomRef = useRef<Room | null>(null);
   const cleaningRoomsRef = useRef(new WeakSet<Room>());
   const videoFrameRef = useRef<HTMLDivElement | null>(null);
+  const chatMessagesRef = useRef<HTMLDivElement | null>(null);
+  const autoScrollChatRef = useRef(true);
   const roomOptions = useMemo(() => ({ adaptiveStream: true, dynacast: true }), []);
 
   const refreshSession = useCallback(async () => {
@@ -324,11 +325,11 @@ export function VendorLiveSellingBroadcastPage() {
 
     const connect = async () => {
       while (active && !controller.signal.aborted) {
-        setRealtimeConnected(false);
         try {
           await consumeLiveSellingSessionEvents(sessionId, handleRealtimeEvent, controller.signal);
         } catch (reason) {
           if (!active || controller.signal.aborted) return;
+          setRealtimeConnected(false);
           setRealtimeError(reason instanceof Error ? reason.message : 'Live updates disconnected.');
           if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) return;
         }
@@ -391,7 +392,6 @@ export function VendorLiveSellingBroadcastPage() {
     setRoomVersion((version) => version + 1);
     setConnectionState(ConnectionState.Connecting);
     setMediaErrors({ camera: null, microphone: null });
-    setMediaPublished({ camera: false, microphone: false });
     setBroadcastError(null);
   };
 
@@ -454,7 +454,6 @@ export function VendorLiveSellingBroadcastPage() {
       }
       setCredentials(null);
       setConnectionState(ConnectionState.Disconnected);
-      setMediaPublished({ camera: false, microphone: false });
       if (backendEnded) void refreshSession();
       setAction(null);
     }
@@ -508,6 +507,11 @@ export function VendorLiveSellingBroadcastPage() {
     }
   };
 
+  useEffect(() => {
+    const messageList = chatMessagesRef.current;
+    if (messageList && autoScrollChatRef.current) messageList.scrollTop = messageList.scrollHeight;
+  }, [chat]);
+
   if (!authReady) {
     return <SectionShell title="Live Selling studio" subtitle="Checking vendor access"><SkeletonCard /></SectionShell>;
   }
@@ -554,13 +558,12 @@ export function VendorLiveSellingBroadcastPage() {
   const pinnedProductId = session.pinnedSessionProductId
     ?? products.find((item) => item.pinned)?.id
     ?? null;
-  const pinnedProduct = products.find((item) => item.id === pinnedProductId) ?? null;
-  const pinnedVariant = pinnedProduct ? variants[pinnedProduct.productVariantId] : undefined;
-
   return (
     <SectionShell
       title="Live Selling studio"
       subtitle="Host your Live Selling session and manage products, viewers, and chat."
+      compact
+      headingClassName="[&>div>div>h1]:text-xl"
       breadcrumbs={[
         { label: 'Vendor', to: '/dashboards/vendor' },
         { label: 'Live Selling', to: '/vendor/live-selling' },
@@ -568,31 +571,71 @@ export function VendorLiveSellingBroadcastPage() {
         { label: 'Broadcast studio' },
       ]}
     >
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <VendorSidebar />
-        <main className="min-w-0 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link to={`/vendor/live-selling/${session.id}`} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900">
-              <ArrowLeft className="h-4 w-4" /> Session details
-            </Link>
-            <div className="flex flex-wrap gap-2">
-              <Badge className={sessionStatusClass(session.status)}>{session.status}</Badge>
-              {session.status === 'LIVE' ? <Badge className="border-rose-200 bg-rose-50 text-rose-800">LIVE</Badge> : null}
-              <Badge className={connectionClass}>Connection: {connectionText}</Badge>
+        <main className="flex min-w-0 flex-col gap-3 lg:h-[calc(100dvh-14rem)] lg:min-h-[32rem]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <Link to={`/vendor/live-selling/${session.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900">
+                <ArrowLeft className="h-3.5 w-3.5" /> Session details
+              </Link>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <h2 className="max-w-[28rem] truncate text-base font-bold text-slate-950">{session.title}</h2>
+                <Badge className={sessionStatusClass(session.status)}>{session.status}</Badge>
+                {session.status === 'LIVE' ? <Badge className="border-rose-200 bg-rose-50 text-rose-800">LIVE</Badge> : null}
+                <Badge className={connectionClass}>Connection: {connectionText}</Badge>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="rounded-lg bg-slate-50 px-2.5 py-1 text-right">
+                <p className="text-[10px] font-semibold uppercase text-slate-500">Time remaining</p>
+                <p className="font-mono text-sm font-bold tabular-nums text-slate-950">{countdown}</p>
+              </div>
+              {!isLive && !isTerminal ? (
+                <PrimaryButton
+                  type="button"
+                  onClick={() => void startBroadcast()}
+                  disabled={action !== null || !canStart || products.length === 0 || Boolean(productError)}
+                  icon={<Radio className="h-4 w-4" />}
+                >
+                  {action === 'start' ? 'Starting…' : 'Start Broadcast'}
+                </PrimaryButton>
+              ) : null}
+              {isLive && !credentials ? (
+                <PrimaryButton type="button" onClick={() => void startBroadcast()} disabled={action !== null || products.length === 0 || Boolean(productError)} icon={<Radio className="h-4 w-4" />}>
+                  {action === 'start' ? 'Connecting…' : 'Connect'}
+                </PrimaryButton>
+              ) : null}
+              {isLive && credentials && connectionState === ConnectionState.Disconnected ? (
+                <SecondaryButton type="button" onClick={() => void reconnect()} disabled={action !== null} icon={<RefreshCw className="h-4 w-4" />}>
+                  {action === 'reconnect' ? 'Reconnecting…' : 'Reconnect'}
+                </SecondaryButton>
+              ) : null}
+              {isLive ? (
+                <SecondaryButton type="button" onClick={() => void endBroadcast()} disabled={action !== null} icon={<Square className="h-4 w-4" />} className="border-rose-200 text-rose-700 hover:bg-rose-50">
+                  {action === 'end' ? 'Ending…' : 'End Broadcast'}
+                </SecondaryButton>
+              ) : null}
+              {session.status === 'LIVE' ? (
+                <SecondaryButton type="button" onClick={() => void extend()} disabled={action !== null || extensionsLeft === 0} icon={<Clock3 className="h-4 w-4" />}>
+                  {action === 'extend' ? 'Extending…' : 'Extend 15m'}
+                </SecondaryButton>
+              ) : null}
+              <span className="text-[11px] text-slate-500">{extensionsLeft}/2 extensions left</span>
             </div>
           </div>
 
           {(broadcastError || cleanupError) ? (
-            <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{[broadcastError, cleanupError].filter(Boolean).join(' ')}</span>
             </div>
           ) : null}
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
-            <section className="min-w-0 space-y-4">
-              <Card className="overflow-hidden p-0">
-                <div ref={videoFrameRef} className="relative bg-slate-950 p-3 sm:p-4">
+          <div className="grid min-h-0 flex-1 gap-3 xl:grid-rows-1 xl:grid-cols-[minmax(18rem,1.4fr)_minmax(14rem,0.9fr)_minmax(15rem,1fr)]">
+            <section className="min-w-0">
+              <Card className="min-w-0 overflow-hidden p-0">
+                <div ref={videoFrameRef} className="relative bg-slate-950">
                   {credentials ? (
                     <LiveKitRoom
                       key={roomVersion}
@@ -614,16 +657,16 @@ export function VendorLiveSellingBroadcastPage() {
                           ? { ...current, microphone: message }
                           : { ...current, camera: message });
                       }}
-                      className="space-y-4"
+                      className="p-2 sm:p-3"
                     >
                       <VendorLiveKitHostControls
+                        compact
                         cameraLabel="Live Selling camera"
                         busy={action !== null}
                         mediaErrors={mediaErrors}
                         onConnectionState={setConnectionState}
                         onError={setBroadcastError}
                         onMediaState={(camera, microphone) => {
-                          setMediaPublished({ camera, microphone });
                           setMediaErrors((current) => ({
                             camera: camera ? null : current.camera,
                             microphone: microphone ? null : current.microphone,
@@ -633,11 +676,11 @@ export function VendorLiveSellingBroadcastPage() {
                       />
                     </LiveKitRoom>
                   ) : (
-                    <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-white/20 px-5 text-center text-sm text-slate-300">
+                    <div className="flex aspect-video items-center justify-center px-5 text-center text-sm text-slate-300">
                       Camera preview appears after you connect to this Live Selling room.
                     </div>
                   )}
-                  <div className="absolute right-6 top-6 z-10 flex gap-2">
+                  <div className="absolute right-3 top-3 z-10 flex gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-xs font-semibold text-white">
                       <Eye className="h-3.5 w-3.5" /> {viewerCount} viewers
                     </span>
@@ -661,142 +704,77 @@ export function VendorLiveSellingBroadcastPage() {
                       <Maximize className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="absolute left-6 top-6 z-10 flex items-center gap-2">
+                  <div className="absolute left-3 top-3 z-10 flex items-center gap-2">
                     <span className={`rounded-lg px-2.5 py-1.5 text-xs font-bold tracking-wider ${session.status === 'LIVE' ? 'bg-rose-600 text-white' : 'bg-slate-950/80 text-slate-200'}`}>
                       {session.status === 'LIVE' ? 'LIVE' : session.status}
                     </span>
                   </div>
-                  {fullscreenError ? <p role="status" className="px-2 pb-2 text-sm text-rose-700">{fullscreenError}</p> : null}
                 </div>
+                {fullscreenError ? <p role="status" className="p-2 text-xs text-rose-700">{fullscreenError}</p> : null}
               </Card>
+            </section>
 
-              <Card>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Session #{session.id}</p>
-                    <h1 className="mt-1 break-words text-xl font-bold text-slate-950">{session.title}</h1>
-                    {session.description ? <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{session.description}</p> : null}
+              <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+                <div className="mb-2 flex items-center gap-2">
+                  <Package className="h-4 w-4 text-blue-700" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-950">Live products</h2>
+                    <p className="text-[11px] text-slate-500">Pin or switch the featured item.</p>
                   </div>
-                  <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                    <Clock3 className="h-4 w-4 text-blue-700" />
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase text-slate-500">Time remaining</p>
-                      <p className="font-mono text-lg font-bold tabular-nums text-slate-950">{countdown}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  {!isLive && !isTerminal ? (
-                    <PrimaryButton
-                      type="button"
-                      onClick={() => void startBroadcast()}
-                      disabled={action !== null || !canStart || products.length === 0 || Boolean(productError)}
-                      icon={<Radio className="h-4 w-4" />}
-                    >
-                      {action === 'start' ? 'Starting broadcast…' : 'Start Broadcast'}
-                    </PrimaryButton>
-                  ) : null}
-                  {isLive && !credentials ? (
-                    <PrimaryButton type="button" onClick={() => void startBroadcast()} disabled={action !== null || products.length === 0 || Boolean(productError)} icon={<Radio className="h-4 w-4" />}>
-                      {action === 'start' ? 'Connecting…' : 'Connect to Broadcast'}
-                    </PrimaryButton>
-                  ) : null}
-                  {isLive && credentials && connectionState === ConnectionState.Disconnected ? (
-                    <SecondaryButton type="button" onClick={() => void reconnect()} disabled={action !== null} icon={<RefreshCw className="h-4 w-4" />}>
-                      {action === 'reconnect' ? 'Reconnecting…' : 'Reconnect'}
-                    </SecondaryButton>
-                  ) : null}
-                  {isLive ? (
-                    <SecondaryButton type="button" onClick={() => void endBroadcast()} disabled={action !== null} icon={<Square className="h-4 w-4" />} className="border-rose-200 text-rose-700 hover:bg-rose-50">
-                      {action === 'end' ? 'Ending…' : 'End Broadcast'}
-                    </SecondaryButton>
-                  ) : null}
-                  {session.status === 'LIVE' ? (
-                    <SecondaryButton type="button" onClick={() => void extend()} disabled={action !== null || extensionsLeft === 0} icon={<Clock3 className="h-4 w-4" />}>
-                      {action === 'extend' ? 'Extending…' : 'Extend by 15 minutes'}
-                    </SecondaryButton>
-                  ) : null}
-                  <span className="text-xs text-slate-500">{extensionsLeft} of 2 extensions available</span>
-                  {mediaPublished.camera || mediaPublished.microphone ? (
-                    <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">
-                      {mediaPublished.camera && mediaPublished.microphone
-                        ? 'Camera and microphone publishing'
-                        : mediaPublished.camera ? 'Camera publishing' : 'Microphone publishing'}
-                    </Badge>
-                  ) : null}
                 </div>
                 {session.status === 'SCHEDULED' && session.scheduledStartAt && new Date(session.scheduledStartAt).getTime() > now
-                  ? <p className="mt-3 text-sm text-amber-800">This session can start at its scheduled time.</p>
+                  ? <p className="mb-2 text-xs text-amber-800">This session can start at its scheduled time.</p>
                   : null}
                 {products.length === 0 && !productError && !isLive
-                  ? <p className="mt-3 text-sm text-amber-800">Add at least one eligible Direct Buy variant before starting the broadcast.</p>
+                  ? <p className="mb-2 text-xs text-amber-800">Add an eligible Direct Buy variant to start.</p>
                   : null}
-                {productError ? <p role="alert" className="mt-3 text-sm text-rose-700">{productError}</p> : null}
-                {realtimeError ? <p role="status" className="mt-3 text-sm text-amber-800">Live updates: {realtimeError}</p> : null}
-                {isLive ? <p className="mt-2 text-xs text-slate-500">Live updates {realtimeConnected ? 'connected' : 'reconnecting'}; session and viewer data also refresh from the backend.</p> : null}
-              </Card>
-
-              <Card>
-                <div className="mb-4 flex items-center gap-2">
-                  <Package className="h-5 w-5 text-blue-700" />
-                  <div>
-                    <h2 className="font-semibold text-slate-950">Live products</h2>
-                    <p className="text-xs text-slate-500">Pin a session product to feature it for viewers.</p>
-                  </div>
-                </div>
+                {productError ? <p role="alert" className="mb-2 text-xs text-rose-700">{productError}</p> : null}
                 {products.length === 0 ? (
-                  <p className="text-sm text-slate-600">{productError || 'No products are attached to this session.'}</p>
+                  <p className="text-xs text-slate-600">{productError || 'No products are attached to this session.'}</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
                     {products.map((item) => {
                       const variant = variants[item.productVariantId];
                       const regularPrice = variant?.regularPrice ?? null;
                       const discount = getLiveSellingDiscount(item.livePrice, regularPrice);
                       const isPinned = item.id === pinnedProductId || item.pinned === true;
                       return (
-                        <article key={item.id} className={`rounded-xl border p-3 sm:p-4 ${isPinned ? 'border-blue-300 bg-blue-50/50' : 'border-slate-200'}`}>
-                          <div className="flex flex-col gap-3 sm:flex-row">
+                        <article key={item.id} className={`rounded-lg border p-2 ${isPinned ? 'border-blue-300 bg-blue-50/50' : 'border-slate-200'}`}>
+                          <div className="flex gap-2">
                             <img
                               src={variant?.productImage || '/logo.png'}
                               alt=""
-                              className="h-16 w-16 shrink-0 rounded-lg bg-slate-100 object-cover"
+                              className="h-11 w-11 shrink-0 rounded-md bg-slate-100 object-cover"
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-semibold text-slate-950">{variant?.productName ?? `Product #${item.productId}`}</h3>
-                                {isPinned ? <Badge className="border-blue-200 bg-blue-100 text-blue-800">Pinned</Badge> : null}
+                                <h3 className="truncate text-xs font-semibold text-slate-950">{variant?.productName ?? `Product #${item.productId}`}</h3>
+                                {isPinned ? <Badge className="border-blue-200 bg-blue-100 px-1.5 py-0 text-[10px] text-blue-800">Pinned</Badge> : null}
                               </div>
-                              <p className="mt-1 text-xs text-slate-600">
+                              <p className="truncate text-[10px] text-slate-600">
                                 {variant?.variantName || `Variant #${item.productVariantId}`}
                                 {variant?.sku ? ` · SKU ${variant.sku}` : ''}
                               </p>
-                              <p className="mt-2 text-xs text-slate-500">
-                                Regular {regularPrice === null ? 'unavailable' : formatLiveSellingCurrency(regularPrice)}
-                                {' · '}Available now {item.remainingQuantity ?? '—'}
-                                {' · '}Sold {item.soldQuantity ?? 0}
+                              <p className="mt-0.5 text-[10px] text-slate-500">
+                                {item.remainingQuantity ?? variant?.availableStock ?? '—'} in stock · {item.soldQuantity ?? 0} sold
                               </p>
                             </div>
-                            <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
-                              <span className="text-lg font-bold text-slate-950">{formatLiveSellingCurrency(item.livePrice)}</span>
-                              {regularPrice === null ? (
-                                <span className="text-xs text-slate-500">Discount unavailable</span>
-                              ) : discount.amount > 0 ? (
-                                <span className="text-xs font-semibold text-emerald-700">
-                                  Save {formatLiveSellingCurrency(discount.amount)} ({discount.percentage.toFixed(1)}%)
-                                </span>
-                              ) : (
-                                <span className="text-xs text-slate-500">No discount</span>
-                              )}
+                            <div className="shrink-0 text-right">
+                              <span className="text-sm font-bold text-slate-950">{formatLiveSellingCurrency(item.livePrice)}</span>
+                              {regularPrice !== null && discount.amount > 0
+                                ? <span className="block text-[10px] text-emerald-700">Save {formatLiveSellingCurrency(discount.amount)}</span>
+                                : null}
                             </div>
                           </div>
-                          <div className="mt-3 flex justify-end">
+                          <div className="mt-1.5 flex justify-end">
                             <SecondaryButton
                               type="button"
+                              className="!min-h-8 !px-2 !py-1 text-[11px]"
                               disabled={!isLive || isPinned || action !== null || busyProductId !== null}
                               onClick={() => void pinProduct(item)}
-                              icon={<Pin className="h-4 w-4" />}
+                              icon={<Pin className="h-3.5 w-3.5" />}
                             >
-                              {busyProductId === item.id ? 'Pinning…' : isPinned ? 'Currently pinned' : 'Pin / switch product'}
+                              {busyProductId === item.id ? 'Pinning…' : isPinned ? 'Pinned' : 'Pin / switch'}
                             </SecondaryButton>
                           </div>
                         </article>
@@ -805,35 +783,40 @@ export function VendorLiveSellingBroadcastPage() {
                   </div>
                 )}
               </Card>
-            </section>
 
-            <Card className="flex min-h-[26rem] min-w-0 flex-col">
-              <div className="mb-3 flex items-center justify-between gap-3">
+            <Card className="flex min-h-[24rem] min-w-0 flex-col overflow-hidden xl:h-full xl:min-h-0">
+              <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold text-slate-950">Live chat</h2>
-                  <p className="text-xs text-slate-500">
-                    {realtimeConnected ? 'Connected to session updates' : 'Connecting to session updates…'}
-                  </p>
+                  <h2 className="text-sm font-semibold text-slate-950">Live chat</h2>
+                  {realtimeError ? <p role="status" className="text-[11px] text-amber-800">{realtimeError}</p> : null}
                 </div>
                 <Badge className={realtimeConnected ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}>
                   {realtimeConnected ? 'Connected' : 'Reconnecting'}
                 </Badge>
               </div>
               {chatError ? <p role="alert" className="mb-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">{chatError}</p> : null}
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3" aria-live="polite">
+              <div
+                ref={chatMessagesRef}
+                onScroll={(event) => {
+                  const list = event.currentTarget;
+                  autoScrollChatRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+                }}
+                className="min-h-0 flex-1 space-y-2 overflow-y-auto rounded-lg bg-slate-50 p-2"
+                aria-live="polite"
+              >
                 {chat.length === 0 ? (
                   <p className="py-8 text-center text-sm text-slate-500">{isLive ? 'No messages yet.' : 'Chat messages will appear here.'}</p>
                 ) : chat.map((message) => (
-                  <article key={message.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <article key={message.id} className="rounded-lg border border-slate-200 bg-white p-2">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-slate-900">{message.senderName || 'Customer'}</p>
-                      <time className="shrink-0 text-[11px] text-slate-500" dateTime={message.sentAt}>{messageTime(message.sentAt)}</time>
+                      <p className="truncate text-xs font-semibold text-slate-900">{message.senderName || 'Customer'}</p>
+                      <time className="shrink-0 text-[10px] text-slate-500" dateTime={message.sentAt}>{messageTime(message.sentAt)}</time>
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-700">{message.messageText}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-700">{message.messageText}</p>
                   </article>
                 ))}
               </div>
-              <form onSubmit={(event) => void sendMessage(event)} className="mt-3 flex gap-2">
+              <form onSubmit={(event) => void sendMessage(event)} className="mt-2 flex shrink-0 gap-2">
                 <label className="sr-only" htmlFor="live-selling-chat-message">Message</label>
                 <input
                   id="live-selling-chat-message"
@@ -842,13 +825,12 @@ export function VendorLiveSellingBroadcastPage() {
                   maxLength={1000}
                   placeholder="Send a message…"
                   disabled={!isLive || chatSending}
-                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm text-slate-950 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                  className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 text-sm text-slate-950 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                 />
-                <PrimaryButton type="submit" disabled={!isLive || chatSending || !messageDraft.trim()} icon={<Send className="h-4 w-4" />}>
+                <PrimaryButton type="submit" className="!min-h-10 !px-3" disabled={!isLive || chatSending || !messageDraft.trim()} icon={<Send className="h-4 w-4" />}>
                   {chatSending ? 'Sending…' : 'Send'}
                 </PrimaryButton>
               </form>
-              {!isLive ? <p className="mt-2 text-xs text-slate-500">Chat can be sent while the session is live.</p> : null}
             </Card>
           </div>
         </main>
