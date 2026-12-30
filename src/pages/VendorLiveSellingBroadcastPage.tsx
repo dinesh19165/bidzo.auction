@@ -580,7 +580,10 @@ export function VendorLiveSellingBroadcastPage() {
                 <ArrowLeft className="h-3.5 w-3.5" /> Session details
               </Link>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <h2 className="max-w-[28rem] truncate text-base font-bold text-slate-950">{session.title}</h2>
+                <div className="min-w-0">
+                  <h2 className="max-w-[28rem] truncate text-base font-bold text-slate-950" title={session.title}>{session.title}</h2>
+                  {session.description ? <p className="max-w-[34rem] truncate text-[11px] text-slate-500" title={session.description}>{session.description}</p> : null}
+                </div>
                 <Badge className={sessionStatusClass(session.status)}>{session.status}</Badge>
                 {session.status === 'LIVE' ? <Badge className="border-rose-200 bg-rose-50 text-rose-800">LIVE</Badge> : null}
                 <Badge className={connectionClass}>Connection: {connectionText}</Badge>
@@ -744,11 +747,11 @@ export function VendorLiveSellingBroadcastPage() {
                             <img
                               src={variant?.productImage || '/logo.png'}
                               alt=""
-                              className="h-11 w-11 shrink-0 rounded-md bg-slate-100 object-cover"
+                              className="h-11 w-11 shrink-0 rounded-md bg-slate-100 object-contain"
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="truncate text-xs font-semibold text-slate-950">{variant?.productName ?? `Product #${item.productId}`}</h3>
+                                <h3 className="break-words text-xs font-semibold leading-4 text-slate-950">{variant?.productName ?? `Product #${item.productId}`}</h3>
                                 {isPinned ? <Badge className="border-blue-200 bg-blue-100 px-1.5 py-0 text-[10px] text-blue-800">Pinned</Badge> : null}
                               </div>
                               <p className="truncate text-[10px] text-slate-600">
@@ -769,7 +772,7 @@ export function VendorLiveSellingBroadcastPage() {
                           <div className="mt-1.5 flex justify-end">
                             <SecondaryButton
                               type="button"
-                              className="!min-h-8 !px-2 !py-1 text-[11px]"
+                              className="!min-h-11 !px-2 !py-1 text-[11px] xl:!min-h-8"
                               disabled={!isLive || isPinned || action !== null || busyProductId !== null}
                               onClick={() => void pinProduct(item)}
                               icon={<Pin className="h-3.5 w-3.5" />}

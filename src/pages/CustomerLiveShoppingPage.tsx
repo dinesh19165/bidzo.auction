@@ -305,7 +305,6 @@ export function CustomerLiveShoppingPage() {
   const [messages, setMessages] = useState<LiveSellingChatMessage[]>([]);
   const chatListRef = useRef<HTMLDivElement | null>(null);
   const autoScrollChatRef = useRef(true);
-  const previousChatLengthRef = useRef(0);
   const [viewerCount, setViewerCount] = useState<number | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
   const [selectedAddress, setSelectedAddress] = useState<AddressResponse | null>(null);
@@ -397,6 +396,7 @@ export function CustomerLiveShoppingPage() {
     realtimeEverConnected.current = false;
     setRealtimeStatus('connecting');
     setRealtimeError(null);
+    autoScrollChatRef.current = true;
     setMessages([]);
     setPageError(null);
     if (!Number.isSafeInteger(sessionId) || sessionId <= 0) {
@@ -459,12 +459,8 @@ export function CustomerLiveShoppingPage() {
   useEffect(() => {
     const chatList = chatListRef.current;
     if (chatList && autoScrollChatRef.current) {
-      chatList.scrollTo({
-        top: chatList.scrollHeight,
-        behavior: previousChatLengthRef.current > 0 ? 'smooth' : 'auto',
-      });
+      chatList.scrollTop = chatList.scrollHeight;
     }
-    previousChatLengthRef.current = messages.length;
   }, [messages]);
 
   useEffect(() => {
@@ -1028,7 +1024,7 @@ export function CustomerLiveShoppingPage() {
                         <button
                           type="button"
                           onClick={() => setShowAddressSelector((visible) => !visible)}
-                          className="text-left text-xs font-semibold text-blue-700 hover:text-blue-900"
+                          className="inline-flex min-h-11 items-center text-left text-xs font-semibold text-blue-700 hover:text-blue-900 xl:min-h-8"
                         >
                           {selectedAddress ? 'Change delivery address' : 'Choose delivery address'}
                         </button>
@@ -1063,7 +1059,7 @@ export function CustomerLiveShoppingPage() {
                               }
                               if (canPurchase) void beginCheckout();
                             }}
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-amber-400 px-3 py-2 text-sm font-bold text-[#102248] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-400 px-3 py-2 text-sm font-bold text-[#102248] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {checkoutLoading ? 'Reserving…' : paymentOpen ? 'Payment open' : 'Buy Now'}
                           </button>
@@ -1073,7 +1069,7 @@ export function CustomerLiveShoppingPage() {
                             title="The cart API cannot retain the selected Live Selling variant and live price."
                             aria-describedby="live-cart-unavailable"
                             aria-label="Add to Cart unavailable for live session pricing"
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 px-2 py-2 text-slate-500 disabled:cursor-not-allowed"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 px-2 py-2 text-slate-500 disabled:cursor-not-allowed"
                           >
                             <ShoppingCart className="h-4 w-4" aria-hidden="true" />
                           </button>
@@ -1113,7 +1109,7 @@ export function CustomerLiveShoppingPage() {
                         ? <img src={product.details.image} alt="" className="h-10 w-10 rounded-md bg-slate-50 object-contain" />
                         : <span className="flex h-10 w-10 items-center justify-center rounded-md bg-slate-50"><ShoppingBag className="h-4 w-4 text-slate-400" aria-hidden="true" /></span>}
                       <span className="min-w-0">
-                        <span className="block truncate text-xs font-semibold text-[#102248]">{product.details?.title || 'Product details unavailable'}</span>
+                        <span className="line-clamp-2 break-words text-xs font-semibold leading-4 text-[#102248]">{product.details?.title || 'Product details unavailable'}</span>
                         <span className="block truncate text-[11px] text-slate-500">{remainingStock(product)} available{product.id === session.pinnedSessionProductId ? ' · Pinned' : ''}</span>
                       </span>
                       <span className="text-xs font-bold text-blue-800">{formatLiveSellingCurrency(product.livePrice)}</span>
@@ -1150,6 +1146,7 @@ export function CustomerLiveShoppingPage() {
                 : null}
               {sellerError ? <p className="mt-1 line-clamp-2 text-[11px] text-amber-800" role="status">{sellerError}</p> : null}
               {seller ? <p className="mt-1 text-[10px] text-slate-500">{seller.productCount} listed products</p> : null}
+              <Link to="/live-selling" className="mt-1 inline-flex min-h-9 items-center text-[11px] font-semibold text-blue-700 hover:text-blue-900">Browse other live sessions</Link>
             </section>
             </div>
           </section>

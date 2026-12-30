@@ -159,11 +159,11 @@ export function VendorLiveKitHostControls({
         </div>
       </div>
       <div className={`flex flex-wrap ${compact ? 'gap-2' : 'gap-3'}`}>
-        <SecondaryButton type="button" className={compact ? '!min-h-9 !px-2.5 !py-1 text-xs' : undefined} onClick={() => void toggleCamera()} disabled={busy || connectionState !== ConnectionState.Connected}>
+        <SecondaryButton type="button" className={compact ? '!min-h-11 !px-2.5 !py-1 text-xs xl:!min-h-9' : undefined} onClick={() => void toggleCamera()} disabled={busy || connectionState !== ConnectionState.Connected}>
           {isCameraEnabled ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
           {isCameraEnabled ? 'Turn camera off' : 'Turn camera on'}
         </SecondaryButton>
-        <SecondaryButton type="button" className={compact ? '!min-h-9 !px-2.5 !py-1 text-xs' : undefined} onClick={() => void toggleMicrophone()} disabled={busy || connectionState !== ConnectionState.Connected}>
+        <SecondaryButton type="button" className={compact ? '!min-h-11 !px-2.5 !py-1 text-xs xl:!min-h-9' : undefined} onClick={() => void toggleMicrophone()} disabled={busy || connectionState !== ConnectionState.Connected}>
           {isMicrophoneEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
           {isMicrophoneEnabled ? 'Mute microphone' : 'Unmute microphone'}
         </SecondaryButton>
