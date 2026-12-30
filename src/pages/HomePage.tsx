@@ -631,7 +631,7 @@ function HomeBanner({ advertisements, banners, children }: { advertisements: Pub
 
   const hasBannerImage = Boolean(!imageFailed && (desktopImage || mobileImage));
   return (
-    <section className={`home-hero relative isolate overflow-visible rounded-[28px] bg-gradient-to-br from-[#071a3d] via-[#123a78] to-[#155eef] text-white transition-opacity duration-500 ${hasBannerImage ? 'home-hero-has-banner' : ''} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
+    <section className={`home-hero relative isolate -mx-4 w-[calc(100%+2rem)] overflow-visible rounded-[28px] bg-gradient-to-br from-[#071a3d] via-[#123a78] to-[#155eef] text-white transition-opacity duration-500 sm:mx-0 sm:w-full ${hasBannerImage ? 'home-hero-has-banner' : ''} ${hasMobileImage ? 'home-hero-has-mobile-banner' : ''} ${isVisible ? 'opacity-100' : 'opacity-0'}`}>
       {hasBannerImage ? <picture aria-hidden="true" className="home-hero-background absolute inset-0 z-0 block"><source media="(max-width: 767px)" srcSet={mobileImage || undefined} /><img src={desktopImage || mobileImage || undefined} alt="" onError={() => setImageFailed(true)} className="h-full w-full object-contain object-center" /></picture> : null}
       {banner?.isAdvertisement && banner.targetUrl ? <AdvertisementTarget targetUrl={banner.targetUrl} label={[banner.title, banner.description].filter(Boolean).join('. ') || 'Advertisement'} className="absolute inset-0 z-[5]" ><span className="sr-only">{banner.title || 'Advertisement'}</span></AdvertisementTarget> : null}
       <div aria-hidden="true" className="home-hero-overlay pointer-events-none absolute inset-0 z-10" />
