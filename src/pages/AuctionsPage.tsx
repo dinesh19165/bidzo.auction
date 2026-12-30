@@ -5,10 +5,15 @@ import { getAuctions, getAuctionWinner, getEffectiveAuctionStatus, type AuctionL
 import { getAuctionPaymentStates, type AuctionPaymentState } from '../api/orderApi';
 import { EmptyState, ErrorState, SkeletonCard } from '../components/loading/LoadingComponents';
 import { useAuth } from '../context/AuthContext';
+import { filterCustomerAuctionListings, isExcludedCustomerAuctionStatus } from '../utils/customerAuctionListings';
 
 type AuctionCardItem = AuctionListItem & {
   isWinner?: boolean;
   paymentStatus?: 'completed' | 'pending' | 'failed' | 'refunded' | 'unavailable';
+};
+
+type AuctionListingCandidate = AuctionCardItem & {
+  effectiveStatus: ReturnType<typeof getEffectiveAuctionStatus>;
 };
 
 export function AuctionsPage() {
@@ -18,20 +23,23 @@ export function AuctionsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const loadAuctions = async () => {
       setLoading(true);
       setError(null);
       try {
         const items = await getAuctions();
-        const activeAuctions = items.filter((item) => {
-          const status = getEffectiveAuctionStatus(item.backendStatus, item.startAt, item.endAt);
-          return status === 'RUNNING' || status === 'SCHEDULED';
-        });
+        const classifiedItems: AuctionListingCandidate[] = items.map((item) => ({
+          ...item,
+          effectiveStatus: getEffectiveAuctionStatus(item.backendStatus, item.startAt, item.endAt),
+        }));
+        const activeAuctions = classifiedItems.filter((item) => item.effectiveStatus === 'RUNNING');
+        const endedAuctions = classifiedItems.filter((item) => (
+          item.effectiveStatus === 'ENDED' && !isExcludedCustomerAuctionStatus(item.backendStatus)
+        ));
 
         const endedWins = user?.id
-          ? (await Promise.all(items
-            .filter((item) => getEffectiveAuctionStatus(item.backendStatus, item.startAt, item.endAt) === 'ENDED')
-            .map(async (item) => {
+          ? (await Promise.all(endedAuctions.map(async (item) => {
               try {
                 const winner = await getAuctionWinner(item.id);
                 return Number(winner.winnerId) === Number(user.id)
@@ -56,28 +64,36 @@ export function AuctionsPage() {
           }
         }
 
-        setAuctions([
+        const listings = [
           ...activeAuctions,
           ...endedWins.map((item) => {
             const paymentState = paymentStates.get(item.id);
+            const paymentStatus: AuctionCardItem['paymentStatus'] = paymentState?.paymentStatus ?? 'unavailable';
             return {
               ...item,
-              paymentStatus: paymentState?.paymentStatus ?? 'unavailable',
+              paymentStatus,
             };
           }),
-        ]);
+        ];
+        const visibleListings = filterCustomerAuctionListings(listings);
+        if (!cancelled) {
+          setAuctions(visibleListings);
+        }
       } catch (err: any) {
-        setError(err?.message || 'Unable to load auctions');
+        if (!cancelled) setError(err?.message || 'Unable to load auctions');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    loadAuctions();
+    void loadAuctions();
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
   return (
-    <SectionShell title="Auctions" subtitle="Live, upcoming, and closed bidding">
+    <SectionShell title="Auctions" subtitle="Active live auctions and your unpaid winning auctions">
       {loading ? (
         <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
@@ -89,7 +105,7 @@ export function AuctionsPage() {
       ) : error ? (
         <ErrorState title="Auction load failed" description={error} />
       ) : auctions.length === 0 ? (
-        <EmptyState title="No auctions found" description="There are no auctions available right now. Please check back later." />
+        <EmptyState title="No auctions found" description="There are no active live auctions or unpaid winning auctions right now." />
       ) : (
         <div className="grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
           {auctions.map((item) => (
