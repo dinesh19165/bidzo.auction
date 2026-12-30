@@ -1017,7 +1017,7 @@ export function CustomerLiveShoppingPage() {
           </div>
 
           <aside className="order-3 min-w-0 md:order-2 md:col-start-2 md:row-start-1 xl:order-none xl:col-start-2 xl:row-start-1">
-            <section aria-labelledby="live-chat-heading" className="flex h-full min-h-[22rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:min-h-0 xl:min-h-0">
+            <section aria-labelledby="live-chat-heading" className="flex h-[min(26rem,calc(100dvh_-_9rem))] min-h-[18rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:h-full md:min-h-0 xl:min-h-0">
               <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-3 py-3">
                 <h2 id="live-chat-heading" className="flex items-center gap-2 font-semibold text-[#102248]">
                   <MessageCircle className="h-5 w-5 shrink-0 text-blue-700" aria-hidden="true" />
@@ -1075,7 +1075,7 @@ export function CustomerLiveShoppingPage() {
                     maxLength={1000}
                     aria-label="Write a chat message"
                     placeholder="Say hello…"
-                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+                    className="min-w-0 flex-1 scroll-mb-20 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none md:scroll-mb-0"
                   />
                   <button
                     type="submit"
